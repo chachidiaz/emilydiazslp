@@ -1,0 +1,12 @@
+# Bots call /apps/content-studio/api/posts etc.; this maps those to api.php.
+<IfModule mod_rewrite.c>
+  RewriteEngine On
+  RewriteRule ^api/?(.*)$ api.php?route=$1 [QSA,L]
+</IfModule>
+
+# Let app updates reach Chachi within minutes instead of the host's default week.
+<IfModule mod_headers.c>
+  <FilesMatch "\.(js|css)$">
+    Header set Cache-Control "public, max-age=300"
+  </FilesMatch>
+</IfModule>
