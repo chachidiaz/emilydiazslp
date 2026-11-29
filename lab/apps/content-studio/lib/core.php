@@ -5,6 +5,7 @@
 declare(strict_types=1);
 
 require_once __DIR__ . '/../../deadlines/lib/auth.php'; // shared lab login (one password for the lab)
+require_once __DIR__ . '/webhook.php';
 
 const CS_STATUSES = ['idea', 'needs_revision', 'approved', 'drafting', 'review', 'scheduled', 'posted', 'rejected'];
 const CS_OWNER_ONLY = ['approved', 'scheduled', 'rejected']; // only Chachi sets these
@@ -356,6 +357,7 @@ function cs_apply_status(array $p, string $to, string $actor, ?string $note, str
         $p['feedback'][] = ['at' => $now, 'by' => $actor, 'kind' => $kind, 'text' => $entry['note']];
     }
     $p['history'][] = $entry;
+    cs_webhook_queue((string) ($p['id'] ?? ''), $from, $to, $actor, $note !== '' ? $note : null, $now);
     return $p;
 }
 

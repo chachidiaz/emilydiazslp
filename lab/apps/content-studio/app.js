@@ -47,7 +47,7 @@ const srcShort = s => (SOURCES[s]?.short) || s || "Unknown";
 /* ---------- state ---------- */
 const S = { posts:[], reports:[], loaded:false, error:null, canWrite:true, apiBase:API,
   ideasWeek:null, ideasFilter:"all", pillar:(()=>{try{return localStorage.getItem("cs-pillar")||"all"}catch(e){return "all"}})(), calMonth:null, reportWeek:null, openId:null, draftNew:null, mode:null,
-  key:null, newKey:null };
+  key:null, newKey:null, webhook:null };
 
 /* ---------- helpers ---------- */
 function h(tag, attrs, ...kids){
@@ -534,9 +534,12 @@ You are the Publisher bot (X-Agent: publisher). Each run:
     }},k.hasKey?"make a new key":"make a key")));
   }
 
+  const hookPanel=webhookPanel();
+
   return h("div",{class:"prose"},
     h("div",null,h("span",{class:"eyebrow"},"For your bots"),h("h1",null,"Agent playbook"),h("p",{class:"sub"},"How your MausBot bots read and write this studio. Copy each bot's instructions into its setup in MausBot.")),
     keyPanel,
+    hookPanel,
     h("div",{class:"note stack",style:"gap:6px"},h("b",null,"Heads up: MausBot only runs while your computer is on."),
       "Scheduled bots run inside MausBot on your computer, so leave it on (awake, with MausBot open) at the times they're set to run. If it's asleep, that run is skipped until next time."),
     h("h2",null,"Who moves what"),
@@ -576,6 +579,39 @@ You are the Publisher bot (X-Agent: publisher). Each run:
     p("Run this in a terminal on the MausBot computer once the key is set. It should list the studio's posts."),
     pre(setup)
   );
+}
+
+function webhookPanel(){
+  if(S.webhook===null){ S.webhook={loading:true}; api("GET","webhook").then(d=>{S.webhook=d.webhook;render()}).catch(e=>{S.webhook={error:e.message};render()}); }
+  const w=S.webhook;
+  const panel=h("div",{class:"panel stack"},h("h2",null,"Webhook"),
+    h("p",null,"When you move a post, the studio can tell a bot right away instead of waiting for its next scheduled run. It sends the whole post, including your note, to the address below."));
+  if(w.loading){ panel.append(h("p",{class:"sub"},"Loading…")); return panel; }
+  if(w.error){ panel.append(h("p",{class:"sub"},w.error)); return panel; }
+  const url=h("input",{id:"wh-url",type:"url",value:w.url||"",placeholder:"https://…",autocomplete:"off"});
+  const boxes=Object.entries(w.available).map(([k,l])=>{ const cb=h("input",{type:"checkbox",value:k}); cb.checked=w.events.includes(k); return [cb,h("label",{class:"row",style:"gap:8px;font-size:13.5px;flex-wrap:nowrap"},cb,l)]; });
+  const save=async(extra)=>{
+    try{ const d=await api("PUT","webhook",{url:url.value.trim(),events:boxes.filter(([cb])=>cb.checked).map(([cb])=>cb.value),...extra}); S.webhook=d.webhook; render(); toast(extra?.newSecret?"New secret made. Update your receiver.":"Webhook saved"); return true; }
+    catch(e){ toast(e.message); return false; }
+  };
+  const last=w.last;
+  panel.append(
+    h("label",{class:"field",for:"wh-url"},h("span",{class:"label"},"Send to"),url),
+    h("div",{class:"stack",style:"gap:4px"},h("span",{class:"label"},"Send when"),boxes.map(b=>b[1])),
+    h("div",{class:"row"},
+      h("button",{class:"btn sm primary",onclick:()=>save()},"save"),
+      h("button",{class:"btn sm",onclick:async()=>{ if(!(await save())) return; try{ const d=await api("POST","webhook/test"); toast(d.result.ok?"Test delivered ("+d.result.code+")":"Test failed: "+(d.result.error||d.result.code)); S.webhook=null; render(); }catch(e){ toast(e.message); } }},"save & send a test")),
+    last ? h("p",{class:"sub",style:"font-size:12.5px"},(last.ok?"Last delivery worked":"Last delivery failed")+" · "+last.event+" · "+ago(last.at)+(last.code?" · answered "+last.code:"")+(last.error?" · "+last.error:"")) : h("p",{class:"sub",style:"font-size:12.5px"},"Nothing sent yet."),
+    h("details",null,h("summary",{style:"cursor:pointer;font-weight:600;color:var(--head)"},"For the receiver: what gets sent"),
+      h("div",{class:"stack",style:"margin-top:10px"},
+        h("p",null,["A POST with a JSON body. Check the ",h("code",null,"X-Studio-Signature")," header: it's ",h("code",null,"sha256=")," plus the HMAC-SHA256 of the raw body, keyed with this secret. Ignore anything that doesn't match."]),
+        h("div",{class:"keybox"},w.secret),
+        h("div",{class:"row"},h("button",{class:"btn sm",onclick:()=>navigator.clipboard?.writeText(w.secret).then(()=>toast("Secret copied"),()=>toast("Select the secret and copy it"))},"copy secret"),
+          h("button",{class:"btn sm ghost",onclick:()=>{ if(confirm("Make a new secret? The receiver must be updated or it will reject deliveries.")) save({newSecret:true}); }},"make a new secret")),
+        h("pre",null,JSON.stringify({event:"post.needs_revision",at:"2026-11-29T18:05:00Z",delivery:"9f2c4e1a7b3d5e60",from:"review",to:"needs_revision",note:"Lead with a parent story. Keep it under 30 seconds.",by:"you",post:{id:"p-…",title:"…",status:"needs_revision",caption:"…",feedback:[{at:"…",by:"you",kind:"revision",text:"Lead with a parent story…"}],history:["…"]},api:apiRoot()},null,2)),
+        h("p",null,["What the receiver should do with a ",h("code",null,"post.needs_revision")," event: run the Creator bot on that one post, with the note. The Creator bot's instructions already cover it: rework the post, then send it back to ",h("code",null,"idea")," or ",h("code",null,"review")," through the API."])))
+  );
+  return panel;
 }
 
 /* ---------- drawer ---------- */

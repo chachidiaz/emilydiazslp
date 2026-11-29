@@ -23,6 +23,20 @@ function cs_out(int $status, array $body): never
 {
     http_response_code($status);
     echo json_encode($body, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT);
+    if (!empty($GLOBALS['cs_webhook_queue'])) {
+        // Answer the browser first, then notify the webhook, so a slow receiver doesn't slow the app.
+        if (function_exists('fastcgi_finish_request')) {
+            fastcgi_finish_request();
+        } elseif (function_exists('litespeed_finish_request')) {
+            litespeed_finish_request();
+        }
+        ignore_user_abort(true);
+        try {
+            cs_webhook_flush(cs_db());
+        } catch (Throwable $e) {
+            error_log('content-studio webhook: ' . $e);
+        }
+    }
     exit;
 }
 
@@ -124,6 +138,25 @@ try {
     }
 
     // ---- Chachi only ----
+    if ($r0 === 'webhook') {
+        $ownerOnly();
+        if ($id === null && $method === 'GET') {
+            cs_out(200, ['webhook' => cs_webhook_settings($db)]);
+        }
+        if ($id === null && ($method === 'PUT' || $method === 'POST')) {
+            cs_out(200, ['webhook' => cs_webhook_save($db, $body)]);
+        }
+        if ($id === 'test' && $method === 'POST') {
+            $cfg = cs_webhook_settings($db);
+            if ($cfg['url'] === '') {
+                throw new CsError('Add a webhook URL first.');
+            }
+            $sample = ['id' => 'test-post', 'title' => 'Test from Content Studio', 'status' => 'needs_revision',
+                'feedback' => [['at' => cs_now(), 'by' => 'you', 'kind' => 'revision', 'text' => 'This is a test. Nothing to change.']]];
+            $result = cs_webhook_send($db, $cfg, 'test', ['from' => 'idea', 'to' => 'needs_revision', 'note' => 'This is a test. Nothing to change.', 'by' => 'you', 'post' => $sample, 'test' => true]);
+            cs_out(200, ['result' => $result]);
+        }
+    }
     if ($r0 === 'key') {
         $ownerOnly();
         if ($method === 'GET') {

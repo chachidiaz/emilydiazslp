@@ -15,6 +15,13 @@ App: `/apps/content-studio/` · API: `/apps/content-studio/api/` (fallback: `api
 - Bots can't set `approved`, `scheduled`, `rejected` or `needs_revision`, can only create
   `idea` posts, and can only mark `scheduled` posts `posted`.
 
+## Webhook
+
+Set on the Agent playbook screen. When Chachi moves a post to a chosen status (default: sent back
+for revision), the app POSTs the post and her note as JSON to that https URL, signed with
+`X-Studio-Signature: sha256=<HMAC-SHA256 of the body>` using the secret shown there. Bots' own
+moves never trigger it. The last delivery's result shows on the screen. Code: `lib/webhook.php`.
+
 ## Files
 
 | File | What it does |
