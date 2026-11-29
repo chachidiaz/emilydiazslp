@@ -135,6 +135,21 @@ function cs_https($u): string
     return ($u === '' || preg_match('#^https://#i', $u)) ? $u : throw new CsError('Links must start with https://');
 }
 
+// The four content pillars. Close spellings ("education", "Trends") are saved as the canonical name.
+function cs_pillar($v): string
+{
+    $v = substr(trim(is_scalar($v) ? (string) $v : ''), 0, 80);
+    $t = trim((string) preg_replace('/[^a-z]+/', ' ', strtolower($v)));
+    return match (true) {
+        $t === '' => '',
+        (bool) preg_match('/^educat/', $t) => 'Educational',
+        (bool) preg_match('/origin|my story|story of/', $t) => 'Origin story',
+        (bool) preg_match('/^trend/', $t) => 'Trend',
+        (bool) preg_match('/industry|commentary/', $t) => 'Industry commentary',
+        default => $v,
+    };
+}
+
 // Cleans the writable fields of a post patch. Unknown keys are ignored.
 function cs_clean_fields(array $in): array
 {
@@ -181,6 +196,9 @@ function cs_clean_fields(array $in): array
             case 'sourceUrl':
             case 'postedUrl':
                 $out[$k] = cs_https($v);
+                break;
+            case 'pillar':
+                $out[$k] = cs_pillar($v);
                 break;
             case 'source':
                 $out[$k] = cs_actor_name($v);
@@ -394,7 +412,7 @@ function cs_put_report(PDO $db, string $week, array $in, string $actor): array
     $topPosts = array_map(fn($t) => ['title' => $str($t['title'] ?? '', 300), 'url' => preg_match('#^https://#i', (string) ($t['url'] ?? '')) ? (string) $t['url'] : '',
         'format' => $str($t['format'] ?? '', 20), 'metric' => $str($t['metric'] ?? '', 120)], array_slice($list($in['topPosts'] ?? []), 0, 20));
     $recs = array_map(fn($r) => ['title' => $str($r['title'] ?? '', 300), 'why' => $str($r['why'] ?? ''),
-        'format' => $str($r['format'] ?? '', 20), 'pillar' => $str($r['pillar'] ?? '', 80)], array_slice($list($in['recommendations'] ?? []), 0, 20));
+        'format' => $str($r['format'] ?? '', 20), 'pillar' => cs_pillar($r['pillar'] ?? '')], array_slice($list($in['recommendations'] ?? []), 0, 20));
     $now = cs_now();
     $r = [
         'week' => $week,

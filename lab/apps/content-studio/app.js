@@ -25,12 +25,28 @@ const SOURCES = {
   "publisher":{name:"Publisher bot", short:"Publisher"},
   "you":{name:"You", short:"You"},
 };
+const PILLARS = [
+  {k:"educational",         label:"Educational",         c:"--p-edu"},
+  {k:"origin-story",        label:"Origin story",        c:"--p-origin"},
+  {k:"trend",               label:"Trend",               c:"--p-trend"},
+  {k:"industry-commentary", label:"Industry commentary", c:"--p-industry"},
+];
+// Matches the pillar text a bot or older post used ("education", "Trends", …) to one of the four.
+function pillarOf(v){
+  const t=String(v||"").toLowerCase().replace(/[^a-z]+/g," ").trim();
+  if(!t) return null;
+  if(/^educat/.test(t)) return PILLARS[0];
+  if(/origin|my story|story of/.test(t)) return PILLARS[1];
+  if(/^trend/.test(t)) return PILLARS[2];
+  if(/industry|commentary/.test(t)) return PILLARS[3];
+  return null;
+}
 const srcName = s => (SOURCES[s]?.name) || s || "Unknown";
 const srcShort = s => (SOURCES[s]?.short) || s || "Unknown";
 
 /* ---------- state ---------- */
 const S = { posts:[], reports:[], loaded:false, error:null, canWrite:true, apiBase:API,
-  ideasWeek:null, ideasFilter:"all", calMonth:null, reportWeek:null, openId:null, draftNew:null, mode:null,
+  ideasWeek:null, ideasFilter:"all", pillar:(()=>{try{return localStorage.getItem("cs-pillar")||"all"}catch(e){return "all"}})(), calMonth:null, reportWeek:null, openId:null, draftNew:null, mode:null,
   key:null, newKey:null };
 
 /* ---------- helpers ---------- */
@@ -75,6 +91,21 @@ function ago(iso){
 const safeUrl = u => (typeof u==="string" && /^https:\/\//i.test(u)) ? u : null;
 const statusPill = k => { const s=STAGE[k]||{label:k||"—",c:"--s-rejected"}; return h("span",{class:"status",style:`--c:var(${s.c})`},s.label); };
 const fmtChip = f => h("span",{class:"chip"}, f||"post");
+function pillarChip(v){
+  if(!v) return null;
+  const pl=pillarOf(v);
+  return pl ? h("span",{class:"pchip",style:`--c:var(${pl.c})`},h("span",{class:"dot"}),pl.label) : h("span",{class:"chip"},v);
+}
+const pillarMatch = p => S.pillar==="all" || (S.pillar==="other" ? !pillarOf(p.pillar) : pillarOf(p.pillar)?.k===S.pillar);
+// The pillar filter row. "pool" is what the counts are taken from (before the pillar filter).
+function pillarBar(pool){
+  const n=k=>pool.filter(p=>k==="all"||(k==="other"?!pillarOf(p.pillar):pillarOf(p.pillar)?.k===k)).length;
+  const set=k=>{ S.pillar=k; try{localStorage.setItem("cs-pillar",k)}catch(e){} render(); };
+  const btns=[h("button",{"aria-pressed":String(S.pillar==="all"),onclick:()=>set("all")},"All pillars · "+n("all"))];
+  for(const pl of PILLARS) btns.push(h("button",{class:"pbtn","aria-pressed":String(S.pillar===pl.k),style:`--c:var(${pl.c})`,onclick:()=>set(pl.k)},h("span",{class:"dot"}),pl.label+" · "+n(pl.k)));
+  if(n("other")||S.pillar==="other") btns.push(h("button",{"aria-pressed":String(S.pillar==="other"),onclick:()=>set("other")},"No pillar · "+n("other")));
+  return h("div",{class:"tabs pillar-bar",role:"group","aria-label":"Filter by content pillar"},h("span",{class:"label"},"Pillar"),btns);
+}
 let toastTimer=null;
 function toast(msg){ document.querySelector(".toast")?.remove(); const t=h("div",{class:"toast",role:"status"},msg); document.body.append(t); clearTimeout(toastTimer); toastTimer=setTimeout(()=>t.remove(),2600); }
 const byId = id => S.posts.find(p=>p.id===id);
@@ -216,7 +247,7 @@ function queuePanel(title, sub, list, kind){
   for(const x of list.slice(0,8)){
     p.append(h("div",{class:"qi"},
       h("div",null,h("button",{class:"t",onclick:()=>openPost(x.id)},x.title||"Untitled"),
-        h("div",{class:"meta"},fmtChip(x.format),x.pillar?h("span",null,x.pillar):null,h("span",null,"· "+srcShort(x.source)), x.scheduledDate?h("span",null,"· for "+fmtDay(parseYmd(x.scheduledDate))):null)),
+        h("div",{class:"meta"},fmtChip(x.format),pillarChip(x.pillar),h("span",null,"· "+srcShort(x.source)), x.scheduledDate?h("span",null,"· for "+fmtDay(parseYmd(x.scheduledDate))):null)),
       S.canWrite ? h("div",{class:"row"},
         h("button",{class:"btn sm primary",onclick:()=>moveStatus(x.id, kind==="idea"?"approved":"scheduled")}, kind==="idea"?"approve":"sign off"),
         h("button",{class:"btn sm",onclick:()=>openPost(x.id,"revise")},"revise")) : null));
@@ -243,14 +274,16 @@ function viewIdeas(){
       h("button",{class:"btn primary",onclick:()=>openNew({week:ws})},"+ add idea"))));
   if(!S.loaded){ wrap.append(loadingBox()); return wrap; }
   const filters=[["all","All"],["idea","Waiting on you"],["approved","Approved"],["needs_revision","Revising"],["rejected","Rejected"]];
-  const weekPosts=S.posts.filter(p=>p.week===ws);
+  const allWeek=S.posts.filter(p=>p.week===ws);
+  wrap.append(pillarBar(S.ideasFilter==="all"?allWeek.filter(p=>p.status!=="rejected"):allWeek.filter(p=>p.status===S.ideasFilter)));
+  const weekPosts=allWeek.filter(pillarMatch);
   wrap.append(h("div",{class:"tabs",style:"margin-bottom:18px"},filters.map(([k,l])=>{
     const n=k==="all"?weekPosts.filter(p=>p.status!=="rejected").length:weekPosts.filter(p=>p.status===k).length;
     return h("button",{"aria-pressed":String(S.ideasFilter===k),onclick:()=>{S.ideasFilter=k;render()}},l+" · "+n);
   })));
   let list=weekPosts;
   if(S.ideasFilter!=="all") list=list.filter(p=>p.status===S.ideasFilter); else list=list.filter(p=>p.status!=="rejected");
-  if(!list.length){ wrap.append(h("div",{class:"emptybox"},"No ideas here yet. Your bots add them with week ",h("code",null,ws),", or add your own.")); return wrap; }
+  if(!list.length){ wrap.append(h("div",{class:"emptybox"},S.pillar!=="all"&&allWeek.length?"No ideas with this pillar here. Pick another pillar or All pillars.":["No ideas here yet. Your bots add them with week ",h("code",null,ws),", or add your own."])); return wrap; }
   const groups={};
   for(const p of list){ (groups[p.source||"unknown"] ||= []).push(p); }
   const order=["data-analyst","ig-scout","you",...Object.keys(groups).filter(k=>!["data-analyst","ig-scout","you"].includes(k))];
@@ -269,7 +302,7 @@ function ideaCard(p){
   const lastFb=(Array.isArray(p.feedback)?p.feedback:[]).slice(-1)[0];
   const link=safeUrl(p.sourceUrl);
   return h("div",{class:"card"},
-    h("div",{class:"row",style:"justify-content:space-between"},h("div",{class:"row"},fmtChip(p.format),p.pillar?h("span",{class:"chip"},p.pillar):null),h("div",{class:"row"},statusPill(p.status))),
+    h("div",{class:"row",style:"justify-content:space-between"},h("div",{class:"row"},fmtChip(p.format),pillarChip(p.pillar)),h("div",{class:"row"},statusPill(p.status))),
     h("button",{class:"t",onclick:()=>openPost(p.id)},p.title||"Untitled"),
     p.hook?h("p",null,h("span",{class:"label"},"Hook "),"“"+p.hook+"”"):null,
     p.summary?h("p",null,p.summary):null,
@@ -295,27 +328,30 @@ function viewCalendar(){
       h("button",{class:"btn",onclick:()=>{const n=new Date();S.calMonth=new Date(n.getFullYear(),n.getMonth(),1);render()}},"today"),
       h("button",{class:"btn","aria-label":"Next month",onclick:()=>{S.calMonth=new Date(m.getFullYear(),m.getMonth()+1,1);render()}},"→"))));
   if(!S.loaded){ wrap.append(loadingBox()); return wrap; }
+  wrap.append(pillarBar(S.posts.filter(p=>p.scheduledDate && p.status!=="rejected")));
   const cal=h("div",{class:"cal"});
   ["Mon","Tue","Wed","Thu","Fri","Sat","Sun"].forEach(d=>cal.append(h("div",{class:"dow"},d)));
   const first=new Date(m.getFullYear(),m.getMonth(),1); const lead=(first.getDay()+6)%7;
   const start=addDays(first,-lead); const todayS=ymd(new Date());
   const last=new Date(m.getFullYear(),m.getMonth()+1,0); const cells=Math.ceil((lead+last.getDate())/7)*7;
-  const byDay={}; for(const p of S.posts){ if(p.scheduledDate && p.status!=="rejected") (byDay[p.scheduledDate] ||= []).push(p); }
+  const byDay={}; for(const p of S.posts){ if(p.scheduledDate && p.status!=="rejected" && pillarMatch(p)) (byDay[p.scheduledDate] ||= []).push(p); }
   for(let i=0;i<cells;i++){
     const d=addDays(start,i), ds=ymd(d);
     const cell=h("div",{class:"day"+(d.getMonth()!==m.getMonth()?" out":"")+(ds===todayS?" today":"")},h("span",{class:"num"},d.getDate()));
     for(const p of (byDay[ds]||[])){ const s=STAGE[p.status]||REJECTED;
-      cell.append(h("button",{class:"ev",style:`--c:var(${s.c})`,title:(p.title||"")+" · "+s.label,onclick:()=>openPost(p.id)},h("small",null,(p.format||"post")+" · "+s.label),h("span",{class:"ev-t"},p.title||"Untitled"))); }
+      cell.append(h("button",{class:"ev",style:`--c:var(${s.c})`,title:(p.title||"")+" · "+s.label,onclick:()=>openPost(p.id)},h("small",null,pillarOf(p.pillar)?h("span",{class:"dot",style:`background:var(${pillarOf(p.pillar).c})`,title:pillarOf(p.pillar).label}):null,(p.format||"post")+" · "+s.label),h("span",{class:"ev-t"},p.title||"Untitled"))); }
     cal.append(cell);
   }
   const side=h("div",{class:"stack"});
   const legend=h("div",{class:"panel"},h("h3",{style:"margin-bottom:8px"},"Status key"));
   for(const s of [...STAGES,REJECTED]) legend.append(h("div",{class:"row",style:"padding:3px 0;font-size:13px;flex-wrap:nowrap"},h("span",{class:"dot",style:`background:var(${s.c})`}),s.label,h("span",{class:"label",style:"margin-left:auto"},s.owner==="You"?"your move":s.owner==="Agent"?"bot's move":s.owner==="Done"?"done":"archived")));
-  const und=S.posts.filter(p=>!p.scheduledDate && ["approved","drafting","review","scheduled"].includes(p.status));
+  const und=S.posts.filter(p=>!p.scheduledDate && ["approved","drafting","review","scheduled"].includes(p.status) && pillarMatch(p));
   const uP=h("div",{class:"panel"},h("h3",null,"Needs a date"),h("p",{class:"sub",style:"margin-bottom:6px"},"Approved posts with no posting day yet."));
   if(!und.length) uP.append(h("p",{class:"sub"},"Every approved post has a date."));
-  for(const p of und) uP.append(h("div",{class:"qi"},h("div",null,h("button",{class:"t",onclick:()=>openPost(p.id)},p.title||"Untitled"),h("div",{class:"meta"},fmtChip(p.format),statusPill(p.status)))));
-  side.append(uP,legend);
+  for(const p of und) uP.append(h("div",{class:"qi"},h("div",null,h("button",{class:"t",onclick:()=>openPost(p.id)},p.title||"Untitled"),h("div",{class:"meta"},fmtChip(p.format),pillarChip(p.pillar),statusPill(p.status)))));
+  const pKey=h("div",{class:"panel"},h("h3",{style:"margin-bottom:8px"},"Pillar key"),h("p",{class:"sub",style:"margin:-4px 0 6px;font-size:12.5px"},"The dot before each post's format."));
+  for(const pl of PILLARS) pKey.append(h("div",{class:"row",style:"padding:3px 0;font-size:13px"},h("span",{class:"dot",style:`background:var(${pl.c})`}),pl.label));
+  side.append(uP,legend,pKey);
   wrap.append(h("div",{class:"cal-wrap"},h("div",{style:"min-width:0"},cal),side));
   return wrap;
 }
@@ -326,15 +362,16 @@ function viewPipeline(){
   wrap.append(h("div",{class:"head"},h("div",null,h("span",{class:"eyebrow"},"Status board"),h("h1",null,"Pipeline"),h("p",{class:"sub"},"Where every post sits, from first idea to live. The tag on each column shows whose move it is.")),
     h("button",{class:"btn primary",onclick:()=>openNew()},"+ add idea")));
   if(!S.loaded){ wrap.append(loadingBox()); return wrap; }
+  wrap.append(pillarBar(S.posts.filter(p=>p.status!=="rejected")));
   const board=h("div",{class:"board"});
   for(const s of STAGES){
-    let items=S.posts.filter(p=>p.status===s.k);
+    let items=S.posts.filter(p=>p.status===s.k && pillarMatch(p));
     items.sort((a,b)=>String(a.scheduledDate||"9999").localeCompare(String(b.scheduledDate||"9999")));
     if(s.k==="posted") items=items.sort((a,b)=>String(b.scheduledDate).localeCompare(String(a.scheduledDate))).slice(0,15);
     const lane=h("div",{class:"lane",style:`--c:var(${s.c})`},h("div",{class:"lane-h"},h("div",null,h("h3",null,s.label),h("div",{class:"label"},(s.owner==="Agent"?"Bot":s.owner)+" · "+s.hint)),h("span",{class:"n"},items.length)));
     if(!items.length) lane.append(h("div",{class:"empty"},"Empty"));
     for(const p of items) lane.append(h("button",{class:"k",onclick:()=>openPost(p.id)},h("span",{class:"t"},p.title||"Untitled"),
-      h("span",{class:"meta",style:"margin:0"},fmtChip(p.format),p.scheduledDate?h("span",null,fmtDay(parseYmd(p.scheduledDate))):null,h("span",null,srcShort(p.source)))));
+      h("span",{class:"meta",style:"margin:0"},fmtChip(p.format),pillarChip(p.pillar),p.scheduledDate?h("span",null,fmtDay(parseYmd(p.scheduledDate))):null,h("span",null,srcShort(p.source)))));
     board.append(lane);
   }
   wrap.append(board);
@@ -371,9 +408,9 @@ function viewReports(){
   recs.forEach((rc,i)=>{
     const made=S.posts.find(p=>p.reportId===r.id && Number(p.reportRec)===i);
     recP.append(h("div",{class:"rec"},
-      h("div",null,h("div",{class:"row"},h("b",{style:"color:var(--head)"},rc.title||"Suggestion"),rc.format?fmtChip(rc.format):null,rc.pillar?h("span",{class:"chip"},rc.pillar):null),rc.why?h("div",{class:"why",style:"margin-top:6px"},rc.why):null),
+      h("div",null,h("div",{class:"row"},h("b",{style:"color:var(--head)"},rc.title||"Suggestion"),rc.format?fmtChip(rc.format):null,pillarChip(rc.pillar)),rc.why?h("div",{class:"why",style:"margin-top:6px"},rc.why):null),
       made ? h("button",{class:"btn sm ghost",onclick:()=>openPost(made.id)},statusPill(made.status)) :
-      S.canWrite ? h("button",{class:"btn sm",onclick:async()=>{ const id=await createPost({title:rc.title||"Untitled",summary:rc.why||"",format:FORMATS.includes(rc.format)?rc.format:"",pillar:rc.pillar||"",source:r.by&&r.by!=="you"?r.by:"data-analyst",week:shiftWeek(r.week,1),reportId:r.id,reportRec:i,reasoning:"From the "+r.week+" data report."}); if(id) toast("Added to next week's ideas"); }},"make idea") : null));
+      S.canWrite ? h("button",{class:"btn sm",onclick:async()=>{ const id=await createPost({title:rc.title||"Untitled",summary:rc.why||"",format:FORMATS.includes(rc.format)?rc.format:"",pillar:pillarOf(rc.pillar)?.label||rc.pillar||"",source:r.by&&r.by!=="you"?r.by:"data-analyst",week:shiftWeek(r.week,1),reportId:r.id,reportRec:i,reasoning:"From the "+r.week+" data report."}); if(id) toast("Added to next week's ideas"); }},"make idea") : null));
   });
   left.append(recP);
   const right=h("div",{class:"stack"});
@@ -411,6 +448,7 @@ curl -s "$STUDIO/posts?status=idea" ${HDR} -H "X-Agent: ig-scout"`;
 - Before suggesting anything, read what exists so you don't repeat ideas:
     curl -s "${base}/posts" -H "X-Api-Key: $CONTENT_STUDIO_KEY"
   Skip ideas that match an existing title or angle, and read the feedback on rejected posts so you learn what Chachi doesn't want.
+- Every post gets one content pillar, spelled exactly: ${PILLARS.map(x=>x.label).join(", ")}.
 - Weeks are ISO weeks, like 2026-W49 (Monday to Sunday). "Next week" = the week after today's.
 - If a call returns {"error": "..."}, read the message, fix the request and try again once. Then report the error.`;
 
@@ -430,11 +468,11 @@ You are the Data Analyst bot (X-Agent: data-analyst). Each week:
       "profileVisits":{"value":1710,"change":9},"linkClicks":{"value":286,"change":4}},
     "topPosts":[{"title":"…","url":"https://www.instagram.com/p/…","format":"reel","metric":"31k views"}],
     "insights":["…"],
-    "recommendations":[{"title":"…","why":"…","format":"carousel","pillar":"Business"}]}
+    "recommendations":[{"title":"…","why":"…","format":"carousel","pillar":"Educational"}]}
    JSON
 4. Read existing posts (see above), then add 3–5 ideas for next week, one call each. reportRec is the index of the recommendation it came from:
    curl -s -X POST "${base}/posts" -H "X-Api-Key: $CONTENT_STUDIO_KEY" -H "X-Agent: data-analyst" -H "Content-Type: application/json" -d @- <<'JSON'
-   {"title":"…","format":"carousel","pillar":"Business","hook":"…","summary":"The idea in 1–2 sentences",
+   {"title":"…","format":"carousel","pillar":"Educational","hook":"…","summary":"The idea in 1–2 sentences",
     "reasoning":"Which numbers point to this","source":"data-analyst","week":"${nextWeek}","reportId":"${lastWeek}","reportRec":0}
    JSON`],
     ["IG Scout","ig-scout","Weekly, after the Data Analyst",`${common}
@@ -444,7 +482,7 @@ You are the IG Scout bot (X-Agent: ig-scout). Each week:
 2. Find 3–5 Instagram posts from the last 2 weeks that would inspire a post for Chachi's audience (SLPs and families using AAC). Skip trends Chachi has rejected before.
 3. Add each as an idea for next week, with the link to the post that inspired it:
    curl -s -X POST "${base}/posts" -H "X-Api-Key: $CONTENT_STUDIO_KEY" -H "X-Agent: ig-scout" -H "Content-Type: application/json" -d @- <<'JSON'
-   {"title":"…","format":"reel","pillar":"…","hook":"…","summary":"The idea in 1–2 sentences, in Chachi's voice",
+   {"title":"…","format":"reel","pillar":"Trend","hook":"…","summary":"The idea in 1–2 sentences, in Chachi's voice",
     "reasoning":"Why it works: what the inspiring post did and how it performed","sourceUrl":"https://www.instagram.com/p/…",
     "source":"ig-scout","week":"${nextWeek}"}
    JSON`],
@@ -533,7 +571,7 @@ You are the Publisher bot (X-Agent: publisher). Each run:
        ["PUT /reports/:week","Create or replace that week's report"]].map(([a,b])=>h("tr",null,h("td",null,c(a)),h("td",null,b)))))),
     h("h2",null,"Post fields"),
     h("div",{class:"tscroll"},h("table",null,h("thead",null,h("tr",null,h("th",null,"Field"),h("th",null,"Notes"))),h("tbody",null,
-      [["title","Required"],["format",FORMATS.join(", ")],["pillar","Content pillar, e.g. Business, AAC myths"],["hook, summary","The opening line, and the idea in 1–2 sentences"],["reasoning","Why the bot suggests it"],["source","data-analyst, ig-scout, or the bot's name"],["sourceUrl","https link to the inspiring post (IG Scout)"],["week","ISO week it's planned for, e.g. "+nextWeek],["scheduledDate","YYYY-MM-DD posting day; shows on the calendar"],["caption, script","Drafts written while drafting"],["assets","[{label, url}] links to Canva designs, video files, etc."],["postedUrl","Link to the live post (Publisher)"],["reportId, reportRec","The report week and recommendation index an idea came from"],["feedback","Read only. [{at, by, kind, text}]: Chachi's revision and rejection notes"],["history","Read only. Every create and status change"]].map(([a,b])=>h("tr",null,h("td",null,c(a)),h("td",null,b)))))),
+      [["title","Required"],["format",FORMATS.join(", ")],["pillar","One of: "+PILLARS.map(x=>x.label).join(", ")],["hook, summary","The opening line, and the idea in 1–2 sentences"],["reasoning","Why the bot suggests it"],["source","data-analyst, ig-scout, or the bot's name"],["sourceUrl","https link to the inspiring post (IG Scout)"],["week","ISO week it's planned for, e.g. "+nextWeek],["scheduledDate","YYYY-MM-DD posting day; shows on the calendar"],["caption, script","Drafts written while drafting"],["assets","[{label, url}] links to Canva designs, video files, etc."],["postedUrl","Link to the live post (Publisher)"],["reportId, reportRec","The report week and recommendation index an idea came from"],["feedback","Read only. [{at, by, kind, text}]: Chachi's revision and rejection notes"],["history","Read only. Every create and status change"]].map(([a,b])=>h("tr",null,h("td",null,c(a)),h("td",null,b)))))),
     h("h2",null,"Quick test"),
     p("Run this in a terminal on the MausBot computer once the key is set. It should list the studio's posts."),
     pre(setup)
@@ -574,7 +612,7 @@ function renderDrawer(){
     if(fb.length){ const fP=h("div",{class:"stack",style:"gap:6px"},h("span",{class:"label"},"Notes")); fb.slice(-6).forEach(x=>fP.append(h("div",{class:"fb"},h("b",null,(x.by==="you"?"You":srcShort(x.by))+" · "+(x.kind||"note")+" · "+ago(x.at)+": "),x.text||""))); body.append(fP); }
   }
   body.append(f("d-title","Title",inp("d-title",p.title)));
-  body.append(h("div",{class:"two"},f("d-format","Format",sel("d-format",p.format,[["","—"],...FORMATS.map(x=>[x,x])])),f("d-pillar","Content pillar",inp("d-pillar",p.pillar))));
+  body.append(h("div",{class:"two"},f("d-format","Format",sel("d-format",p.format,[["","—"],...FORMATS.map(x=>[x,x])])),f("d-pillar","Content pillar",sel("d-pillar",pillarOf(p.pillar)?.label||p.pillar||"",[["","—"],...PILLARS.map(x=>[x.label,x.label]),...(p.pillar&&!pillarOf(p.pillar)?[[p.pillar,p.pillar]]:[])]))));
   body.append(h("div",{class:"two"},f("d-week","Planned week",inp("d-week",p.week,"text","2026-W49")),f("d-date","Posting day",inp("d-date",p.scheduledDate,"date"))));
   body.append(f("d-hook","Hook",ta("d-hook",p.hook,2)));
   body.append(f("d-summary","The idea",ta("d-summary",p.summary,3)));

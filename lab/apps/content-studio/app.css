@@ -6,6 +6,7 @@
   --muted:var(--ink-500); --line:var(--ink-200); --head:var(--plum-700);
   --accent:var(--plum-700); --accent-hover:var(--plum-900); --accent-ink:var(--cream-50); --accent-soft:var(--blush-100); --link:var(--rose-500);
   --s-idea:#3F66B0; --s-revise:#B4762F; --s-approved:#2E7A72; --s-drafting:#7350B0; --s-review:#C45B8F; --s-scheduled:#56647E; --s-posted:#4E7A5E; --s-rejected:#8B7C84;
+  --p-edu:#2B6F96; --p-origin:#A2457A; --p-trend:#B26A12; --p-industry:#4C7A35;
   --r:var(--radius-lg); --r-sm:var(--radius-md);
   --shadow:var(--shadow-sm);
 }
@@ -13,6 +14,7 @@
   --bg:#1A1217; --surface:#251A21; --sunk:#1F161C; --ink:#F6ECF1; --body:#E3D4DC; --muted:#AE9AA5; --line:#3A2C34; --head:#F6D9E7;
   --accent:#E192B9; --accent-hover:#F0B3D0; --accent-ink:#2E2028; --accent-soft:#3D2733; --link:#E99DC2;
   --s-idea:#86A6F0; --s-revise:#E0A45E; --s-approved:#5EC0B4; --s-drafting:#B497F2; --s-review:#F08BBE; --s-scheduled:#9DABC6; --s-posted:#7FC296; --s-rejected:#9D8C95;
+  --p-edu:#79B8DE; --p-origin:#EE93C4; --p-trend:#EDAE5C; --p-industry:#9CCB7E;
   --shadow:0 2px 8px rgba(0,0,0,.35);
   color-scheme:dark;
 }
@@ -69,6 +71,15 @@ main{padding:32px max(16px,2.5vw) 72px;padding-right:max(16px,env(safe-area-inse
 .stack{display:flex;flex-direction:column;gap:14px}
 .chip{display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:500;padding:1px 9px;border-radius:99px;background:var(--sunk);color:var(--body);white-space:nowrap}
 .dot{width:9px;height:9px;border-radius:50%;flex:none}
+.pchip{display:inline-flex;align-items:center;gap:5px;font-size:12px;font-weight:600;padding:1px 9px;border-radius:99px;white-space:nowrap;color:var(--c);background:color-mix(in srgb,var(--c) 13%,transparent)}
+.pchip .dot,.pbtn .dot{background:var(--c);width:8px;height:8px}
+.pillar-bar{align-items:center;margin-bottom:12px}
+.pillar-bar .label{margin-right:4px}
+.tabs .pbtn{display:inline-flex;align-items:center;gap:6px}
+.tabs .pbtn[aria-pressed="true"]{background:var(--c);border-color:var(--c);color:#fff}
+:root[data-theme="dark"] .tabs .pbtn[aria-pressed="true"]{color:#1A1217}
+.tabs .pbtn[aria-pressed="true"] .dot{background:currentColor}
+.ev small .dot{display:inline-block;width:7px;height:7px;margin-right:4px;vertical-align:1px}
 .status{font-size:11.5px;font-weight:600;padding:2px 9px;border-radius:99px;color:var(--c);background:color-mix(in srgb,var(--c) 14%,transparent);white-space:nowrap}
 
 /* status strip */
