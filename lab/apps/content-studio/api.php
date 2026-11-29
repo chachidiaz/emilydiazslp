@@ -124,23 +124,6 @@ try {
     }
 
     // ---- Chachi only ----
-    if ($r0 === 'examples' && $id === 'clear' && $method === 'POST') {
-        $ownerOnly();
-        $n = 0;
-        foreach (cs_list_posts($db, []) as $p) {
-            if (!empty($p['example'])) {
-                $db->prepare('DELETE FROM posts WHERE id = ?')->execute([$p['id']]);
-                $n++;
-            }
-        }
-        foreach (cs_list_reports($db) as $r) {
-            if (!empty($r['example'])) {
-                $db->prepare('DELETE FROM reports WHERE week = ?')->execute([$r['id']]);
-                $n++;
-            }
-        }
-        cs_out(200, ['cleared' => $n]);
-    }
     if ($r0 === 'key') {
         $ownerOnly();
         if ($method === 'GET') {

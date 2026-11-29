@@ -1,5 +1,5 @@
 <?php
-// Content Studio: storage, rules and example data. Posts and reports are stored as JSON
+// Content Studio: storage and rules. Posts and reports are stored as JSON
 // documents in data/studio.sqlite, so the API returns exactly the shapes in the agent playbook.
 
 declare(strict_types=1);
@@ -46,9 +46,19 @@ CREATE TABLE IF NOT EXISTS reports (
   updated_at TEXT NOT NULL
 );
 SQL);
-    if (cs_setting($db, 'seeded') === null) {
-        cs_seed($db);
-        cs_set_setting($db, 'seeded', cs_now());
+    // One-time cleanup: the first version loaded sample posts and a sample report. Remove them.
+    if (cs_setting($db, 'examples_removed') === null) {
+        foreach ($db->query('SELECT id, doc FROM posts')->fetchAll() as $row) {
+            if (!empty(json_decode($row['doc'], true)['example'])) {
+                $db->prepare('DELETE FROM posts WHERE id = ?')->execute([$row['id']]);
+            }
+        }
+        foreach ($db->query('SELECT week, doc FROM reports')->fetchAll() as $row) {
+            if (!empty(json_decode($row['doc'], true)['example'])) {
+                $db->prepare('DELETE FROM reports WHERE week = ?')->execute([$row['week']]);
+            }
+        }
+        cs_set_setting($db, 'examples_removed', cs_now());
     }
     return $db;
 }
@@ -263,7 +273,6 @@ function cs_create_post(PDO $db, array $in, string $actor): array
         'week' => '', 'scheduledDate' => '', 'caption' => '', 'script' => '', 'assets' => [],
         'feedback' => [],
         'history' => [['at' => $now, 'by' => $actor, 'action' => 'created', 'to' => $status]],
-        'example' => false,
         'createdAt' => $now, 'updatedAt' => $now,
     ];
     $p['status'] = $status;
@@ -397,132 +406,10 @@ function cs_put_report(PDO $db, string $week, array $in, string $actor): array
         'insights' => array_values(array_map(fn($x) => $str($x, 1000), array_filter(is_array($in['insights'] ?? null) ? $in['insights'] : [], 'is_scalar'))),
         'recommendations' => $recs,
         'by' => $actor === 'you' ? 'you' : $actor,
-        'example' => false,
         'createdAt' => $old['createdAt'] ?? $now,
         'updatedAt' => $now,
     ];
     $db->prepare('INSERT INTO reports (week, doc, updated_at) VALUES (?, ?, ?) ON CONFLICT(week) DO UPDATE SET doc = excluded.doc, updated_at = excluded.updated_at')
         ->execute([$week, json_encode($r, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE), $now]);
     return ['id' => $week] + $r;
-}
-
-// ---------- example data (loaded once, on the first visit) ----------
-
-function cs_seed(PDO $db): void
-{
-    $h = fn($at, $by, $action, $to, $from = null, $note = null) => array_filter(
-        ['at' => $at, 'by' => $by, 'action' => $action, 'from' => $from, 'to' => $to, 'note' => $note], fn($v) => $v !== null);
-    $post = function (string $id, array $p) use ($db) {
-        $p += ['format' => '', 'pillar' => '', 'hook' => '', 'summary' => '', 'reasoning' => '', 'sourceUrl' => '', 'week' => '2026-W49',
-            'scheduledDate' => '', 'caption' => '', 'script' => '', 'assets' => [], 'feedback' => [], 'example' => true];
-        $p['createdAt'] = $p['history'][0]['at'];
-        $p['updatedAt'] = end($p['history'])['at'];
-        cs_save_post($db, ['id' => $id] + $p);
-    };
-
-    $post('ex-pricing-carousel', [
-        'title' => '5 signs your pricing is costing you clients', 'format' => 'carousel', 'pillar' => 'Business',
-        'hook' => "If you hear 'let me think about it' a lot, read this.",
-        'summary' => 'Slide-by-slide breakdown of pricing red flags for private-practice SLPs, ending with one fix to try this week.',
-        'reasoning' => 'Carousels about pricing earned 2.3× the average saves over the last 4 weeks.',
-        'source' => 'data-analyst', 'status' => 'idea', 'reportId' => '2026-W48', 'reportRec' => 0,
-        'history' => [$h('2026-11-29T14:10:00Z', 'data-analyst', 'created', 'idea')],
-    ]);
-    $post('ex-day-in-life-reel', [
-        'title' => 'A day in my life as an AAC specialist', 'format' => 'reel', 'pillar' => 'Behind the scenes',
-        'hook' => 'Nobody told me AAC evals would look like this.',
-        'summary' => 'Fast-cut reel from morning device prep to a family coaching call, with on-screen captions.',
-        'reasoning' => 'Day-in-the-life reels from two other SLP accounts got 5–8× their usual views this month.',
-        'source' => 'ig-scout', 'sourceUrl' => 'https://www.instagram.com/p/example-day-in-life/', 'status' => 'idea',
-        'history' => [$h('2026-11-29T15:30:00Z', 'ig-scout', 'created', 'idea')],
-    ]);
-    $post('ex-myth-reel', [
-        'title' => "Myth: AAC stops kids from talking", 'format' => 'reel', 'pillar' => 'AAC myths',
-        'hook' => "\"If we give him a device, he'll never talk.\" Let's talk about that.",
-        'summary' => 'Myth-busting reel with the research in plain words.',
-        'reasoning' => 'Myth posts drive the most shares from parents.',
-        'source' => 'ig-scout', 'sourceUrl' => 'https://www.instagram.com/p/example-aac-myth/', 'status' => 'needs_revision',
-        'feedback' => [['at' => '2026-11-28T18:05:00Z', 'by' => 'you', 'kind' => 'revision', 'text' => 'Lead with a parent story instead of the research. Keep it under 30 seconds.']],
-        'history' => [$h('2026-11-27T16:00:00Z', 'ig-scout', 'created', 'idea'),
-            $h('2026-11-28T18:05:00Z', 'you', 'status', 'needs_revision', 'idea', 'Lead with a parent story instead of the research. Keep it under 30 seconds.')],
-    ]);
-    $post('ex-core-words-static', [
-        'title' => '10 core words to model this week', 'format' => 'static', 'pillar' => 'Tips',
-        'hook' => 'Save this for your next session.',
-        'summary' => 'Printable-style graphic of 10 core words, with one example phrase each.',
-        'reasoning' => 'Save-worthy single graphics had the best save rate in W47 and W48.',
-        'source' => 'data-analyst', 'status' => 'approved', 'scheduledDate' => '2026-12-04',
-        'history' => [$h('2026-11-26T14:00:00Z', 'data-analyst', 'created', 'idea'), $h('2026-11-27T17:20:00Z', 'you', 'status', 'approved', 'idea')],
-    ]);
-    $post('ex-iep-carousel', [
-        'title' => 'How to ask for AAC in an IEP meeting', 'format' => 'carousel', 'pillar' => 'Advocacy',
-        'hook' => 'Bring these 4 sentences to your next IEP meeting.',
-        'summary' => 'Scripts parents can use word for word, one per slide.',
-        'source' => 'you', 'status' => 'drafting', 'scheduledDate' => '2026-12-02',
-        'script' => "Slide 1: Bring these 4 sentences to your next IEP meeting\nSlide 2: \"I'd like to request an AAC evaluation.\"\nSlide 3: …",
-        'history' => [$h('2026-11-25T19:00:00Z', 'you', 'created', 'approved'), $h('2026-11-28T15:00:00Z', 'creator', 'status', 'drafting', 'approved')],
-    ]);
-    $post('ex-gestalt-reel', [
-        'title' => 'What is gestalt language processing?', 'format' => 'reel', 'pillar' => 'Education',
-        'hook' => 'If your child talks in movie lines, this is for you.',
-        'summary' => '30-second explainer with three examples of gestalts.',
-        'reasoning' => 'GLP posts brought in the most new followers in W48.',
-        'source' => 'data-analyst', 'status' => 'review', 'scheduledDate' => '2026-12-01',
-        'caption' => "If your child repeats lines from movies, songs or shows, that might be gestalt language processing. Here's what it is, and how to respond. Save this one for later.",
-        'script' => "0–3s: Hook on screen\n3–15s: What a gestalt is, with 3 examples\n15–30s: One way to respond today",
-        'assets' => [['label' => 'Canva design', 'url' => 'https://www.canva.com/design/example-gestalt']],
-        'history' => [$h('2026-11-24T14:00:00Z', 'data-analyst', 'created', 'idea'), $h('2026-11-24T20:00:00Z', 'you', 'status', 'approved', 'idea'),
-            $h('2026-11-25T15:00:00Z', 'creator', 'status', 'drafting', 'approved'), $h('2026-11-29T13:00:00Z', 'creator', 'status', 'review', 'drafting')],
-    ]);
-    $post('ex-workshop-story', [
-        'title' => 'December workshop: last call', 'format' => 'story', 'pillar' => 'Promotion',
-        'hook' => 'Doors close Friday.',
-        'summary' => '3-frame story with a countdown sticker and the link.',
-        'source' => 'you', 'status' => 'scheduled', 'scheduledDate' => '2026-12-03',
-        'caption' => 'Last call for the December workshop. Link in the sticker.',
-        'history' => [$h('2026-11-23T18:00:00Z', 'you', 'created', 'approved'), $h('2026-11-24T15:00:00Z', 'creator', 'status', 'drafting', 'approved'),
-            $h('2026-11-26T15:00:00Z', 'creator', 'status', 'review', 'drafting'), $h('2026-11-27T17:00:00Z', 'you', 'status', 'scheduled', 'review')],
-    ]);
-    $post('ex-devices-carousel', [
-        'title' => '3 AAC apps I recommend most (and who they fit)', 'format' => 'carousel', 'pillar' => 'Education',
-        'summary' => 'One slide per app, with who it fits best.',
-        'source' => 'data-analyst', 'status' => 'posted', 'week' => '2026-W48', 'scheduledDate' => '2026-11-26',
-        'postedUrl' => 'https://www.instagram.com/p/example-aac-apps/',
-        'history' => [$h('2026-11-18T14:00:00Z', 'data-analyst', 'created', 'idea'), $h('2026-11-18T20:00:00Z', 'you', 'status', 'approved', 'idea'),
-            $h('2026-11-20T15:00:00Z', 'creator', 'status', 'review', 'drafting'), $h('2026-11-21T17:00:00Z', 'you', 'status', 'scheduled', 'review'),
-            $h('2026-11-26T16:00:00Z', 'publisher', 'status', 'posted', 'scheduled')],
-    ]);
-    $post('ex-trend-dance', [
-        'title' => 'Trending dance with AAC captions', 'format' => 'reel', 'pillar' => 'Trends',
-        'summary' => 'Hop on the trending audio with AAC facts as captions.',
-        'reasoning' => 'This audio is up 400% this week.',
-        'source' => 'ig-scout', 'sourceUrl' => 'https://www.instagram.com/p/example-trend/', 'status' => 'rejected',
-        'feedback' => [['at' => '2026-11-27T17:30:00Z', 'by' => 'you', 'kind' => 'rejection', 'text' => "Off-brand for us. We don't do trend dances."]],
-        'history' => [$h('2026-11-27T16:00:00Z', 'ig-scout', 'created', 'idea'),
-            $h('2026-11-27T17:30:00Z', 'you', 'status', 'rejected', 'idea', "Off-brand for us. We don't do trend dances.")],
-    ]);
-
-    $report = [
-        'week' => '2026-W48', 'periodStart' => '2026-11-23', 'periodEnd' => '2026-11-29',
-        'summary' => 'Reach rose 12% on the back of two GLP reels. Saves jumped 22%, mostly from the AAC apps carousel. Shares dipped a little, so next week leans on shareable myth-busting and save-worthy tips.',
-        'metrics' => [
-            'followers' => ['value' => 12840, 'change' => 1.4], 'reach' => ['value' => 48200, 'change' => 12],
-            'impressions' => ['value' => 71500, 'change' => 8], 'engagementRate' => ['value' => 4.6, 'change' => 0.3],
-            'saves' => ['value' => 930, 'change' => 22], 'shares' => ['value' => 412, 'change' => -6],
-            'profileVisits' => ['value' => 1710, 'change' => 9], 'linkClicks' => ['value' => 286, 'change' => 4],
-        ],
-        'topPosts' => [
-            ['title' => '3 AAC apps I recommend most', 'url' => 'https://www.instagram.com/p/example-aac-apps/', 'format' => 'carousel', 'metric' => '612 saves'],
-            ['title' => 'Is it echolalia or a gestalt?', 'url' => 'https://www.instagram.com/p/example-glp/', 'format' => 'reel', 'metric' => '31k views'],
-        ],
-        'insights' => ['Reels under 20 seconds held viewers 2× longer than longer reels.', 'Carousels with a "save this" last slide got 40% more saves.', 'Tuesday and Thursday mornings beat every other slot.'],
-        'recommendations' => [
-            ['title' => '5 signs your pricing is costing you clients', 'why' => 'Business carousels earn the most saves from SLP followers.', 'format' => 'carousel', 'pillar' => 'Business'],
-            ['title' => 'GLP part 2: how to respond to gestalts', 'why' => 'The GLP reel was the top reach driver; a follow-up keeps the momentum.', 'format' => 'reel', 'pillar' => 'Education'],
-            ['title' => 'Parent quote graphic: "She said her first word with AAC"', 'why' => 'Story-led posts get shared by parents, which helps the dip in shares.', 'format' => 'static', 'pillar' => 'Stories'],
-        ],
-        'by' => 'data-analyst', 'example' => true, 'createdAt' => '2026-11-29T14:00:00Z', 'updatedAt' => '2026-11-29T14:00:00Z',
-    ];
-    $db->prepare('INSERT OR REPLACE INTO reports (week, doc, updated_at) VALUES (?, ?, ?)')
-        ->execute(['2026-W48', json_encode($report, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE), $report['updatedAt']]);
 }
