@@ -157,7 +157,7 @@ async function moveStatus(id, to, note){
   try{
     const d=await api("POST","posts/"+encodeURIComponent(id)+"/status",{to, note:note||undefined});
     upsert(d.post); render();
-    toast(to==="approved"?"Approved. The Creator bot can pick it up.":to==="scheduled"?"Signed off and scheduled":to==="needs_revision"?"Sent back for revision":to==="rejected"?"Rejected. Your note stays so the bots learn.":"Moved to "+(STAGE[to]?.label||to));
+    toast(to==="approved"?(d.post.scheduledDate?"Approved. The Creator bot can pick it up.":"Approved. Drag it onto a day under Calendar → Needs a date."):to==="scheduled"?"Signed off and scheduled":to==="needs_revision"?"Sent back for revision":to==="rejected"?"Rejected. Your note stays so the bots learn.":"Moved to "+(STAGE[to]?.label||to));
     return true;
   }catch(e){ toast(e.message); return false; }
 }
@@ -322,13 +322,13 @@ function viewCalendar(){
   if(!S.calMonth){ const n=new Date(); S.calMonth=new Date(n.getFullYear(), n.getMonth(),1); }
   const m=S.calMonth;
   wrap.append(h("div",{class:"head"},
-    h("div",null,h("span",{class:"eyebrow"},"Monthly plan"),h("h1",null,m.toLocaleDateString(undefined,{month:"long",year:"numeric"})),h("p",{class:"sub"},"Every dated post, colored by where it is in the process. Click one to change its date or details.")),
+    h("div",null,h("span",{class:"eyebrow"},"Monthly plan"),h("h1",null,m.toLocaleDateString(undefined,{month:"long",year:"numeric"})),h("p",{class:"sub"},"Drag a post onto a day to schedule it, or drag it to another day to move it. Click a post to open it.")),
     h("div",{class:"row"},
-      h("button",{class:"btn","aria-label":"Previous month",onclick:()=>{S.calMonth=new Date(m.getFullYear(),m.getMonth()-1,1);render()}},"←"),
+      h("button",{class:"btn","aria-label":"Previous month","data-month":"-1",onclick:()=>{S.calMonth=new Date(m.getFullYear(),m.getMonth()-1,1);render()}},"←"),
       h("button",{class:"btn",onclick:()=>{const n=new Date();S.calMonth=new Date(n.getFullYear(),n.getMonth(),1);render()}},"today"),
-      h("button",{class:"btn","aria-label":"Next month",onclick:()=>{S.calMonth=new Date(m.getFullYear(),m.getMonth()+1,1);render()}},"→"))));
+      h("button",{class:"btn","aria-label":"Next month","data-month":"1",onclick:()=>{S.calMonth=new Date(m.getFullYear(),m.getMonth()+1,1);render()}},"→"))));
   if(!S.loaded){ wrap.append(loadingBox()); return wrap; }
-  wrap.append(pillarBar(S.posts.filter(p=>p.scheduledDate && p.status!=="rejected")));
+  wrap.append(pillarBar(S.posts.filter(p=>p.status!=="rejected" && (p.scheduledDate || DATE_TRAY.includes(p.status)))));
   const cal=h("div",{class:"cal"});
   ["Mon","Tue","Wed","Thu","Fri","Sat","Sun"].forEach(d=>cal.append(h("div",{class:"dow"},d)));
   const first=new Date(m.getFullYear(),m.getMonth(),1); const lead=(first.getDay()+6)%7;
@@ -337,24 +337,117 @@ function viewCalendar(){
   const byDay={}; for(const p of S.posts){ if(p.scheduledDate && p.status!=="rejected" && pillarMatch(p)) (byDay[p.scheduledDate] ||= []).push(p); }
   for(let i=0;i<cells;i++){
     const d=addDays(start,i), ds=ymd(d);
-    const cell=h("div",{class:"day"+(d.getMonth()!==m.getMonth()?" out":"")+(ds===todayS?" today":"")},h("span",{class:"num"},d.getDate()));
-    for(const p of (byDay[ds]||[])){ const s=STAGE[p.status]||REJECTED;
-      cell.append(h("button",{class:"ev",style:`--c:var(${s.c})`,title:(p.title||"")+" · "+s.label,onclick:()=>openPost(p.id)},h("small",null,pillarOf(p.pillar)?h("span",{class:"dot",style:`background:var(${pillarOf(p.pillar).c})`,title:pillarOf(p.pillar).label}):null,(p.format||"post")+" · "+s.label),h("span",{class:"ev-t"},p.title||"Untitled"))); }
+    const cell=h("div",{class:"day"+(d.getMonth()!==m.getMonth()?" out":"")+(ds===todayS?" today":"")+(ds<todayS?" past":""),"data-date":ds},
+      h("span",{class:"num"},d.getDate()));
+    for(const p of (byDay[ds]||[])){ const s=STAGE[p.status]||REJECTED; const pl=pillarOf(p.pillar);
+      cell.append(h("button",{class:"ev"+(canDrag(p)?" drag":""),style:`--c:var(${s.c})`,title:(p.title||"")+" · "+s.label+(canDrag(p)?" · drag to move":""),"data-id":p.id,onclick:()=>openPost(p.id)},
+        h("small",null,pl?h("span",{class:"dot",style:`background:var(${pl.c})`,title:pl.label}):null,(p.format||"post")+" · "+s.label),h("span",{class:"ev-t"},p.title||"Untitled"))); }
     cal.append(cell);
   }
-  const side=h("div",{class:"stack"});
-  const legend=h("div",{class:"panel"},h("h3",{style:"margin-bottom:8px"},"Status key"));
-  for(const s of [...STAGES,REJECTED]) legend.append(h("div",{class:"row",style:"padding:3px 0;font-size:13px;flex-wrap:nowrap"},h("span",{class:"dot",style:`background:var(${s.c})`}),s.label,h("span",{class:"label",style:"margin-left:auto"},s.owner==="You"?"your move":s.owner==="Agent"?"bot's move":s.owner==="Done"?"done":"archived")));
-  const und=S.posts.filter(p=>!p.scheduledDate && ["approved","drafting","review","scheduled"].includes(p.status) && pillarMatch(p));
-  const uP=h("div",{class:"panel"},h("h3",null,"Needs a date"),h("p",{class:"sub",style:"margin-bottom:6px"},"Approved posts with no posting day yet."));
-  if(!und.length) uP.append(h("p",{class:"sub"},"Every approved post has a date."));
-  for(const p of und) uP.append(h("div",{class:"qi"},h("div",null,h("button",{class:"t",onclick:()=>openPost(p.id)},p.title||"Untitled"),h("div",{class:"meta"},fmtChip(p.format),pillarChip(p.pillar),statusPill(p.status)))));
-  const pKey=h("div",{class:"panel"},h("h3",{style:"margin-bottom:8px"},"Pillar key"),h("p",{class:"sub",style:"margin:-4px 0 6px;font-size:12.5px"},"The dot before each post's format."));
-  for(const pl of PILLARS) pKey.append(h("div",{class:"row",style:"padding:3px 0;font-size:13px"},h("span",{class:"dot",style:`background:var(${pl.c})`}),pl.label));
-  side.append(uP,legend,pKey);
-  wrap.append(h("div",{class:"cal-wrap"},h("div",{style:"min-width:0"},cal),side));
+  wrap.append(cal);
+
+  // Approved posts with no day yet: drag them onto the calendar.
+  const und=S.posts.filter(p=>!p.scheduledDate && DATE_TRAY.includes(p.status) && pillarMatch(p))
+    .sort((a,b)=>STAGES.findIndex(s=>s.k===a.status)-STAGES.findIndex(s=>s.k===b.status)||String(a.week||"").localeCompare(String(b.week||"")));
+  const tray=h("div",{class:"tray","data-tray":"1"});
+  if(!und.length) tray.append(h("p",{class:"sub tray-empty"},"Every approved post has a date. Drag a post here to take its date off."));
+  for(const p of und){ const pl=pillarOf(p.pillar);
+    tray.append(h("button",{class:"tcard drag",style:`--c:var(${(STAGE[p.status]||REJECTED).c})`,"data-id":p.id,title:"Drag onto a day",onclick:()=>openPost(p.id)},
+      h("span",{class:"t"},p.title||"Untitled"),
+      h("span",{class:"meta",style:"margin:0"},fmtChip(p.format),pl?pillarChip(p.pillar):null,statusPill(p.status),p.week?h("span",null,"planned "+weekLabel(p.week)):null))); }
+  wrap.append(h("div",{class:"panel needs-date"},
+    h("div",{class:"row",style:"justify-content:space-between;margin-bottom:10px"},
+      h("div",null,h("h2",null,"Needs a date"),h("p",{class:"sub"},"Approved posts with no posting day yet. Drag one onto the calendar.")),
+      h("span",{class:"label"},und.length+" waiting")),
+    tray));
+
+  const keys=h("div",{class:"keys"});
+  const legend=h("div",{class:"key"},h("span",{class:"label"},"Status"));
+  for(const s of [...STAGES,REJECTED]) legend.append(h("span",{class:"key-i"},h("span",{class:"dot",style:`background:var(${s.c})`}),s.label));
+  const pKey=h("div",{class:"key"},h("span",{class:"label"},"Pillar (dot)"));
+  for(const pl of PILLARS) pKey.append(h("span",{class:"key-i"},h("span",{class:"dot",style:`background:var(${pl.c})`}),pl.label));
+  keys.append(legend,pKey);
+  wrap.append(keys);
   return wrap;
 }
+
+/* ---------- calendar drag and drop ----------
+   Pointer events, so it works with a mouse, a trackpad and touch. On touch, press and hold to pick
+   a post up (a quick swipe still scrolls). A click without moving opens the post as usual. */
+const DATE_TRAY=["approved","drafting","review","scheduled"];
+const canDrag = p => S.canWrite && p && p.status!=="posted" && p.status!=="rejected";
+const DRAG={el:null,id:null,ghost:null,x0:0,y0:0,x:0,y:0,on:false,hold:null,ready:false,over:null,touch:false,flip:null,raf:null};
+function dragTarget(x,y){
+  const el=document.elementFromPoint(x,y);
+  return el?.closest?.(".cal .day[data-date], [data-tray], [data-month]")||null;
+}
+function dragEnd(){
+  clearTimeout(DRAG.hold); clearInterval(DRAG.flip); cancelAnimationFrame(DRAG.raf);
+  DRAG.ghost?.remove(); DRAG.over?.classList.remove("drop-over"); DRAG.el?.classList.remove("lifted");
+  document.body.classList.remove("dragging");
+  Object.assign(DRAG,{el:null,id:null,ghost:null,on:false,hold:null,ready:false,over:null,flip:null,raf:null});
+}
+function dragStart(){
+  DRAG.on=true; document.body.classList.add("dragging"); DRAG.el.classList.add("lifted");
+  const r=DRAG.el.getBoundingClientRect();
+  const g=DRAG.el.cloneNode(true); g.className+=" drag-ghost"; g.style.width=Math.min(r.width,260)+"px";
+  document.body.append(g); DRAG.ghost=g; dragMove(DRAG.x0,DRAG.y0);
+  // Scroll the page when the post is held near the top or bottom edge, so the tray under the
+  // calendar can reach the first weeks of the month.
+  const edge=80;
+  const tick=()=>{ if(!DRAG.on) return;
+    const y=DRAG.y, H=window.innerHeight; let dy=0;
+    if(y<edge) dy=-Math.ceil((edge-y)/4); else if(y>H-edge) dy=Math.ceil((y-(H-edge))/4);
+    if(dy){ window.scrollBy(0,dy); dragMove(DRAG.x,DRAG.y); }
+    DRAG.raf=requestAnimationFrame(tick); };
+  DRAG.raf=requestAnimationFrame(tick);
+}
+function dragMove(x,y){
+  DRAG.x=x; DRAG.y=y;
+  DRAG.ghost.style.transform=`translate(${x+10}px,${y+10}px)`;
+  const t=dragTarget(x,y);
+  if(t!==DRAG.over){
+    DRAG.over?.classList.remove("drop-over"); DRAG.over=t; t?.classList.add("drop-over");
+    clearInterval(DRAG.flip); DRAG.flip=null;
+    // Hold over ← or → to flip the month while dragging.
+    if(t?.dataset.month){ DRAG.flip=setInterval(()=>{ const n=+t.dataset.month; S.calMonth=new Date(S.calMonth.getFullYear(),S.calMonth.getMonth()+n,1); render(); DRAG.over=null; },700); }
+  }
+}
+async function dragDrop(x,y){
+  const t=dragTarget(x,y), id=DRAG.id; const p=byId(id);
+  if(!t||!p||t.dataset.month) return;
+  const date=t.dataset.date||"";
+  if(date===(p.scheduledDate||"")) return;
+  const before={scheduledDate:p.scheduledDate,week:p.week};
+  const patch={scheduledDate:date}; if(date) patch.week=isoWeek(parseYmd(date));
+  Object.assign(p,patch); render();                      // move it right away…
+  const saved=await patchPost(id,patch);                 // …then save
+  if(saved) toast(date?"Scheduled for "+parseYmd(date).toLocaleDateString(undefined,{weekday:"short",month:"short",day:"numeric"}):"Date removed. It's back in Needs a date.");
+  else { Object.assign(p,before); render(); }
+}
+document.addEventListener("pointerdown",e=>{
+  if(e.button!==0 || currentView()!=="calendar") return;
+  const el=e.target.closest(".drag[data-id]"); if(!el || !canDrag(byId(el.dataset.id))) return;
+  Object.assign(DRAG,{el,id:el.dataset.id,x0:e.clientX,y0:e.clientY,touch:e.pointerType==="touch",ready:e.pointerType!=="touch"});
+  if(DRAG.touch) DRAG.hold=setTimeout(()=>{ DRAG.ready=true; navigator.vibrate?.(10); dragStart(); },300);
+});
+document.addEventListener("pointermove",e=>{
+  if(!DRAG.el) return;
+  if(DRAG.on){ dragMove(e.clientX,e.clientY); return; }
+  const moved=Math.hypot(e.clientX-DRAG.x0,e.clientY-DRAG.y0)>6;
+  if(!moved) return;
+  if(DRAG.ready) dragStart(); else dragEnd();            // touch moved before the hold: it's a scroll
+});
+document.addEventListener("touchmove",e=>{ if(DRAG.on) e.preventDefault(); },{passive:false});
+document.addEventListener("pointerup",e=>{
+  if(!DRAG.el) return;
+  const was=DRAG.on; const x=e.clientX,y=e.clientY;
+  if(was){ const swallow=ev=>{ev.stopPropagation();ev.preventDefault();}; window.addEventListener("click",swallow,{capture:true,once:true}); setTimeout(()=>window.removeEventListener("click",swallow,{capture:true}),50); dragDrop(x,y); }
+  dragEnd();
+});
+document.addEventListener("pointercancel",()=>{ if(DRAG.el && !DRAG.on) dragEnd(); });
+document.addEventListener("contextmenu",e=>{ if(DRAG.el && DRAG.touch) e.preventDefault(); });
+document.addEventListener("keydown",e=>{ if(e.key==="Escape" && DRAG.on) dragEnd(); });
 
 /* Pipeline */
 function viewPipeline(){
@@ -709,6 +802,6 @@ window.addEventListener("hashchange",()=>{ render(); window.scrollTo(0,0); });
 render();
 load();
 // Pick up bot changes: every 30 seconds while the tab is open, and when you come back to it.
-setInterval(()=>{ if(document.visibilityState==="visible" && !document.querySelector(".drawer")) load(true); },30000);
-document.addEventListener("visibilitychange",()=>{ if(document.visibilityState==="visible" && !document.querySelector(".drawer")) load(true); });
+setInterval(()=>{ if(document.visibilityState==="visible" && !document.querySelector(".drawer") && !DRAG.el) load(true); },30000);
+document.addEventListener("visibilitychange",()=>{ if(document.visibilityState==="visible" && !document.querySelector(".drawer") && !DRAG.el) load(true); });
 })();
