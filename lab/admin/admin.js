@@ -381,7 +381,7 @@
     var it = pItems[i];
     if (!it) return;
     palette.close();
-    if (it.kind === 'page') revealRow(it.row);
+    if (it.kind === 'page') { if (document.getElementById(it.row)) revealRow(it.row); else location.href = it.list + '#' + it.row; }
     else if (it.url.charAt(0) === '#') {
       var target = document.querySelector(it.url);
       if (target) { target.scrollIntoView({ behavior: 'smooth' }); if (target.focus) target.focus({ preventScroll: true }); }
@@ -401,6 +401,12 @@
   });
 
   $$('[data-open-palette]').forEach(function (b) { b.addEventListener('click', openPalette); });
+  // Screens without a list (dashboard, apps): the top search opens the palette instead.
+  if (!tables.length) {
+    global.addEventListener('focus', function () { global.blur(); openPalette(); });
+  }
+  // Arriving from the palette on another screen: show that row.
+  if (/^#row-/.test(location.hash) && document.getElementById(location.hash.slice(1))) revealRow(location.hash.slice(1));
 
   // ---------- shortcuts ----------
   var isMac = /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent);

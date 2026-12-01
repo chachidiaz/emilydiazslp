@@ -17,9 +17,25 @@ const LAB_SECTIONS = [
 ];
 const LAB_REPO = 'https://github.com/chachidiaz/emilydiazslp';
 const LAB_TYPES = ['sales' => 'Sales page', 'optin' => 'Opt-in', 'other' => 'Other'];
+// Screens: the dashboard (no view), one full list per section, the apps gallery and Recently deleted.
+const LAB_VIEWS = ['landing-pages', 'docs', 'artifacts', 'apps', 'trash'];
+// Names, blurbs and icons for the apps in lab/apps/. A new app folder shows up even if it isn't listed here.
+const LAB_APPS = [
+    'deadlines' => ['Deadline timers', 'Evergreen and fixed-date countdowns for your offers, with announcement bars and inline timers.', 'timer'],
+    'surveys' => ['Surveys', 'Results from the surveys on your pages: tallies, written answers and a spreadsheet download.', 'clipboard'],
+    'client-tracker' => ['Client tracker', 'Plan your week in 15-minute blocks and see billing by week, month and year.', 'calendar'],
+    'content-studio' => ['Content studio', 'Ideas, reports and draft posts from the bots, ready for you to approve, revise or sign off.', 'message'],
+    'carousel-maker' => ['Carousel designer', 'Design Six Figure SLP carousels for Instagram and download the slides.', 'images'],
+];
 
 $root = dirname(__DIR__);
 $self = strtok($_SERVER['REQUEST_URI'] ?? '/admin/', '?');
+$view = in_array($_GET['view'] ?? '', LAB_VIEWS, true) ? $_GET['view'] : '';
+
+function view_url(string $view): string
+{
+    return '/admin/' . ($view !== '' ? '?view=' . $view : '');
+}
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     dl_check_csrf();
@@ -32,7 +48,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     } elseif ($action === 'logout' && dl_is_admin()) {
         dl_logout();
     } elseif (dl_is_admin()) {
-        header('Location: ' . $self . lab_organize($root, $action));
+        // Land back on the screen the action came from.
+        parse_str((string) parse_url((string) ($_SERVER['HTTP_REFERER'] ?? ''), PHP_URL_QUERY), $from);
+        $back = in_array($from['view'] ?? '', LAB_VIEWS, true) ? '?view=' . $from['view'] : '';
+        header('Location: ' . $self . $back . lab_organize($root, $action));
         exit;
     }
     header('Location: ' . $self);
@@ -396,6 +415,12 @@ function icon(string $name, int $size = 20): string
         'trash' => '<path d="M3 6h18M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/>',
         'eye-off' => '<path d="M10.7 5.1A10.7 10.7 0 0 1 22 12a14 14 0 0 1-2.2 3.2M14.1 14.1a3 3 0 1 1-4.2-4.2M17.5 17.5A10.7 10.7 0 0 1 2 12a14 14 0 0 1 4.5-5.4M2 2l20 20"/>',
         'undo' => '<path d="M3 7v6h6"/><path d="M21 17a9 9 0 0 0-15-6.7L3 13"/>',
+        'grid' => '<rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/>',
+        'calendar' => '<rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/>',
+        'clipboard' => '<rect x="8" y="2" width="8" height="4" rx="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2M9 12h6M9 16h4"/>',
+        'message' => '<path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>',
+        'images' => '<rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.1-3.1a2 2 0 0 0-2.8 0L6 21"/>',
+        'arrow-right' => '<path d="M5 12h14M12 5l7 7-7 7"/>',
         'party' => '<path d="M5.8 11.3 2 22l10.7-3.8M4 3h.01M22 8h.01M15 2h.01M22 20h.01M22 2l-2.2.8a2.9 2.9 0 0 0-1.9 3.3c.1.9-.6 1.7-1.5 1.7h-.4c-.9 0-1.6.8-1.5 1.7"/><path d="M9.8 9.8 14 14c1.8 1.8 2.4 4 1.4 5s-3.2.4-5-1.4L6 13.4c-1.8-1.8-2.4-4-1.4-5s3.2-.4 5 1.4"/>',
     ];
     if ($name === 'dots') {
@@ -551,6 +576,35 @@ foreach ($quiet as $c) {
 
 $trash = $db->query('SELECT * FROM lab_trash ORDER BY deleted_at DESC')->fetchAll();
 
+// Apps: every folder in lab/apps/ with an index page.
+$apps = [];
+foreach (glob($root . '/apps/*', GLOB_ONLYDIR) ?: [] as $dir) {
+    $slug = basename($dir);
+    if (!is_file($dir . '/index.php') && !is_file($dir . '/index.html')) {
+        continue;
+    }
+    [$name, $blurb, $ico] = LAB_APPS[$slug] ?? [ucwords(str_replace('-', ' ', $slug)), '', 'grid'];
+    if ($blurb === '' && is_file($dir . '/README.md')) {
+        // First paragraph of the README, minus the heading.
+        $para = preg_split('/\n\s*\n/', trim(preg_replace('/^#.*\n/', '', (string) file_get_contents($dir . '/README.md'))))[0] ?? '';
+        $blurb = mb_strimwidth(trim(preg_replace('/\s+/', ' ', $para)), 0, 140, '…');
+    }
+    $apps[] = ['slug' => $slug, 'name' => $name, 'blurb' => $blurb, 'icon' => $ico, 'url' => '/apps/' . $slug . '/'];
+}
+$order = array_flip(array_keys(LAB_APPS));
+usort($apps, fn ($a, $b) => [$order[$a['slug']] ?? 99, $a['name']] <=> [$order[$b['slug']] ?? 99, $b['name']]);
+
+// Newest first by published date (or when the dashboard first saw the page).
+function page_date(array $p, array $meta): int
+{
+    return (int) ($p['published'] ?: ($meta[$p['url']]['first_seen'] ?? $p['updated']));
+}
+function recent_pages(array $list, array $meta, int $n): array
+{
+    usort($list, fn ($a, $b) => [page_date($b, $meta), $b['id']] <=> [page_date($a, $meta), $a['id']]);
+    return array_slice($list, 0, $n);
+}
+
 // Rows, with everything the client-side filters and menus need.
 function page_row(array $p, array $meta, array $folderNames, bool $landing): void
 {
@@ -622,7 +676,6 @@ function table_section(string $dir, string $title, array $pages, array $meta, ar
     </div>
     <?php if ($landing): ?>
       <div class="dt-tools">
-        <button type="button" class="btn btn-ghost" data-open="dlg-new-folder"><?= icon('folder-plus', 16) ?>New folder</button>
         <button type="button" class="btn btn-secondary" data-open="dlg-folders"><?= icon('folder', 16) ?>View folders</button>
       </div>
     <?php endif; ?>
@@ -695,19 +748,44 @@ function empty_section(string $dir, string $title): void
 <?php
 }
 
+function app_grid(array $apps): void
+{
+    ?>
+<ul class="app-grid">
+  <?php foreach ($apps as $a): ?>
+    <li>
+      <a href="<?= dl_h($a['url']) ?>" class="card app-card">
+        <span class="app-art" aria-hidden="true"><span class="app-ico"><?= icon($a['icon'], 28) ?></span></span>
+        <span class="app-body">
+          <span class="app-name"><?= dl_h($a['name']) ?></span>
+          <?php if ($a['blurb'] !== ''): ?><span class="muted small"><?= dl_h($a['blurb']) ?></span><?php endif; ?>
+          <span class="app-open">Open<?= icon('arrow-right', 16) ?></span>
+        </span>
+      </a>
+    </li>
+  <?php endforeach; ?>
+</ul>
+<?php
+}
+
 // Data for the command palette and search: every page plus places to go.
 $palette = [];
 foreach ($sections as $dir => $list) {
     foreach ($list as $p) {
-        $palette[] = ['kind' => 'page', 'id' => $p['id'], 'name' => lab_page_name($p, $meta[$p['url']] ?? null), 'url' => $p['url'], 'row' => 'row-' . md5($p['url'])];
+        $palette[] = ['kind' => 'page', 'id' => $p['id'], 'name' => lab_page_name($p, $meta[$p['url']] ?? null), 'url' => $p['url'], 'row' => 'row-' . md5($p['url']), 'list' => view_url($dir)];
     }
 }
-foreach ([['Landing pages', '#landing-pages'], ['Docs', '#docs'], ['Artifacts', '#artifacts'], ['Needs your attention', '#attention'],
-          ['Deadline timers', '/apps/deadlines/'], ['Brand & tools', '/brand/thumbnail.html'], ['Lab home', '/']] as [$label, $href]) {
+$places = [['Dashboard', view_url('')], ['Landing pages', view_url('landing-pages')], ['Docs', view_url('docs')], ['Artifacts', view_url('artifacts')],
+           ['Apps', view_url('apps')], ['Recently deleted', view_url('trash')], ['Brand & tools', '/brand/thumbnail.html'], ['Lab home', '/']];
+foreach ($apps as $a) {
+    $places[] = [$a['name'], $a['url']];
+}
+foreach ($places as [$label, $href]) {
     $palette[] = ['kind' => 'place', 'name' => $label, 'url' => $href];
 }
 
-page_head('Lab admin');
+$viewTitles = ['' => 'Dashboard', 'apps' => 'Apps', 'trash' => 'Recently deleted'] + LAB_SECTIONS;
+page_head($viewTitles[$view] . ' · Lab admin');
 ?>
 <body>
 <a class="skip" href="#main">Skip to content</a>
@@ -720,7 +798,7 @@ page_head('Lab admin');
       <input type="search" id="global-search" placeholder="Search, e.g. LP-002" autocomplete="off">
       <kbd data-mod-key>⌘K</kbd>
     </label>
-    <a href="#attention" class="btn btn-ghost icon-btn bell" aria-label="Notifications, <?= count($attention) ?> unread"><?= icon('bell') ?><?php if ($attention): ?><span class="bell-dot"></span><?php endif; ?></a>
+    <a href="/admin/#attention" class="btn btn-ghost icon-btn bell" aria-label="Notifications, <?= count($attention) ?> unread"><?= icon('bell') ?><?php if ($attention): ?><span class="bell-dot"></span><?php endif; ?></a>
     <a href="/" target="_blank" rel="noopener" class="site-link">View lab site</a>
     <div class="account">
       <button type="button" class="avatar" aria-label="Account: Emily Diaz" aria-haspopup="menu" aria-expanded="false" data-account>ED</button>
@@ -737,15 +815,15 @@ page_head('Lab admin');
 <aside class="side" aria-label="Main navigation">
   <span class="nav-label">Manage</span>
   <nav class="nav">
-    <a href="/admin/" aria-current="page"><?= icon('dashboard') ?>Dashboard</a>
-    <a href="#landing-pages"><?= icon('pages') ?>Landing pages</a>
-    <a href="#docs"><?= icon('docs') ?>Docs</a>
-    <a href="#artifacts"><?= icon('artifacts') ?>Artifacts</a>
+    <?php foreach (['' => ['Dashboard', 'dashboard'], 'landing-pages' => ['Landing pages', 'pages'], 'docs' => ['Docs', 'docs'],
+                    'artifacts' => ['Artifacts', 'artifacts'], 'apps' => ['Apps', 'grid']] as $v => [$label, $ico]): ?>
+      <a href="<?= view_url($v) ?>"<?= $view === $v ? ' aria-current="page"' : '' ?>><?= icon($ico) ?><?= $label ?></a>
+    <?php endforeach; ?>
   </nav>
   <span class="nav-label">Tools</span>
   <nav class="nav" aria-label="Tools">
-    <a href="/apps/deadlines/"><?= icon('timer') ?>Deadline timers</a>
     <a href="/brand/thumbnail.html"><?= icon('palette') ?>Brand &amp; tools</a>
+    <a href="<?= view_url('trash') ?>"<?= $view === 'trash' ? ' aria-current="page"' : '' ?>><?= icon('trash') ?>Recently deleted<?php if ($trash): ?><span class="nav-count"><?= count($trash) ?></span><?php endif; ?></a>
   </nav>
   <div class="nav nav-bottom">
     <form method="post"><?= csrf_field() ?><button name="action" value="logout"><?= icon('logout') ?>Log out</button></form>
@@ -754,17 +832,18 @@ page_head('Lab admin');
 
 <div class="main-col">
   <main class="content" id="main">
+<?php if ($view === ''): ?>
     <div class="page-head">
       <div>
         <h1 class="h-page">Dashboard</h1>
-        <p class="muted">What needs you today, then everything else on lab.emilydiazslp.com.</p>
+        <p class="muted">What needs you today, what's new, and every app in one place.</p>
       </div>
       <button type="button" class="btn btn-primary" data-open-palette>Jump to a page</button>
     </div>
 
     <div class="stats">
-      <?php foreach ([['Landing pages', count($sections['landing-pages']), '#landing-pages'], ['Docs', count($sections['docs']), '#docs'],
-                      ['Artifacts', count($sections['artifacts']), '#artifacts'], ['Needs attention', count($attention), '#attention']] as [$label, $n, $href]): ?>
+      <?php foreach ([['Landing pages', count($sections['landing-pages']), view_url('landing-pages')], ['Docs', count($sections['docs']), view_url('docs')],
+                      ['Artifacts', count($sections['artifacts']), view_url('artifacts')], ['Apps', count($apps), '#apps']] as [$label, $n, $href]): ?>
         <a href="<?= $href ?>" class="card stat"><span class="eyebrow"><?= dl_h($label) ?></span><span class="stat-num"><?= (int) $n ?></span></a>
       <?php endforeach; ?>
     </div>
@@ -784,30 +863,67 @@ page_head('Lab admin');
         <div class="attn-row">
           <span class="attn-icon <?= $a['kind'] === 'missing' ? 'attn-alert' : '' ?>"><?= icon($a['kind'] === 'missing' ? 'image-off' : 'timer') ?></span>
           <div class="attn-text"><span class="strong"><?= dl_h($a['title']) ?></span><span class="muted small"><?= dl_h($a['detail']) ?></span></div>
-          <span class="pill <?= $a['kind'] === 'missing' ? 'pill-alert' : 'pill-hidden' ?>"><span class="dot"></span><?= dl_h($a['pill']) ?></span>
+          <span class="pill <?= $a['kind'] === 'missing' ? 'pill-alert' : 'pill-hidden' ?>"><?= dl_h($a['pill']) ?></span>
           <a href="<?= dl_h($a['href']) ?>" class="btn btn-secondary"<?= $a['kind'] === 'missing' ? ' target="_blank" rel="noopener"' : '' ?>><?= dl_h($a['button']) ?></a>
         </div>
       <?php endforeach; ?>
     </section>
 
-    <?php
-    if ($sections['landing-pages']) {
-        table_section('landing-pages', 'Landing pages', $sections['landing-pages'], $meta, $folderNames, $folders);
-    } else {
-        empty_section('landing-pages', 'Landing pages');
-    }
-    $restEmpty = !$sections['docs'] && !$sections['artifacts'];
-    if ($restEmpty): ?>
-      <div class="pair"><?php empty_section('docs', 'Docs'); empty_section('artifacts', 'Artifacts'); ?></div>
-    <?php else:
-        foreach (['docs' => 'Docs', 'artifacts' => 'Artifacts'] as $dir => $title) {
-            $sections[$dir] ? table_section($dir, $title, $sections[$dir], $meta, $folderNames, $folders) : empty_section($dir, $title);
-        }
-    endif; ?>
+    <section class="block" aria-labelledby="recent-h">
+      <h2 id="recent-h" class="h-section">Recently added</h2>
+      <div class="recent-grid">
+        <?php foreach (LAB_SECTIONS as $dir => $title): $list = recent_pages($sections[$dir], $meta, 5); ?>
+          <div class="card recent">
+            <div class="recent-head">
+              <h3 class="h-card"><a href="<?= view_url($dir) ?>"><?= dl_h($title) ?></a></h3>
+              <span class="muted small"><?= count($sections[$dir]) ?></span>
+            </div>
+            <?php if (!$list): ?>
+              <p class="recent-empty muted small">No <?= dl_h(strtolower($title)) ?> yet. Add a page to lab/<?= $dir ?>/ and it shows up here.</p>
+            <?php else: ?>
+              <ul class="recent-list">
+                <?php foreach ($list as $p): $name = lab_page_name($p, $meta[$p['url']] ?? null); ?>
+                  <li>
+                    <a href="<?= dl_h($p['url']) ?>" target="_blank" rel="noopener" class="recent-name"><?= dl_h($name) ?></a>
+                    <span class="cap muted"><?= dl_h(implode(' · ', array_filter([$p['id'], date('M j, Y', page_date($p, $meta))]))) ?></span>
+                  </li>
+                <?php endforeach; ?>
+              </ul>
+            <?php endif; ?>
+            <a href="<?= view_url($dir) ?>" class="recent-all">View all <?= dl_h(strtolower($title)) ?><?= icon('arrow-right', 16) ?></a>
+          </div>
+        <?php endforeach; ?>
+      </div>
+    </section>
 
-    <?php if ($trash): ?>
-      <section class="card dt" id="trash" aria-labelledby="trash-h">
-        <div class="dt-head"><div class="dt-title"><h2 id="trash-h" class="h-card">Recently deleted</h2><span class="muted small">Offline. Restore puts a page back at the same address.</span></div></div>
+    <section class="block" id="apps" aria-labelledby="apps-h">
+      <div class="block-head">
+        <h2 id="apps-h" class="h-section">Apps</h2>
+        <a href="<?= view_url('apps') ?>" class="recent-all">See all apps<?= icon('arrow-right', 16) ?></a>
+      </div>
+      <?php app_grid($apps); ?>
+    </section>
+
+<?php elseif ($view === 'apps'): ?>
+    <div class="page-head">
+      <div>
+        <h1 class="h-page">Apps</h1>
+        <p class="muted">Every tool on lab.emilydiazslp.com. Each one uses the same login as this dashboard.</p>
+      </div>
+    </div>
+    <?php app_grid($apps); ?>
+
+<?php elseif ($view === 'trash'): ?>
+    <div class="page-head">
+      <div>
+        <h1 class="h-page">Recently deleted</h1>
+        <p class="muted">Deleted pages are offline. Restore puts a page back at the same address.</p>
+      </div>
+    </div>
+    <?php if (!$trash): ?>
+      <div class="card empty-card"><p class="muted">Nothing here. Pages you delete wait here until you restore them or delete them for good.</p></div>
+    <?php else: ?>
+      <section class="card dt" id="trash" aria-label="Recently deleted">
         <div class="tbl-wrap">
           <table class="tbl">
             <thead><tr><th class="col-pad">Page</th><th class="hide-sm">Address</th><th class="hide-sm">Deleted</th><th class="col-actions"><span class="lbl">Actions</span></th></tr></thead>
@@ -831,6 +947,18 @@ page_head('Lab admin');
         <p class="muted small dt-note">Deleted pages are still in GitHub. When you delete one for good, ask Claude to remove it from the repo too.</p>
       </section>
     <?php endif; ?>
+
+<?php else: ?>
+    <div class="page-head">
+      <div>
+        <h1 class="h-page"><?= dl_h(LAB_SECTIONS[$view]) ?></h1>
+        <p class="muted"><?= ['landing-pages' => 'Every landing page on lab.emilydiazslp.com. Sort them by type and into folders.',
+                              'docs' => 'Every doc on lab.emilydiazslp.com.', 'artifacts' => 'Every Claude artifact on lab.emilydiazslp.com.'][$view] ?></p>
+      </div>
+      <?php if ($view === 'landing-pages'): ?><button type="button" class="btn btn-primary" data-open="dlg-new-folder">New folder</button><?php endif; ?>
+    </div>
+    <?php $sections[$view] ? table_section($view, LAB_SECTIONS[$view], $sections[$view], $meta, $folderNames, $folders) : empty_section($view, LAB_SECTIONS[$view]); ?>
+<?php endif; ?>
   </main>
 </div>
 </div>
