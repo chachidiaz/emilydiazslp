@@ -1,0 +1,16 @@
+# /apps/client-tracker/api/… → api.php, /apps/client-tracker/mcp → mcp.php.
+# Also passes the Authorization header through to PHP (some hosts drop it otherwise).
+<IfModule mod_rewrite.c>
+  RewriteEngine On
+  RewriteCond %{HTTP:Authorization} .
+  RewriteRule .* - [E=HTTP_AUTHORIZATION:%{HTTP:Authorization}]
+  RewriteRule ^api/?(.*)$ api.php?route=$1 [QSA,L]
+  RewriteRule ^mcp/?$ mcp.php [QSA,L]
+</IfModule>
+
+# Let app updates reach you within minutes instead of the host's default week.
+<IfModule mod_headers.c>
+  <FilesMatch "\.(js|css)$">
+    Header set Cache-Control "public, max-age=300"
+  </FilesMatch>
+</IfModule>
