@@ -131,7 +131,8 @@ function icon(string $name, int $size = 20): string
 }
 
 // Doctype through </head>. $extraCss: stylesheets after ui.css, as paths under lab/ ("/admin/admin.css").
-function lab_head(string $title, array $extraCss = []): void
+// $headHtml: extra tags for <head>, printed as is (e.g. a page's Google Analytics tag or a CSRF <meta>).
+function lab_head(string $title, array $extraCss = [], string $headHtml = ''): void
 {
     ?>
 <!doctype html>
@@ -147,6 +148,7 @@ function lab_head(string $title, array $extraCss = []): void
 <?php foreach ($extraCss as $css): ?>
 <link rel="stylesheet" href="<?= dl_h(lab_asset($css)) ?>">
 <?php endforeach; ?>
+<?= $headHtml ?>
 </head>
 <?php
 }
@@ -273,9 +275,9 @@ function lab_shell_close(array $opts = []): void
 
 // The whole login page. The form posts to the current URL, which handles action=login with
 // dl_login() from apps/deadlines/lib/auth.php. $flash: an error from the last try, shown as a toast.
-function lab_login_screen(string $appName, string $hint = 'Same password as the lab dashboard.', ?string $flash = null): void
+function lab_login_screen(string $appName, string $hint = 'Same password as the lab dashboard.', ?string $flash = null, string $headHtml = ''): void
 {
-    lab_head('Log in · ' . $appName);
+    lab_head('Log in · ' . $appName, [], $headHtml);
     ?>
 <body class="login-body">
 <main class="login">

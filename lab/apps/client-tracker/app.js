@@ -11,7 +11,7 @@ const CSRF = document.querySelector('meta[name="csrf"]')?.content || "";
 const DAYS = ["Monday","Tuesday","Wednesday","Thursday","Friday"];
 const GRID_MIN = 8*60, GRID_MAX = 17*60, PX_PER_MIN = 80/60;
 const TOTAL_PX = (GRID_MAX-GRID_MIN)*PX_PER_MIN;
-const TIME_COL = 52;
+const TIME_COL = 56;
 const PALETTE = [
   {bg:"#F6D9E7",accent:"#C45B8F",text:"#6B2B4A"},
   {bg:"#EFE3EA",accent:"#743E5A",text:"#4A2739"},
@@ -68,10 +68,35 @@ function fmtRange(monday){
 }
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2,7);
 const snap15 = v => Math.round(v/15)*15;
-function toast(msg, bad){
-  const t = document.getElementById("toast");
-  t.textContent = msg; t.className = "toast show" + (bad ? " bad" : "");
-  clearTimeout(toast.t); toast.t = setTimeout(() => t.className = "toast", bad ? 6000 : 3200);
+// The shared lab toast (admin/ui.js).
+function toast(msg){ if(window.LabUI && window.LabUI.showToast) window.LabUI.showToast(msg); }
+// A small icon from the same Lucide set as the sidebar.
+const ICONS = {
+  left:'<path d="m15 18-6-6 6-6"/>', right:'<path d="m9 18 6-6-6-6"/>', plus:'<path d="M12 5v14M5 12h14"/>',
+  copy:'<rect x="8" y="8" width="14" height="14" rx="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/>',
+  x:'<path d="M18 6 6 18M6 6l12 12"/>', pencil:'<path d="M21.2 6.8a2.8 2.8 0 0 0-4-4L4 16l-1 5 5-1z"/>',
+  download:'<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3"/>', key:'<circle cx="7.5" cy="15.5" r="5.5"/><path d="m21 2-9.6 9.6M15.5 7.5l3 3L22 7l-3-3"/>',
+  chevron:'<path d="m6 9 6 6 6-6"/>',
+};
+function icon(name, size){
+  const span = document.createElement("span"); span.className = "ico";
+  span.innerHTML = `<svg width="${size||16}" height="${size||16}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[name]||""}</svg>`;
+  return span.firstChild;
+}
+// A yes/no dialog in the lab style. Resolves true when confirmed.
+function ask(title, text, ok, danger){
+  return new Promise(done => {
+    const dlg = h("dialog",{class:"modal"},
+      h("form",{class:"modal-body",method:"dialog"},
+        h("h2",{class:"h-card"},title),
+        ...String(text).split("\n\n").map(t => h("p",{class:"muted"},t)),
+        h("div",{class:"modal-actions"},
+          h("button",{type:"button",class:"btn btn-secondary",onclick:() => dlg.close("no")},"Cancel"),
+          h("button",{type:"submit",value:"yes",class:"btn "+(danger?"btn-danger":"btn-primary")},ok))));
+    dlg.addEventListener("click", e => { if(e.target === dlg) dlg.close("no"); });
+    dlg.addEventListener("close", () => { done(dlg.returnValue === "yes"); dlg.remove(); });
+    document.body.append(dlg); dlg.showModal();
+  });
 }
 
 async function api(method, route, body){
@@ -129,9 +154,9 @@ function saveWeek(){
     const keep = fresh.map(f => byId.has(f.id) ? Object.assign(byId.get(f.id), f) : f);
     const changedIds = keep.length !== byId.size || keep.some(b => !byId.has(b.id));
     blocks = blocks.filter(b => b.week !== monday).concat(keep);
-    if(changedIds && monday === currentMonday && !document.querySelector(".block.dragging")) drawBlocks();
+    if(changedIds && monday === currentMonday && !document.querySelector(".cblock.dragging")) drawBlocks();
   }).catch(async e => {
-    toast("Couldn't save: " + e.message, true);
+    toast("Couldn't save: " + e.message);
     try { await load(); } catch(_){}
     route();
   });
@@ -143,133 +168,141 @@ function route(){
   let view = (location.hash.slice(1) || "planner").split("/")[0];
   if(!views[view]) view = "planner";
   document.querySelectorAll("#tabs a").forEach(a => a.getAttribute("href") === "#"+view ? a.setAttribute("aria-current","page") : a.removeAttribute("aria-current"));
+  document.title = {planner:"Planner", ai:"AI connection", backup:"Import + backup"}[view] + " · Client tracker";
+  if(document.documentElement.classList.contains("nav-open")) document.querySelector(".nav-scrim")?.click(); // phone menu
   main.replaceChildren(views[view]());
   if(view === "planner") drawBoard();
+  if(location.hash) window.scrollTo(0, 0);
 }
 window.addEventListener("hashchange", route);
 window.addEventListener("focus", async () => {
-  if(document.querySelector(".block.dragging")) return;
+  if(document.querySelector(".cblock.dragging")) return;
   await saving;
   try { await load(); if((location.hash.slice(1)||"planner") === "planner") route(); } catch(_){}
 });
 
 /* ---------- planner ---------- */
 const views = {};
-views.planner = () => {
-  const wrap = h("div", {class:"planner"},
-    h("div",{class:"head"},
-      h("div",null,
-        h("span",{class:"eyebrow"},"Client tracker"),
-        h("h1",null,"Weekly planner & billing"),
-        h("p",{class:"sub"},"Drag out your week, assign blocks to a client or your own company, and billing totals update on their own. Drag any block anywhere — onto empty time, a different day, or right onto another block to swap places.")),
-      h("div",{class:"weekbadge"}, h("div",{class:"wnum",id:"weekNum"},"–"), h("div",{class:"label"},"Week of year"))),
-    h("div",{class:"cards"},
-      card("weekTotal","Billed this week"), card("monthTotal","Billed this month","monthLbl"),
-      card("weekClientHours","Client hours this week"), card("weekCompanyHours","Company hours this week")),
-    section("Clients","Add each client you bill and their hourly rate. The rate is applied in 15-minute increments when you plan a block for them.", clientSection()),
-    section("Weekly plan","Drag a block to move it, drop it on another block to swap, or drag its top or bottom edge to resize. Click a block to change its client or add a note. Use the + buttons under a day to add a block. Everything snaps to 15 minutes.",
-      h("div",{class:"toolbar"},
-        h("div",{class:"weeknav"},
-          h("button",{class:"btn ghost sm",title:"Previous week","aria-label":"Previous week",onclick:() => goWeek(-7)},"←"),
-          h("div",{class:"range",id:"weekRange"},"–"),
-          h("button",{class:"btn ghost sm",title:"Next week","aria-label":"Next week",onclick:() => goWeek(7)},"→"),
-          h("button",{class:"btn ghost sm",onclick:() => { currentMonday = mondayOf(today); drawBoard(); }},"today")),
-        h("div",{class:"legend",id:"legend"})),
-      h("div",{class:"board-scroll"}, h("div",{class:"board",id:"board"})),
-      h("div",{class:"planner-actions"},
-        h("span",{class:"status",id:"plannerStatus"}),
-        h("button",{class:"btn ghost sm",onclick:clearWeek},"clear this week"))),
-    section("Billing history","Client hours and amounts billed across every week you've planned, by month and by year.",
-      h("div",{class:"split"}, h("div",{id:"monthly"}), h("div",{id:"yearly"}))),
-    h("p",{class:"foot muted"},"Everything saves as you go, and every week stays saved. Use the arrows to revisit past or future weeks. Your AI bot reads this same data (see AI connection).")
-  );
-  return wrap;
-};
-function card(id, label, lblId){ return h("div",{class:"card"}, h("div",{class:"num",id},"$0.00"), h("div",{class:"lbl",id:lblId||null},label)); }
-function section(title, hint, ...body){ return h("section",{class:"panel"}, h("h2",null,title), h("p",{class:"hint"},hint), ...body); }
+views.planner = () => h("div",{class:"ct-screen"},
+  h("div",{class:"page-head"},
+    h("div",null,
+      h("h1",{class:"h-page"},"Planner"),
+      h("p",{class:"muted"},"Drag out your week in 15-minute blocks, for a client or your own company. Billing adds up as you go.")),
+    h("button",{class:"btn btn-primary",type:"button",onclick:() => clientDialog()}, icon("plus",18), "New client")),
+  h("div",{class:"stats"}, stat("week"), stat("month"), stat("year")),
+  h("section",{class:"card planner","aria-label":"Week plan"},
+    h("div",{class:"planner-head"},
+      h("div",{class:"weeknav"},
+        h("button",{class:"btn btn-secondary icon-btn",type:"button",title:"Previous week","aria-label":"Previous week",onclick:() => goWeek(-7)}, icon("left",18)),
+        h("button",{class:"btn btn-secondary icon-btn",type:"button",title:"Next week","aria-label":"Next week",onclick:() => goWeek(7)}, icon("right",18)),
+        h("h2",{class:"h-card",id:"weekRange"},"–"),
+        h("span",{class:"pill pill-hidden",id:"weekNum"},"–"),
+        h("button",{class:"btn btn-secondary btn-sm",type:"button",id:"todayBtn",onclick:() => { currentMonday = mondayOf(today); drawBoard(); }},"Today")),
+      h("div",{class:"legend",id:"legend"})),
+    h("p",{class:"planner-hint muted small"},"Drag a block to move it or drop it on another block to swap. Drag its top or bottom edge to resize. Click a block to change who it's for, its times or its note."),
+    h("div",{class:"board-scroll"}, h("div",{class:"board",id:"board"})),
+    h("div",{class:"planner-foot"},
+      h("span",{class:"status small",id:"plannerStatus",role:"status"}),
+      h("button",{class:"btn btn-ghost btn-sm",type:"button",onclick:clearWeek},"Clear this week"))),
+  h("section",{class:"block"},
+    h("div",{class:"block-head"}, h("h2",{class:"h-section"},"Clients"),
+      h("span",{class:"muted small"},"Rates apply in 15-minute steps.")),
+    h("div",{id:"clientList"})),
+  h("section",{class:"block"},
+    h("div",{class:"block-head"}, h("h2",{class:"h-section"},"Billing history"),
+      h("span",{class:"muted small"},"Client hours and amounts billed, by month and by year.")),
+    h("div",{class:"pair"}, h("div",{class:"card tbl-wrap",id:"monthly"}), h("div",{class:"card tbl-wrap",id:"yearly"})))
+);
+// A stat card. drawTotals() fills in the label, the amount and the hours line.
+function stat(id){
+  return h("div",{class:"card stat"},
+    h("span",{class:"eyebrow",id:id+"Lbl"},"–"),
+    h("span",{class:"stat-num",id:id+"Total"},"$0.00"),
+    h("span",{class:"muted small",id:id+"Hours"},"0h client"));
+}
 function goWeek(n){ currentMonday = addDays(currentMonday, n); drawBoard(); }
 
-function clientSection(){
-  const status = h("div",{class:"status",id:"clientStatus"});
-  const name = h("input",{type:"text",id:"clientName",placeholder:"e.g. Mesa Unified",autocomplete:"off"});
-  const rate = h("input",{type:"text",inputmode:"decimal",id:"clientRate",placeholder:"75.00"});
-  const form = h("form",{class:"addclient",novalidate:true,onsubmit:async e => {
-    e.preventDefault();
-    const n = name.value.trim(), raw = rate.value.trim().replace(/[$,]/g,""), r = parseFloat(raw);
-    if(!n){ status.textContent = "Enter a client name."; status.className = "status bad"; return; }
-    if(raw === "" || isNaN(r) || r < 0){ status.textContent = "Enter a valid hourly rate (e.g. 75 or 75.00)."; status.className = "status bad"; return; }
-    try {
-      const {client} = await api("POST","clients",{name:n, rate:r});
-      clients.push(client); form.reset();
-      status.className = "status"; status.textContent = `Added ${client.name} at ${money(client.rate)}/hr.`;
-      drawClients(); drawBoard();
-    } catch(err){ status.textContent = err.message; status.className = "status bad"; }
-  }},
-    h("label",{class:"field grow"}, h("span",{class:"label"},"Client name"), name),
-    h("label",{class:"field"}, h("span",{class:"label"},"Hourly rate ($)"), rate),
-    h("button",{class:"btn primary",type:"submit"},"add client"));
-  return h("div",null, form, status, h("div",{id:"clientList"}));
+// New client (no argument) or edit one.
+function clientDialog(c){
+  const name = h("input",{type:"text",required:true,autocomplete:"off",placeholder:"e.g. Mesa Unified",value:c ? c.name : ""});
+  const rate = h("input",{type:"text",inputmode:"decimal",placeholder:"75.00",value:c ? c.rate.toFixed(2) : ""});
+  const notes = h("textarea",{class:"textarea",rows:"3",placeholder:"Contact, contract, billing details… Your AI bot can read these."}, c ? c.notes || "" : "");
+  const err = h("p",{class:"status bad small",role:"alert"});
+  const dlg = h("dialog",{class:"modal"},
+    h("form",{class:"modal-body",novalidate:true,onsubmit:async e => {
+      e.preventDefault();
+      const n = name.value.trim(), raw = rate.value.trim().replace(/[$,]/g,""), r = parseFloat(raw);
+      if(!n){ err.textContent = "Enter a client name."; name.focus(); return; }
+      if(raw === "" || isNaN(r) || r < 0){ err.textContent = "Enter a valid hourly rate (e.g. 75 or 75.00)."; rate.focus(); return; }
+      try {
+        if(c){ if(!await updateClient(c.id,{name:n, rate:r, notes:notes.value}, err)) return; toast("Saved " + n + "."); }
+        else {
+          const {client} = await api("POST","clients",{name:n, rate:r, notes:notes.value});
+          clients.push(client); drawBoard(); toast(`Added ${client.name} at ${money(client.rate)}/hr.`);
+        }
+        dlg.close();
+      } catch(ex){ err.textContent = ex.message; }
+    }},
+      h("h2",{class:"h-card"}, c ? "Edit client" : "New client"),
+      h("label",{class:"field"}, h("span",{class:"field-label"},"Client name"), h("span",{class:"input"},name)),
+      h("label",{class:"field"}, h("span",{class:"field-label"},"Hourly rate ($)"), h("span",{class:"input"},rate)),
+      h("label",{class:"field"}, h("span",{class:"field-label"},"Notes"), notes),
+      err,
+      h("div",{class:"modal-actions"},
+        h("button",{type:"button",class:"btn btn-secondary",onclick:() => dlg.close()},"Cancel"),
+        h("button",{type:"submit",class:"btn btn-primary"}, c ? "Save" : "Add client"))));
+  dlg.addEventListener("click", e => { if(e.target === dlg) dlg.close(); });
+  dlg.addEventListener("close", () => dlg.remove());
+  document.body.append(dlg); dlg.showModal(); name.focus();
 }
 
 function drawClients(){
   const box = document.getElementById("clientList"); if(!box) return;
   const active = clients.filter(c => !c.removed), removed = clients.filter(c => c.removed);
-  if(!active.length){
-    box.replaceChildren(h("div",{class:"empty"},"No clients yet — add one above, then you can plan client blocks on the calendar below."));
-  } else {
-    box.replaceChildren(h("table",{class:"tbl"},
-      h("thead",null,h("tr",null,h("th",null,"Client"),h("th",null,"Rate / hr"),h("th",null,"Rate / 15 min"),h("th",null,""))),
-      h("tbody",null, active.map(clientRow))));
-  }
+  box.replaceChildren(active.length
+    ? h("div",{class:"card tbl-wrap"}, h("table",{class:"tbl"},
+        h("thead",null,h("tr",null,h("th",{class:"col-pad"},"Client"),h("th",{class:"num"},"Rate / hr"),h("th",{class:"num hide-sm"},"Rate / 15 min"),h("th",{class:"col-actions"},h("span",{class:"lbl"},"Actions")))),
+        h("tbody",null, active.map(clientRow))))
+    : h("div",{class:"card empty-card"},
+        h("p",{class:"muted"},"No clients yet. Add the people and schools you bill, with their hourly rate, and you can plan client blocks on the calendar."),
+        h("button",{class:"btn btn-secondary btn-sm",type:"button",onclick:() => clientDialog()},"New client")));
   if(removed.length){
     box.append(h("details",{class:"removed"},
       h("summary",null,`Removed clients (${removed.length})`),
-      h("p",{class:"hint"},"Their past blocks stay on the calendar and in billing history."),
-      h("ul",null, removed.map(c => h("li",null, `${c.name} · ${money(c.rate)}/hr `,
-        h("button",{class:"btn ghost xs",onclick:async () => { await updateClient(c.id,{removed:false}); }},"restore"))))));
+      h("p",{class:"muted small"},"Their past blocks stay on the calendar and in billing history."),
+      h("ul",null, removed.map(c => h("li",null, h("span",null,`${c.name} · ${money(c.rate)}/hr`),
+        h("button",{class:"btn btn-ghost btn-sm",type:"button",onclick:async () => { if(await updateClient(c.id,{removed:false})) toast(`Restored ${c.name}.`); }},"Restore"))))));
   }
   drawLegend();
 }
 function clientRow(c){
   const col = clientColor(c.id);
-  const tr = h("tr",null,
-    h("td",null, h("span",{class:"swatch"}, h("span",{class:"dot",style:{background:col.accent}}), c.name),
-      c.notes ? h("div",{class:"cnote"},c.notes) : null),
-    h("td",null,money(c.rate)), h("td",null,money(c.rate/4)),
-    h("td",{class:"acts"},
-      h("button",{class:"btn ghost xs",onclick:() => editClient(tr, c)},"edit"),
-      h("button",{class:"btn ghost xs danger",onclick:() => removeClient(c)},"remove")));
-  return tr;
+  return h("tr",null,
+    h("td",{class:"col-pad"}, h("span",{class:"swatch"}, h("span",{class:"cdot",style:{background:col.accent}}), c.name),
+      c.notes ? h("span",{class:"cnote cap"},c.notes) : null),
+    h("td",{class:"num"},money(c.rate)), h("td",{class:"num muted hide-sm"},money(c.rate/4)),
+    h("td",{class:"col-actions"}, h("div",{class:"actions"},
+      h("button",{class:"btn btn-ghost btn-sm",type:"button",onclick:() => clientDialog(c)}, icon("pencil"), h("span",{class:"btn-text"},"Edit")),
+      h("button",{class:"btn btn-ghost btn-sm",type:"button","aria-label":"Remove "+c.name,onclick:() => removeClient(c)}, icon("x"), h("span",{class:"btn-text"},"Remove")))));
 }
-function editClient(tr, c){
-  const n = h("input",{type:"text",value:c.name}), r = h("input",{type:"text",inputmode:"decimal",value:c.rate.toFixed(2)});
-  const notes = h("textarea",{rows:"2",placeholder:"Notes your AI bot can see (contact, contract, billing details…)"}, c.notes||"");
-  tr.replaceChildren(
-    h("td",null, n, notes),
-    h("td",{colspan:"2"}, r),
-    h("td",{class:"acts"},
-      h("button",{class:"btn primary xs",onclick:async () => { if(await updateClient(c.id,{name:n.value, rate:r.value, notes:notes.value})) toast("Saved."); }},"save"),
-      h("button",{class:"btn ghost xs",onclick:() => drawClients()},"cancel")));
-  n.focus();
-}
-async function updateClient(id, body){
+async function updateClient(id, body, errEl){
   try {
     const {client} = await api("PATCH","clients/"+encodeURIComponent(id), body);
     clients = clients.map(c => c.id === id ? client : c);
-    drawClients(); drawBoard(); return true;
-  } catch(e){ toast(e.message, true); return false; }
+    drawBoard(); return true;
+  } catch(e){ if(errEl) errEl.textContent = e.message; else toast(e.message); return false; }
 }
 async function removeClient(c){
   const has = blocks.some(b => b.clientId === c.id);
-  if(has && !confirm(`${c.name} has planned or logged blocks. Removing them keeps those blocks on the calendar and in billing history, marked as a removed client. Continue?`)) return;
+  if(!await ask(`Remove ${c.name}?`, has ? `${c.name} has planned or logged blocks. They stay on the calendar and in billing history, marked as a removed client.\n\nYou can restore ${c.name} any time.` : `You can restore ${c.name} any time.`, "Remove")) return;
   if(await updateClient(c.id,{removed:true})) toast(`Removed ${c.name}.`);
 }
 
 function drawLegend(){
   const legend = document.getElementById("legend"); if(!legend) return;
   legend.replaceChildren(
-    h("span",{class:"legend-item"}, h("span",{class:"dot company"}), "Company"),
-    ...clients.filter(c => !c.removed).map(c => h("span",{class:"legend-item"}, h("span",{class:"dot",style:{background:clientColor(c.id).accent}}), c.name)));
+    h("span",{class:"legend-item"}, h("span",{class:"cdot company"}), "Company"),
+    ...clients.filter(c => !c.removed).map(c => h("span",{class:"legend-item"}, h("span",{class:"cdot",style:{background:clientColor(c.id).accent}}), c.name)));
 }
 
 function drawBoard(){
@@ -281,16 +314,16 @@ function drawBoard(){
   const active = clients.filter(c => !c.removed);
   DAYS.forEach((name, i) => {
     const date = addDays(currentMonday, i), hrs = hours[name];
-    const sel = h("select",{class:"clientSelect","aria-label":`Client for a new ${name} block`,disabled:!active.length},
+    const sel = h("select",{"aria-label":`Client for a new ${name} block`,disabled:!active.length},
       active.length ? active.map(c => h("option",{value:c.id},c.name)) : h("option",null,"No clients yet"));
     board.append(h("div",{class:"dayhead"+(date===today?" today":""),"data-day":name},
       h("div",{class:"dayname"},name),
       h("div",{class:"daydate"}, `${toDate(date).toLocaleDateString(undefined,{month:"short",day:"numeric"})} · ${fmtShort(hrs.start)}–${fmtShort(hrs.end)}`),
       h("div",{class:"daytot","data-day":name}),
       h("div",{class:"addrow"},
-        h("div",{class:"quickrow"}, sel,
-          h("button",{class:"addbtn",title:"Add a client block",disabled:!active.length,onclick:() => sel.value && addBlock(name,"client",sel.value)},"+")),
-        h("button",{class:"addbtn company",onclick:() => addBlock(name,"company")},"+ company"))));
+        h("div",{class:"quickrow"}, h("span",{class:"input input-xs"}, sel, h("span",{class:"sel-caret"}, icon("chevron",14))),
+          h("button",{class:"btn btn-secondary icon-btn btn-xs-sq",type:"button",title:"Add a client block","aria-label":`Add a client block on ${name}`,disabled:!active.length,onclick:() => sel.value && addBlock(name,"client",sel.value)}, icon("plus"))),
+        h("button",{class:"btn btn-secondary btn-sm addco",type:"button",onclick:() => addBlock(name,"company")}, icon("plus",14), "Company"))));
   });
   const timecol = h("div",{class:"timecol",style:{height:TOTAL_PX+"px"}});
   for(let m=GRID_MIN; m<=GRID_MAX; m+=60) timecol.append(h("div",{class:"tick",style:{top:((m-GRID_MIN)*PX_PER_MIN)+"px"}}, fmtShort(m)));
@@ -304,7 +337,8 @@ function drawBoard(){
     board.append(track);
   });
   document.getElementById("weekRange").textContent = fmtRange(currentMonday);
-  document.getElementById("weekNum").textContent = "W" + pad(isoWeek(currentMonday));
+  document.getElementById("weekNum").textContent = "Week " + isoWeek(currentMonday);
+  document.getElementById("todayBtn").disabled = currentMonday === mondayOf(today);
   drawBlocks(); drawTotals();
 }
 
@@ -312,19 +346,20 @@ function drawBlocks(){
   const board = document.getElementById("board"); if(!board) return;
   DAYS.forEach(name => {
     const track = board.querySelector(`.track[data-day="${name}"]`);
-    track.querySelectorAll(".block").forEach(el => el.remove());
+    track.querySelectorAll(".cblock").forEach(el => el.remove());
     dayBlocks(name).sort((a,b) => a.start-b.start).forEach(b => {
       const isCo = b.kind === "company", col = isCo ? null : clientColor(b.clientId);
-      const el = h("div",{class:"block"+(isCo?" company":"")+(b.dur<=30?" short":""),"data-id":b.id,tabindex:"0",
+      const el = h("div",{class:"cblock"+(isCo?" company":"")+(b.dur<=30?" short":""),"data-id":b.id,tabindex:"0",role:"button",
+          "aria-label":`${blockLabel(b)}, ${b.day} ${fmtTime(b.start)} to ${fmtTime(b.start+b.dur)}. Press Enter to edit.`,
           title:`${blockLabel(b)} · ${fmtTime(b.start)}–${fmtTime(b.start+b.dur)}${b.note ? "\n"+b.note : ""}`,
           style:{top:((b.start-GRID_MIN)*PX_PER_MIN+1)+"px", height:(b.dur*PX_PER_MIN-2)+"px",
-            ...(isCo ? {} : {background:col.bg, borderColor:col.accent, color:col.text})}},
+            ...(isCo ? {} : {background:col.bg, borderColor:col.accent+"66", color:col.text})}},
         h("span",{class:"blabel"}, blockLabel(b)),
         h("span",{class:"btime"}, `${fmtTime(b.start)}–${fmtTime(b.start+b.dur)}`),
         isCo ? null : h("span",{class:"bamt"}, money(blockAmount(b))),
         b.note ? h("span",{class:"bnote"}, b.note) : null,
-        h("button",{class:"copybtn",title:`Copy to every ${b.day} this month`,"aria-label":`Copy to every ${b.day} this month`}, copyIcon()),
-        h("button",{class:"delbtn",title:"Delete block","aria-label":"Delete block"},"×"),
+        h("button",{class:"copybtn",type:"button",title:`Copy to every ${b.day} this month`,"aria-label":`Copy to every ${b.day} this month`}, icon("copy",12)),
+        h("button",{class:"delbtn",type:"button",title:"Delete block","aria-label":"Delete block"}, icon("x",12)),
         h("div",{class:"handle top"}), h("div",{class:"handle bottom"}));
       track.append(el);
       attach(el, b);
@@ -332,19 +367,13 @@ function drawBlocks(){
   });
   drawDayTotals();
 }
-function copyIcon(){
-  const ns = "http://www.w3.org/2000/svg", svg = document.createElementNS(ns,"svg");
-  svg.setAttribute("viewBox","0 0 12 12"); svg.setAttribute("aria-hidden","true");
-  svg.innerHTML = '<rect x="1" y="1" width="7" height="7" rx="1.2" fill="none" stroke="currentColor" stroke-width="1.5"/><rect x="4" y="4" width="7" height="7" rx="1.2" fill="currentColor"/>';
-  return svg;
-}
 function drawDayTotals(){
   DAYS.forEach(name => {
     const el = document.querySelector(`.daytot[data-day="${name}"]`); if(!el) return;
     let cm = 0, co = 0;
     dayBlocks(name).forEach(b => b.kind === "client" ? cm += b.dur : co += b.dur);
     el.classList.toggle("idle", !cm && !co);
-    el.replaceChildren(h("b",{class:"tc"},fmtHours(cm))," client", h("span",{class:"sep"},"·"), h("b",{class:"to"},fmtHours(co))," company");
+    el.replaceChildren(h("b",null,fmtHours(cm))," client", h("span",{class:"sep"},"·"), h("b",null,fmtHours(co))," company");
   });
 }
 
@@ -387,8 +416,8 @@ function attach(el, block){
       document.querySelector(`.track[data-day="${liveDay}"]`)?.classList.add("dragover");
       document.querySelector(`.dayhead[data-day="${liveDay}"]`)?.classList.add("dragover");
       const ov = overlapping(liveDay, block.id, liveStart, liveStart+block.dur);
-      if(ov.length === 1) document.querySelector(`.block[data-id="${ov[0].id}"]`)?.classList.add("swap-target");
-      document.querySelector(`.block[data-id="${block.id}"]`)?.classList.add("dragging");
+      if(ov.length === 1) document.querySelector(`.cblock[data-id="${ov[0].id}"]`)?.classList.add("swap-target");
+      document.querySelector(`.cblock[data-id="${block.id}"]`)?.classList.add("dragging");
     }
     function onUp(){
       document.removeEventListener("pointermove", onMove);
@@ -404,7 +433,7 @@ function attach(el, block){
           setDay(other, origDay); other.start = origStart;
           setDay(block, oDay); block.start = oStart;
           const clash = overlapping(origDay, other.id, other.start, other.start+other.dur).length || overlapping(oDay, block.id, block.start, block.start+block.dur).length;
-          if(clash){ setDay(other, oDay); other.start = oStart; setDay(block, origDay); block.start = origStart; toast("Those two blocks are different lengths and won't swap without overlapping something.", true); }
+          if(clash){ setDay(other, oDay); other.start = oStart; setDay(block, origDay); block.start = origStart; toast("Those two blocks are different lengths and won't swap without overlapping something."); }
         } else { setDay(block, origDay); block.start = origStart; }
       } else if(ov.length > 1){
         setDay(block, origDay); block.start = origStart;
@@ -462,9 +491,9 @@ function deleteBlock(block){
   drawBlocks(); drawTotals(); saveWeek();
   toast(`Deleted ${blockLabel(block)} ${fmtTime(block.start)}.`);
 }
-function clearWeek(){
-  if(!weekBlocks().length) return;
-  if(!confirm("Clear all blocks for this week? This can't be undone.")) return;
+async function clearWeek(){
+  if(!weekBlocks().length){ toast("This week is already empty."); return; }
+  if(!await ask("Clear this week?", `Every block from ${fmtRange(currentMonday)} goes. This can't be undone.`, "Clear week", true)) return;
   blocks = blocks.filter(b => b.week !== currentMonday);
   drawBlocks(); drawTotals(); saveWeek();
 }
@@ -479,14 +508,14 @@ async function copyToMonth(block){
     const preview = await api("POST",`blocks/${encodeURIComponent(block.id)}/copy-month`,{dryRun:true});
     if(!preview.dates.length && !preview.skipped.length){ status.textContent = `There are no other ${block.day}s in ${month}.`; return; }
     if(!preview.dates.length){ status.textContent = `Every other ${block.day} in ${month} already has something at ${fmtTime(block.start)} — nothing copied.`; return; }
-    if(!confirm(`Copy ${blockLabel(block)} (${fmtTime(block.start)}–${fmtTime(block.start+block.dur)}) to ${preview.dates.length} other ${plural(preview.dates.length)} in ${month}?\n\n`
-      + preview.dates.map(short).join(", ")
-      + (preview.skipped.length ? `\n\nSkipping ${preview.skipped.map(short).join(", ")} — already booked at that time.` : ""))) return;
+    if(!await ask(`Copy to ${preview.dates.length} other ${plural(preview.dates.length)}?`,
+      `${blockLabel(block)}, ${fmtTime(block.start)}–${fmtTime(block.start+block.dur)}, on ${preview.dates.map(short).join(", ")}.`
+      + (preview.skipped.length ? `\n\nSkipping ${preview.skipped.map(short).join(", ")}: already booked at that time.` : ""), "Copy")) return;
     const done = await api("POST",`blocks/${encodeURIComponent(block.id)}/copy-month`,{});
     blocks = blocks.concat(done.created.map(slim));
     drawBlocks(); drawTotals();
     status.textContent = `Copied to ${done.created.length} other ${plural(done.created.length)} in ${month}` + (done.skipped.length ? ` (${done.skipped.length} skipped).` : ".");
-  } catch(e){ toast(e.message, true); }
+  } catch(e){ toast(e.message); }
 }
 
 // Click a block: change who it's for, its times, or add a note.
@@ -499,10 +528,11 @@ function editBlock(block){
   for(let m = hours[block.day].start; m <= hours[block.day].end; m += 15) times.push(m);
   const start = h("select",null, times.slice(0,-1).map(m => h("option",{value:m,selected:m===block.start},fmtTime(m))));
   const end = h("select",null, times.slice(1).map(m => h("option",{value:m,selected:m===block.start+block.dur},fmtTime(m))));
-  const note = h("textarea",{rows:"3",placeholder:"What was this session about? Your AI bot can read and search these notes."}, block.note);
-  const err = h("p",{class:"status bad"});
-  const dlg = h("dialog",{class:"dlg"},
-    h("form",{method:"dialog",onsubmit:e => {
+  const note = h("textarea",{class:"textarea",rows:"3",placeholder:"What was this session about? Your AI bot can read and search these notes."}, block.note);
+  const err = h("p",{class:"status bad small",role:"alert"});
+  const sel = el => h("span",{class:"input"}, el, h("span",{class:"sel-caret"}, icon("chevron",16)));
+  const dlg = h("dialog",{class:"modal"},
+    h("form",{class:"modal-body",onsubmit:e => {
       e.preventDefault();
       const s = +start.value, en = +end.value;
       if(en <= s){ err.textContent = "The end time has to be after the start time."; return; }
@@ -512,28 +542,31 @@ function editBlock(block){
       block.start = s; block.dur = en - s; block.note = note.value.trim();
       dlg.close(); drawBlocks(); drawTotals(); saveWeek();
     }},
-      h("h2",null, `${block.day}, ${toDate(block.date).toLocaleDateString(undefined,{month:"long",day:"numeric"})}`),
-      h("label",{class:"field"}, h("span",{class:"label"},"Who it's for"), who),
-      h("div",{class:"row"}, h("label",{class:"field grow"}, h("span",{class:"label"},"Start"), start), h("label",{class:"field grow"}, h("span",{class:"label"},"End"), end)),
-      h("label",{class:"field"}, h("span",{class:"label"},"Note"), note),
+      h("h2",{class:"h-card"}, `${block.day}, ${toDate(block.date).toLocaleDateString(undefined,{month:"long",day:"numeric"})}`),
+      h("label",{class:"field"}, h("span",{class:"field-label"},"Who it's for"), sel(who)),
+      h("div",{class:"pair pair-tight"}, h("label",{class:"field"}, h("span",{class:"field-label"},"Start"), sel(start)), h("label",{class:"field"}, h("span",{class:"field-label"},"End"), sel(end))),
+      h("label",{class:"field"}, h("span",{class:"field-label"},"Note"), note),
       err,
-      h("div",{class:"row end"},
-        h("button",{type:"button",class:"btn ghost sm danger",onclick:() => { dlg.close(); deleteBlock(block); }},"delete"),
+      h("div",{class:"modal-actions"},
+        h("button",{type:"button",class:"btn btn-ghost danger-text",onclick:() => { dlg.close(); deleteBlock(block); }},"Delete"),
         h("span",{class:"grow"}),
-        h("button",{type:"button",class:"btn ghost sm",onclick:() => dlg.close()},"cancel"),
-        h("button",{type:"submit",class:"btn primary sm"},"save"))));
+        h("button",{type:"button",class:"btn btn-secondary",onclick:() => dlg.close()},"Cancel"),
+        h("button",{type:"submit",class:"btn btn-primary"},"Save"))));
+  dlg.addEventListener("click", e => { if(e.target === dlg) dlg.close(); });
   dlg.addEventListener("close", () => dlg.remove());
   document.body.append(dlg); dlg.showModal(); note.focus();
 }
 
+// Stat cards for the week on screen, its month and its year; then billing history.
 function drawTotals(){
-  let week = 0, cm = 0, co = 0;
-  weekBlocks().forEach(b => { if(b.kind === "client"){ cm += b.dur; week += blockAmount(b); } else co += b.dur; });
+  const sum = list => { let amt = 0, cm = 0, co = 0; list.forEach(b => { if(b.kind === "client"){ cm += b.dur; amt += blockAmount(b); } else co += b.dur; }); return {amt, cm, co}; };
   const set = (id, v) => { const el = document.getElementById(id); if(el) el.textContent = v; };
-  set("weekTotal", money(week)); set("weekClientHours", fmtHours(cm)); set("weekCompanyHours", fmtHours(co));
-  const ym = currentMonday.slice(0,7);
-  set("monthTotal", money(blocks.filter(b => b.date.slice(0,7) === ym).reduce((s,b) => s + blockAmount(b), 0)));
-  set("monthLbl", "Billed in " + toDate(currentMonday).toLocaleDateString(undefined,{month:"long"}));
+  const fill = (id, label, t) => { set(id+"Lbl", label); set(id+"Total", money(t.amt)); set(id+"Hours", `${fmtHours(t.cm)} client · ${fmtHours(t.co)} company`); };
+  // The month and year a week belongs to: those of its Wednesday (Nov 30–Dec 4 counts as December).
+  const mid = addDays(currentMonday, 2), ym = mid.slice(0,7), y = mid.slice(0,4), d = toDate(currentMonday);
+  fill("week", currentMonday === mondayOf(today) ? "This week" : "Week of " + d.toLocaleDateString(undefined,{month:"short",day:"numeric"}), sum(weekBlocks()));
+  fill("month", ym === today.slice(0,7) ? "This month" : toDate(mid).toLocaleDateString(undefined,{month:"long",year:"numeric"}), sum(blocks.filter(b => b.date.slice(0,7) === ym)));
+  fill("year", y === today.slice(0,4) ? "This year" : y, sum(blocks.filter(b => b.date.slice(0,4) === y)));
   drawHistory();
 }
 function drawHistory(){
@@ -542,10 +575,10 @@ function drawHistory(){
   const add = (map, k, b) => { const r = map[k] ||= {amount:0, mins:0}; r.amount += blockAmount(b); r.mins += b.dur; };
   blocks.forEach(b => { if(b.kind !== "client") return; add(months, b.date.slice(0,7), b); add(years, b.date.slice(0,4), b); });
   const table = (head, rows) => rows.length
-    ? h("table",{class:"tbl"},
-        h("thead",null,h("tr",null,h("th",null,head),h("th",{class:"num"},"Hours"),h("th",{class:"num"},"Billed"))),
-        h("tbody",null, rows.map(([k,r]) => h("tr",null,h("td",null,k),h("td",{class:"num"},fmtHours(r.mins)),h("td",{class:"num"},money(r.amount))))))
-    : h("div",{class:"empty"},"No billed time yet.");
+    ? h("table",{class:"tbl tbl-compact"},
+        h("thead",null,h("tr",null,h("th",{class:"col-pad"},head),h("th",{class:"num"},"Hours"),h("th",{class:"num col-end"},"Billed"))),
+        h("tbody",null, rows.map(([k,r]) => h("tr",null,h("td",{class:"col-pad"},k),h("td",{class:"num muted"},fmtHours(r.mins)),h("td",{class:"num col-end"},money(r.amount))))))
+    : h("p",{class:"muted dt-empty"},"No billed time yet. Client blocks you plan show up here.");
   const mk = Object.keys(months).sort().reverse().map(k => [toDate(k+"-01").toLocaleDateString(undefined,{month:"long",year:"numeric"}), months[k]]);
   const yk = Object.keys(years).sort().reverse().map(k => [k, years[k]]);
   document.getElementById("monthly")?.replaceChildren(table("Month", mk));
@@ -562,46 +595,61 @@ const NOVA_PROMPT = `You have the Client Tracker connector. It holds my clients,
 - Ask me before deleting anything, before copying a block to the whole month, and before changing a rate.`;
 views.ai = () => {
   const key = freshKey || "YOUR_KEY";
+  const keyBtn = h("button",{class:"btn btn-primary",type:"button",disabled:true}, icon("key",18), "Make my key");
   const keyBox = h("div",{class:"keybox"}, h("p",{class:"muted"},"Checking your key…"));
   api("GET","key").then(k => {
-    keyBox.replaceChildren(
-      freshKey
-        ? h("div",{class:"newkey"}, h("span",{class:"label"},"Your new key (shown once — copy it now)"), codeLine(freshKey))
-        : h("p",null, k.hasKey ? `You have a key (${k.hint}), made ${new Date(k.created).toLocaleDateString()}.` : "You don't have a key yet. Make one, then paste it into your bot's settings."),
-      h("button",{class:"btn "+(k.hasKey?"ghost":"primary")+" sm",onclick:async () => {
-        if(k.hasKey && !confirm("Make a new key? The old one stops working right away, so you'll need to update your bot.")) return;
-        freshKey = (await api("POST","key")).key; route();
-      }}, k.hasKey ? "make a new key" : "make my key"));
+    keyBtn.disabled = false;
+    keyBtn.lastChild.textContent = k.hasKey ? "Make a new key" : "Make my key";
+    keyBtn.onclick = async () => {
+      if(k.hasKey && !await ask("Make a new key?", "The old key stops working right away, so you'll need to paste the new one into Nova's connector settings.", "Make a new key")) return;
+      try { freshKey = (await api("POST","key")).key; route(); } catch(e){ toast(e.message); }
+    };
+    keyBox.replaceChildren(freshKey
+      ? h("div",{class:"newkey"}, h("span",{class:"field-label"},"Your new key. It's shown once, so copy it now."), codeLine(freshKey))
+      : h("p",null, k.hasKey ? `You have a key (${k.hint}), made ${new Date(k.created).toLocaleDateString()}. If you've lost it, make a new one.` : "You don't have a key yet. Make one, then paste it into Nova's connector settings."));
   }).catch(e => keyBox.replaceChildren(h("p",{class:"status bad"},e.message)));
 
   const desktop = JSON.stringify({mcpServers:{"client-tracker":{command:"npx",args:["-y","mcp-remote",MCP_URL,"--header","Authorization:${CT_AUTH}"],env:{CT_AUTH:"Bearer "+key}}}}, null, 2);
-  return h("div",{class:"ai"},
-    h("div",{class:"head"}, h("div",null,
-      h("span",{class:"eyebrow"},"For your AI bot"),
-      h("h1",null,"AI connection"),
-      h("p",{class:"sub"},"Your bot can read everything in the tracker — clients, rates, every block and note, billing by month and year — and add or change blocks and clients. It uses the same data you see here, through an MCP server or a plain HTTP API."))),
-    section("1. Your API key","One key works for both the MCP server and the HTTP API. It's stored scrambled, so if you lose it, make a new one.", keyBox),
-    section("2. Connect Nova","Nova runs on Claude, so the tracker plugs in as a custom connector. You add it once and it's there in every chat where you turn it on. Do this on claude.ai or in the Claude desktop app.",
+  return h("div",{class:"ct-screen"},
+    h("div",{class:"page-head"},
+      h("div",null,
+        h("h1",{class:"h-page"},"AI connection"),
+        h("p",{class:"muted"},"Nova can read everything here (clients, rates, every block and note, billing by month and year) and add or change blocks and clients.")),
+      keyBtn),
+    panel("Your API key","One key works for the MCP server and the HTTP API. It's stored scrambled, so it can't be shown again.", keyBox),
+    panel("Connect Nova","Nova runs on Claude, so the tracker plugs in as a custom connector. Add it once on claude.ai or in the Claude desktop app.",
       h("ol",{class:"howto"},
         h("li",null,"In Claude, open ", h("b",null,"Customize → Connectors"), ", click ", h("b",null,"+ Add"), ", then ", h("b",null,"Add custom connector"), "."),
-        h("li",null,"Name it ", h("b",null,"Client Tracker"), " and paste this as the server URL, then click ", h("b",null,"Continue"), ":", codeLine(MCP_URL)),
-        h("li",null,"Under ", h("b",null,"Authentication"), " choose ", h("b",null,"No sign in"), ". Under ", h("b",null,"Request headers"), " add the header ", h("code",null,"x-api-key"), " with your key as the value:", codeLine(key)),
+        h("li",null,"Name it ", h("b",null,"Client Tracker"), ", paste this as the server URL and click ", h("b",null,"Continue"), ".", codeLine(MCP_URL)),
+        h("li",null,"Under ", h("b",null,"Authentication"), " choose ", h("b",null,"No sign in"), ". Under ", h("b",null,"Request headers"), ", add ", h("code",null,"x-api-key"), " with your key as the value.", codeLine(key)),
         h("li",null,"Click ", h("b",null,"Continue"), ", then ", h("b",null,"Add"), "."),
         h("li",null,"In Nova's chat, click ", h("b",null,"+"), " at the lower left, then ", h("b",null,"Connectors"), ", and turn on ", h("b",null,"Client Tracker"), ".")),
-      h("p",{class:"hint"},"No ", h("b",null,"Request headers"), " option on your screen? Use this URL instead and choose No sign in. Treat it like a password: anyone with the link can read and change your tracker."),
+      h("p",{class:"muted small"},"No Request headers option? Use this URL instead and choose No sign in. Treat it like a password: anyone with the link can read and change your tracker."),
       codeLine(MCP_URL + "?key=" + key),
-      h("p",{class:"hint"},"On a Claude Team or Enterprise plan, an owner adds the connector under Organization settings → Connectors, and then you click Connect."),
-      h("h3",null,"Tell Nova about it"),
-      h("p",{class:"hint"},"Paste this into Nova's instructions (the instructions of Nova's project, or your profile preferences) so Nova knows when to use the tracker."),
+      h("p",{class:"muted small"},"On a Claude Team or Enterprise plan, an owner adds the connector under Organization settings → Connectors, and then you click Connect.")),
+    panel("Tell Nova about it","Paste this into Nova's instructions (the instructions of Nova's project, or your profile preferences) so Nova knows when to use the tracker.",
       codeBlock(NOVA_PROMPT)),
-    section("Other AI apps","For Claude Code, Cursor or another bot later. Same server, same key.",
-      h("div",{class:"steps"},
-        h("h3",null,"Claude Code"), codeLine(`claude mcp add --transport http client-tracker ${MCP_URL} --header "Authorization: Bearer ${key}"`),
-        h("h3",null,"Apps with a JSON config (Cursor and others)"), codeBlock(desktop))),
-    section("Or call the HTTP API","For bots that make their own web requests. Every answer is JSON.",
-      h("div",{class:"steps"},
-        codeBlock(`curl -H "Authorization: Bearer ${key}" ${location.origin}${BASE.replace(location.origin,"")}api/overview`),
-        h("table",{class:"tbl endpoints"}, h("tbody",null, [
+    panel("What Nova can do","The tools Nova sees once the connector is on.",
+      h("ul",{class:"tools"}, [
+        ["tracker_overview","today's schedule, totals for this week, month and year, the client list"],
+        ["get_client","one client's rate, notes, hours, billing history and sessions"],
+        ["find_blocks","sessions between two dates, for one client or all"],
+        ["get_week","the Monday–Friday plan for any week"],
+        ["billing_report","billed totals by client, month and year for any date range"],
+        ["add_client, update_client","add clients, change rates or notes, remove or restore"],
+        ["add_block, update_block, delete_block","plan, move, resize or delete blocks, add notes"],
+        ["copy_block_to_month","repeat a block on every same weekday that month"],
+      ].map(([t,d]) => h("li",null,h("code",null,t), h("span",{class:"muted"},d))))),
+    panel("Other AI apps","For Claude Code, Cursor or another bot later. Same server, same key.",
+      h("span",{class:"field-label"},"Claude Code"), codeLine(`claude mcp add --transport http client-tracker ${MCP_URL} --header "Authorization: Bearer ${key}"`),
+      h("span",{class:"field-label"},"Apps with a JSON config (Cursor and others)"), codeBlock(desktop)),
+    h("section",{class:"card tbl-wrap"},
+      h("div",{class:"panel-head"}, h("h2",{class:"h-card"},"HTTP API"),
+        h("p",{class:"muted"},"For bots that make their own web requests. Every answer is JSON."),
+        codeLine(`curl -H "Authorization: Bearer ${key}" ${location.origin}${BASE.replace(location.origin,"")}api/overview`)),
+      h("table",{class:"tbl tbl-compact endpoints"},
+        h("thead",null,h("tr",null,h("th",{class:"col-pad"},"Method"),h("th",null,"Path"),h("th",{class:"col-end"},"What it does"))),
+        h("tbody",null, [
           ["GET","/api/overview","Today, this week/month/year, clients, today's schedule"],
           ["GET","/api/clients","Every client with rate and notes"],
           ["GET","/api/clients/:name","One client: totals, by month, recent + upcoming sessions"],
@@ -613,47 +661,44 @@ views.ai = () => {
           ["PATCH","/api/blocks/:id","Move, resize, reassign, add a note"],
           ["DELETE","/api/blocks/:id","Delete a block"],
           ["GET","/api/billing?from=&to=&client=","Billed totals by client, month and year"],
-        ].map(([m,p,d]) => h("tr",null,h("td",null,h("code",null,m)),h("td",null,h("code",null,p)),h("td",null,d))))))),
-    section("What your bot can do","These are the MCP tools it sees.",
-      h("ul",{class:"tools"}, [
-        ["tracker_overview","today's schedule, totals for this week, month and year, the client list"],
-        ["get_client","one client's rate, notes, hours, billing history and sessions"],
-        ["find_blocks","sessions between two dates, for one client or all"],
-        ["get_week","the Monday–Friday plan for any week"],
-        ["billing_report","billed totals by client, month and year for any date range"],
-        ["add_client / update_client","add clients, change rates, notes, remove or restore"],
-        ["add_block / update_block / delete_block","plan, move, resize or delete blocks, add notes"],
-        ["copy_block_to_month","repeat a block on every same weekday that month"],
-      ].map(([t,d]) => h("li",null,h("code",null,t)," — ",d)))));
+        ].map(([m,p,d]) => h("tr",null,h("td",{class:"col-pad"},h("span",{class:"pill pill-hidden"},m)),h("td",null,h("code",null,p)),h("td",{class:"muted col-end"},d)))))));
 };
+// A white card with a serif title and a one-line description.
+function panel(title, desc, ...body){
+  return h("section",{class:"card panel"}, h("div",{class:"panel-intro"}, h("h2",{class:"h-card"},title), desc ? h("p",{class:"muted"},desc) : null), ...body);
+}
 function codeLine(text){ return h("div",{class:"code"}, h("code",null,text), copyBtn(text)); }
 function codeBlock(text){ return h("div",{class:"code multi"}, h("pre",null,text), copyBtn(text)); }
 function copyBtn(text){
-  return h("button",{class:"btn ghost xs",onclick:async e => {
-    try { await navigator.clipboard.writeText(text); e.target.textContent = "copied"; setTimeout(() => e.target.textContent = "copy", 1500); }
-    catch(_){ toast("Select the text and copy it by hand.", true); }
-  }},"copy");
+  return h("button",{class:"btn btn-secondary btn-sm",type:"button",onclick:async () => {
+    try { await navigator.clipboard.writeText(text); toast("Copied"); }
+    catch(_){ window.prompt("Copy this:", text); }
+  }}, icon("copy",14), h("span",{class:"btn-text"},"Copy"));
 }
 
 /* ---------- import + backup ---------- */
 views.backup = () => {
-  const oldStatus = h("p",{class:"status"});
-  const email = h("input",{type:"email",autocomplete:"username",placeholder:"you@example.com"});
-  const pass = h("input",{type:"password",autocomplete:"current-password"});
-  const fileStatus = h("p",{class:"status"});
-  const file = h("input",{type:"file",accept:"application/json,.json"});
+  const oldStatus = h("p",{class:"status small",role:"status"});
+  const email = h("input",{type:"email",autocomplete:"username",placeholder:"you@example.com",required:true});
+  const pass = h("input",{type:"password",autocomplete:"current-password",required:true});
+  const fileStatus = h("p",{class:"status small",role:"status"});
+  const file = h("input",{type:"file",accept:"application/json,.json",class:"file"});
   const doImport = async (data, statusEl) => {
     const nc = (data.clients||[]).length, nb = data.blocks ? data.blocks.length : Object.values(data.schedules||{}).reduce((s,w) => s + ((w && w.blocks)||[]).length, 0);
-    if(!confirm(`Import ${nc} clients and ${nb} blocks? This replaces everything in this tracker now.`)) return;
+    if(!await ask("Replace everything here?", `This imports ${nc} clients and ${nb} blocks, and replaces everything in this tracker now.`, "Import", true)) { statusEl.textContent = ""; return; }
     const {imported} = await api("POST","import",data);
-    statusEl.className = "status"; statusEl.textContent = `Imported ${imported.clients} clients and ${imported.blocks} blocks.` + (imported.skipped ? ` Skipped ${imported.skipped} that weren't on a weekday.` : "");
+    statusEl.className = "status small"; statusEl.textContent = `Imported ${imported.clients} clients and ${imported.blocks} blocks.` + (imported.skipped ? ` Skipped ${imported.skipped} that weren't on a weekday.` : "");
     await load(); toast("Import done.");
   };
-  return h("div",{class:"backup"},
-    h("div",{class:"head"}, h("div",null, h("span",{class:"eyebrow"},"Your data"), h("h1",null,"Import + backup"))),
-    section("Bring over your old tracker","Sign in with the email and password you use at tools.emilydiazslp.com/client-tracker. Your browser reads your clients and every planned week from there and copies them here. Your password isn't saved anywhere.",
-      h("form",{class:"addclient",onsubmit:async e => {
-        e.preventDefault(); oldStatus.className = "status"; oldStatus.textContent = "Signing in to the old tracker…";
+  return h("div",{class:"ct-screen"},
+    h("div",{class:"page-head"},
+      h("div",null,
+        h("h1",{class:"h-page"},"Import + backup"),
+        h("p",{class:"muted"},"Bring over your old tracker, keep a copy of your data, or restore one.")),
+      h("a",{class:"btn btn-primary",href:API+"export",download:""}, icon("download",18), "Download backup")),
+    panel("Bring over your old tracker","Sign in with the email and password you use at tools.emilydiazslp.com/client-tracker. Your browser reads your clients and every planned week from there and copies them here. Your password isn't saved anywhere.",
+      h("form",{class:"importform",onsubmit:async e => {
+        e.preventDefault(); oldStatus.className = "status small"; oldStatus.textContent = "Signing in to the old tracker…";
         try {
           await loadScript("https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js");
           const sb = window.supabase.createClient(OLD_SUPABASE_URL, OLD_SUPABASE_KEY, {auth:{persistSession:false}});
@@ -665,20 +710,19 @@ views.backup = () => {
           const get = k => (rows||[]).find(r => r.key === k)?.value;
           oldStatus.textContent = "";
           await doImport({clients:get("clients")||[], schedules:get("schedules")||{}}, oldStatus);
-        } catch(err){ oldStatus.className = "status bad"; oldStatus.textContent = err.message || String(err); }
+        } catch(err){ oldStatus.className = "status bad small"; oldStatus.textContent = err.message || String(err); }
       }},
-        h("label",{class:"field grow"}, h("span",{class:"label"},"Email"), email),
-        h("label",{class:"field grow"}, h("span",{class:"label"},"Password"), pass),
-        h("button",{class:"btn primary",type:"submit"},"import my data")),
+        h("div",{class:"pair"},
+          h("label",{class:"field"}, h("span",{class:"field-label"},"Email"), h("span",{class:"input"},email)),
+          h("label",{class:"field"}, h("span",{class:"field-label"},"Password"), h("span",{class:"input"},pass))),
+        h("div",null, h("button",{class:"btn btn-secondary",type:"submit"},"Import my data"))),
       oldStatus),
-    section("Download a backup","One JSON file with every client and block. Keep one now and then.",
-      h("a",{class:"btn ghost sm",href:API+"export",download:""},"download backup")),
-    section("Restore from a backup","Pick a backup file from this tracker (or a JSON export from the old one). It replaces everything here.",
-      h("div",{class:"row"}, file, h("button",{class:"btn ghost sm",onclick:async () => {
-        const f = file.files[0]; if(!f){ fileStatus.className = "status bad"; fileStatus.textContent = "Choose a file first."; return; }
+    panel("Restore from a backup","Pick a backup file from this tracker, or a JSON export from the old one. It replaces everything here.",
+      h("div",{class:"restore"}, file, h("button",{class:"btn btn-secondary",type:"button",onclick:async () => {
+        const f = file.files[0]; if(!f){ fileStatus.className = "status bad small"; fileStatus.textContent = "Choose a file first."; return; }
         try { await doImport(JSON.parse(await f.text()), fileStatus); }
-        catch(err){ fileStatus.className = "status bad"; fileStatus.textContent = err.message.includes("JSON") ? "That file isn't a backup (not valid JSON)." : err.message; }
-      }},"restore")), fileStatus));
+        catch(err){ fileStatus.className = "status bad small"; fileStatus.textContent = err.message.includes("JSON") ? "That file isn't a backup (not valid JSON)." : err.message; }
+      }},"Restore")), fileStatus));
 };
 function loadScript(src){
   return new Promise((ok, fail) => {
@@ -689,5 +733,5 @@ function loadScript(src){
 }
 
 /* ---------- start ---------- */
-load().then(route).catch(e => main.replaceChildren(h("p",{class:"status bad"}, "Couldn't load the tracker: " + e.message)));
+load().then(route).catch(e => main.replaceChildren(h("div",{class:"card empty-card"}, h("p",{class:"status bad"}, "Couldn't load the tracker: " + e.message), h("a",{href:location.pathname},"Try again"))));
 })();
