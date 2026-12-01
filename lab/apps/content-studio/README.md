@@ -6,6 +6,17 @@ in the screens.
 
 App: `/apps/content-studio/` · API: `/apps/content-studio/api/` (fallback: `api.php?route=…`)
 
+## Design and shared files
+
+The screens use the lab's shared admin frame, like the dashboard at `/admin/`:
+
+- `/admin/shell.php`: `<head>`, header, sidebar (with a "Content studio" section), toast, login screen
+- `/admin/ui.css`: colors, type, buttons, chips, pills, stat cards and cards
+- `/admin/ui.js`: toast (`LabUI.showToast`), menus, the phone menu, the ⌘K palette
+
+`app.css` only adds what the frame doesn't have (status and pillar dots, idea cards, calendar,
+pipeline, drawer). It doesn't load `/brand/styles.css`. There's no dark mode.
+
 ## Login and key
 
 - The screens use the lab password (same as the deadline timers and `/admin/`).
@@ -26,7 +37,7 @@ moves never trigger it. The last delivery's result shows on the screen. Code: `l
 
 | File | What it does |
 | --- | --- |
-| `index.php` | Login and the page shell |
+| `index.php` | Login and the page frame (via `/admin/shell.php`); keeps the Google Analytics tag |
 | `app.js`, `app.css` | The six screens and the post drawer, drawn from the API |
 | `api.php` | The HTTP API (routes listed at the top of the file) |
 | `.htaccess` | Maps `/api/…` to `api.php` |

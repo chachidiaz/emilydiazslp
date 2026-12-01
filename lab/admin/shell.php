@@ -121,6 +121,9 @@ function icon(string $name, int $size = 20): string
         'message' => '<path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>',
         'images' => '<rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.1-3.1a2 2 0 0 0-2.8 0L6 21"/>',
         'arrow-right' => '<path d="M5 12h14M12 5l7 7-7 7"/>',
+        'chart' => '<path d="M3 3v18h18"/><path d="M18 17V9M13 17V5M8 17v-3"/>',
+        'columns' => '<rect x="3" y="3" width="18" height="18" rx="2"/><path d="M9 3v18M15 3v18"/>',
+        'book' => '<path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20"/>',
         'menu' => '<path d="M4 6h16M4 12h16M4 18h16"/>',
         'party' => '<path d="M5.8 11.3 2 22l10.7-3.8M4 3h.01M22 8h.01M15 2h.01M22 20h.01M22 2l-2.2.8a2.9 2.9 0 0 0-1.9 3.3c.1.9-.6 1.7-1.5 1.7h-.4c-.9 0-1.6.8-1.5 1.7"/><path d="M9.8 9.8 14 14c1.8 1.8 2.4 4 1.4 5s-3.2.4-5-1.4L6 13.4c-1.8-1.8-2.4-4-1.4-5s3.2-.4 5 1.4"/>',
     ];
@@ -131,7 +134,8 @@ function icon(string $name, int $size = 20): string
 }
 
 // Doctype through </head>. $extraCss: stylesheets after ui.css, as paths under lab/ ("/admin/admin.css").
-function lab_head(string $title, array $extraCss = []): void
+// $extraHead: more HTML for the end of <head> (an app's meta tags, the Google Analytics tag).
+function lab_head(string $title, array $extraCss = [], string $extraHead = ''): void
 {
     ?>
 <!doctype html>
@@ -147,6 +151,7 @@ function lab_head(string $title, array $extraCss = []): void
 <?php foreach ($extraCss as $css): ?>
 <link rel="stylesheet" href="<?= dl_h(lab_asset($css)) ?>">
 <?php endforeach; ?>
+<?= $extraHead ?>
 </head>
 <?php
 }
@@ -273,9 +278,9 @@ function lab_shell_close(array $opts = []): void
 
 // The whole login page. The form posts to the current URL, which handles action=login with
 // dl_login() from apps/deadlines/lib/auth.php. $flash: an error from the last try, shown as a toast.
-function lab_login_screen(string $appName, string $hint = 'Same password as the lab dashboard.', ?string $flash = null): void
+function lab_login_screen(string $appName, string $hint = 'Same password as the lab dashboard.', ?string $flash = null, string $extraHead = ''): void
 {
-    lab_head('Log in · ' . $appName);
+    lab_head('Log in · ' . $appName, [], $extraHead);
     ?>
 <body class="login-body">
 <main class="login">
