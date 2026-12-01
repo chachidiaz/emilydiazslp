@@ -52,11 +52,19 @@ Setup snippets for Claude Code, Claude Desktop and other apps are on the AI conn
   too (same as the old tracker).
 - "Today" uses your browser's time zone, saved the first time you open the screens.
 
+## Look and frame
+
+The screens use the lab's shared admin frame (handoffs/lab-apps-admin-design.md): the header,
+sidebar, login screen, toast and command palette come from `lab/admin/shell.php`, `ui.css` and
+`ui.js`. The sidebar's "Client tracker" section (`<nav id="tabs">`) lists Planner, AI connection and
+Import + backup; `app.js` marks the current one. `app.css` only adds the planner, the client list
+extras and the code boxes, using `ui.css` tokens. It doesn't load `/brand/styles.css`.
+
 ## Files
 
 | File | What it does |
 | --- | --- |
-| `index.php` | Login and the page shell |
+| `index.php` | Login and the page, in the shared frame from `lab/admin/shell.php` |
 | `app.js`, `app.css` | The planner, AI connection and import + backup screens, drawn from the API |
 | `api.php` | The HTTP API (routes listed at the top of the file) |
 | `mcp.php` | The MCP server |

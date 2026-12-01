@@ -89,25 +89,34 @@ function ago(iso){
   return new Date(t).toLocaleDateString(undefined,{month:"short",day:"numeric"});
 }
 const safeUrl = u => (typeof u==="string" && /^https:\/\//i.test(u)) ? u : null;
-const statusPill = k => { const s=STAGE[k]||{label:k||"—",c:"--s-rejected"}; return h("span",{class:"status",style:`--c:var(${s.c})`},s.label); };
-const fmtChip = f => h("span",{class:"chip"}, f||"post");
+// Statuses and pillars: a small colored dot inside a neutral pill. Final review waits on you, so it's the outlined alert pill.
+const statusPill = k => { const s=STAGE[k]||{label:k||"—",c:"--s-rejected"}; return h("span",{class:"pill "+(k==="review"?"pill-alert":"pill-hidden")},h("span",{class:"sdot",style:`background:var(${s.c})`}),s.label); };
+const fmtChip = f => h("span",{class:"fmt"}, f||"post");
 function pillarChip(v){
   if(!v) return null;
   const pl=pillarOf(v);
-  return pl ? h("span",{class:"pchip",style:`--c:var(${pl.c})`},h("span",{class:"dot"}),pl.label) : h("span",{class:"chip"},v);
+  return pl ? h("span",{class:"ptag"},h("span",{class:"sdot",style:`background:var(${pl.c})`}),pl.label) : h("span",{class:"ptag"},v);
 }
 const pillarMatch = p => S.pillar==="all" || (S.pillar==="other" ? !pillarOf(p.pillar) : pillarOf(p.pillar)?.k===S.pillar);
+const chip = (label, n, pressed, onclick, dotVar) => h("button",{type:"button",class:"chip","aria-pressed":String(!!pressed),onclick},
+  dotVar?h("span",{class:"sdot",style:`background:var(${dotVar})`}):null, label, n!=null?h("span",{class:"n"},n):null);
 // The pillar filter row. "pool" is what the counts are taken from (before the pillar filter).
 function pillarBar(pool){
   const n=k=>pool.filter(p=>k==="all"||(k==="other"?!pillarOf(p.pillar):pillarOf(p.pillar)?.k===k)).length;
   const set=k=>{ S.pillar=k; try{localStorage.setItem("cs-pillar",k)}catch(e){} render(); };
-  const btns=[h("button",{"aria-pressed":String(S.pillar==="all"),onclick:()=>set("all")},"All pillars · "+n("all"))];
-  for(const pl of PILLARS) btns.push(h("button",{class:"pbtn","aria-pressed":String(S.pillar===pl.k),style:`--c:var(${pl.c})`,onclick:()=>set(pl.k)},h("span",{class:"dot"}),pl.label+" · "+n(pl.k)));
-  if(n("other")||S.pillar==="other") btns.push(h("button",{"aria-pressed":String(S.pillar==="other"),onclick:()=>set("other")},"No pillar · "+n("other")));
-  return h("div",{class:"tabs pillar-bar",role:"group","aria-label":"Filter by content pillar"},h("span",{class:"label"},"Pillar"),btns);
+  const btns=[chip("All pillars",n("all"),S.pillar==="all",()=>set("all"))];
+  for(const pl of PILLARS) btns.push(chip(pl.label,n(pl.k),S.pillar===pl.k,()=>set(pl.k),pl.c));
+  if(n("other")||S.pillar==="other") btns.push(chip("No pillar",n("other"),S.pillar==="other",()=>set("other")));
+  return h("div",{class:"chips",role:"group","aria-label":"Filter by content pillar"},btns);
 }
-let toastTimer=null;
-function toast(msg){ document.querySelector(".toast")?.remove(); const t=h("div",{class:"toast",role:"status"},msg); document.body.append(t); clearTimeout(toastTimer); toastTimer=setTimeout(()=>t.remove(),2600); }
+// The serif page title block with an optional eyebrow and buttons on the right.
+function pageHead(eyebrow, title, desc, ...actions){
+  return h("div",{class:"page-head"},
+    h("div",null, eyebrow?h("span",{class:"eyebrow"},eyebrow):null, h("h1",{class:"h-page"},title), desc?h("p",{class:"muted"},desc):null),
+    actions.length?h("div",{class:"head-actions"},actions):null);
+}
+const btn = (cls, label, onclick, attrs) => h("button",{type:"button",class:"btn "+cls,onclick,...attrs},label);
+const toast = msg => window.LabUI ? window.LabUI.showToast(msg) : alert(msg);
 const byId = id => S.posts.find(p=>p.id===id);
 const num = v => typeof v==="number" && isFinite(v) ? v : null;
 const fmtNum = v => { const n=num(v); if(n==null) return "—"; return Math.abs(n)>=10000 ? (n/1000).toFixed(1).replace(/\.0$/,"")+"k" : n.toLocaleString(); };
@@ -170,7 +179,9 @@ function render(){
   const v=currentView();
   document.querySelectorAll("#nav a").forEach(a=>a.setAttribute("aria-current", a.getAttribute("href")==="#"+v?"page":"false"));
   const needs=S.posts.filter(p=>p.status==="idea"||p.status==="review").length;
-  const b=document.getElementById("nav-badge"); b.hidden=!needs; b.textContent=needs;
+  let b=document.getElementById("nav-badge");
+  if(!b){ b=h("span",{class:"nav-count",id:"nav-badge",hidden:true}); document.querySelector('#nav a[href="#today"]')?.append(b); }
+  b.hidden=!needs; b.textContent=needs;
   document.title=(needs?"("+needs+") ":"")+"Content Studio";
   const main=document.getElementById("main"); const y=window.scrollY;
   main.replaceChildren(views[v]());
@@ -179,54 +190,53 @@ function render(){
 }
 
 function loadingBox(){
-  return h("div",{class:"emptybox"}, S.error ? [S.error," ",h("button",{class:"btn sm",onclick:()=>load()},"try again")] : "Loading the studio…");
+  return h("div",{class:"card empty-card"}, h("p",{class:"muted"},S.error||"Loading the studio…"), S.error?btn("btn-secondary btn-sm","Try again",()=>load()):null);
 }
 
 /* Today */
 function viewToday(){
-  const wrap=h("div");
+  const wrap=h("div",{class:"screen"});
   const today=new Date();
-  wrap.append(h("div",{class:"head"},
-    h("div",null,h("span",{class:"eyebrow"},today.toLocaleDateString(undefined,{weekday:"long",month:"long",day:"numeric"})),
-      h("div",{class:"script-line","aria-hidden":"true"},"let's make something good"),
-      h("h1",null,"What needs you today"),
-      h("p",{class:"sub"},"Approve ideas so the bots can build them, and sign off finished posts before they're scheduled.")),
-    h("button",{class:"btn primary",onclick:()=>openNew()},"+ add your own idea")));
+  wrap.append(pageHead(today.toLocaleDateString(undefined,{weekday:"long",month:"long",day:"numeric"}),"What needs you today",
+    "Approve ideas so the bots can build them, and sign off finished posts before they're scheduled.",
+    btn("btn-primary","Add your own idea",()=>openNew())));
   if(!S.loaded){ wrap.append(loadingBox()); return wrap; }
 
-  const strip=h("div",{class:"strip",style:"margin-bottom:24px"});
-  for(const s of STAGES){
-    const n=S.posts.filter(p=>p.status===s.k).length;
-    strip.append(h("a",{href:"#pipeline",style:`--c:var(${s.c})`},h("span",{class:"who"},s.owner==="You"?"your move":s.owner==="Agent"?"bot's move":"done"),h("b",null,n),h("span",null,s.label)));
-  }
-  wrap.append(strip);
-
-  const left=h("div",{class:"stack"}), right=h("div",{class:"stack"});
+  const t0=ymd(today), t7=ymd(addDays(today,7));
   const ideas=S.posts.filter(p=>p.status==="idea").sort((a,b)=>String(b.createdAt).localeCompare(String(a.createdAt)));
   const reviews=S.posts.filter(p=>p.status==="review").sort((a,b)=>String(a.scheduledDate||"9").localeCompare(String(b.scheduledDate||"9")));
-  left.append(queuePanel("Final sign-off", "Finished posts waiting for your OK", reviews, "review"));
-  left.append(queuePanel("Ideas to approve", "Suggestions from your bots", ideas, "idea"));
-
-  const t0=ymd(today), t7=ymd(addDays(today,7));
+  const undated=S.posts.filter(p=>!p.scheduledDate && DATE_TRAY.includes(p.status));
   const up=S.posts.filter(p=>p.scheduledDate && p.scheduledDate>=t0 && p.scheduledDate<=t7 && p.status!=="rejected").sort((a,b)=>a.scheduledDate.localeCompare(b.scheduledDate));
-  const upP=h("div",{class:"panel"},h("div",{class:"row",style:"justify-content:space-between;margin-bottom:8px"},h("h2",null,"Next 7 days"),h("a",{href:"#calendar",class:"label"},"calendar →")));
-  if(!up.length) upP.append(h("p",{class:"sub"},"Nothing dated for the coming week yet."));
-  for(const p of up){ upP.append(h("div",{class:"qi"},h("div",null,h("button",{class:"t",onclick:()=>openPost(p.id)},p.title||"Untitled"),h("div",{class:"meta"},h("span",null,parseYmd(p.scheduledDate).toLocaleDateString(undefined,{weekday:"short",month:"short",day:"numeric"})),fmtChip(p.format),statusPill(p.status))))); }
+  const stat=(label,n,href)=>h("a",{class:"card stat",href},h("span",{class:"eyebrow"},label),h("span",{class:"stat-num"},n));
+  wrap.append(h("div",{class:"stats"},
+    stat("Final sign-off",reviews.length,"#pipeline"), stat("Ideas to approve",ideas.length,"#ideas"),
+    stat("Needs a date",undated.length,"#calendar"), stat("Next 7 days",up.length,"#calendar")));
+
+  const left=h("div",{class:"stack"}), right=h("div",{class:"stack"});
+  left.append(queuePanel("Final sign-off", reviews, "review"));
+  left.append(queuePanel("Ideas to approve", ideas, "idea"));
+
+  const card=(title,link,linkText)=>h("div",{class:"card recent"},h("div",{class:"recent-head"},h("h2",{class:"h-card"},title),link?h("a",{href:link,class:"recent-all"},linkText,icon("arrow")):null));
+  const upP=card("Next 7 days","#calendar","Calendar");
+  const ul=h("ul",{class:"recent-list"});
+  if(!up.length) upP.append(h("p",{class:"recent-empty muted"},"Nothing dated for the coming week yet."));
+  for(const p of up) ul.append(h("li",null,h("button",{type:"button",class:"recent-name t",onclick:()=>openPost(p.id)},p.title||"Untitled"),
+    h("div",{class:"meta"},h("span",null,parseYmd(p.scheduledDate).toLocaleDateString(undefined,{weekday:"short",month:"short",day:"numeric"})),fmtChip(p.format),statusPill(p.status))));
+  if(up.length) upP.append(ul);
   right.append(upP);
 
   const rep=[...S.reports].sort((a,b)=>String(b.week).localeCompare(String(a.week)))[0];
-  const rP=h("div",{class:"panel"},h("div",{class:"row",style:"justify-content:space-between;margin-bottom:8px"},h("h2",null,"Latest data report"),h("a",{href:"#reports",class:"label"},"all reports →")));
-  if(rep){ rP.append(h("div",{class:"label"},rep.week+" · "+weekLabel(rep.week)), h("p",{style:"margin-top:6px"},rep.summary||"")); }
-  else rP.append(h("p",{class:"sub"},"Your Data Analyst bot's weekly report will show up here."));
+  const rP=card("Latest data report","#reports","All reports");
+  rP.append(h("div",{class:"card-body"}, rep ? [h("span",{class:"eyebrow"},rep.week+" · "+weekLabel(rep.week)), h("p",null,rep.summary||"")] : h("p",{class:"muted"},"Your Data Analyst bot's weekly report will show up here.")));
   right.append(rP);
 
   const acts=[];
   for(const p of S.posts) for(const e of (Array.isArray(p.history)?p.history:[])) acts.push({...e,post:p});
   for(const r of S.reports) acts.push({at:r.updatedAt||r.createdAt,by:r.by||"data-analyst",action:"report",report:r});
   acts.sort((a,b)=>String(b.at).localeCompare(String(a.at)));
-  const aP=h("div",{class:"panel"},h("h2",{style:"margin-bottom:8px"},"Activity"));
-  if(!acts.length) aP.append(h("p",{class:"sub"},"No activity yet."));
-  for(const e of acts.slice(0,14)) aP.append(h("div",{class:"act"},h("time",{datetime:e.at},ago(e.at)),h("div",null,activityText(e))));
+  const aP=card("Activity");
+  if(!acts.length) aP.append(h("p",{class:"recent-empty muted"},"No activity yet."));
+  else aP.append(h("ul",{class:"recent-list"},acts.slice(0,12).map(e=>h("li",{class:"act"},h("time",{datetime:e.at,class:"cap muted"},ago(e.at)),h("div",null,activityText(e))))));
   right.append(aP);
 
   wrap.append(h("div",{class:"grid2"},left,right));
@@ -241,56 +251,64 @@ function activityText(e){
   if(e.action==="edit") return [h("b",null,who)," edited ",t];
   return [h("b",null,who)," ",String(e.action||"updated")," ",t];
 }
-function queuePanel(title, sub, list, kind){
-  const p=h("div",{class:"panel"},h("div",{class:"row",style:"justify-content:space-between"},h("h2",null,title),h("span",{class:"label"},list.length+" waiting")),h("p",{class:"sub",style:"margin-bottom:6px"},sub));
-  if(!list.length){ p.append(h("p",{class:"sub",style:"padding:12px 0"}, kind==="idea"?"You're caught up. New bot suggestions land here.":"Nothing waiting for sign-off.")); return p; }
+// "Needs you" list in the dashboard's attention style.
+function queuePanel(title, list, kind){
+  const p=h("div",{class:"card attn"},h("div",{class:"attn-head"},h("h2",{class:"h-card"},title),h("span",{class:"pill "+(list.length?"pill-live":"pill-hidden")},list.length+" waiting")));
+  if(!list.length){ p.append(h("div",{class:"attn-row"},h("p",{class:"muted",style:"margin:0"}, kind==="idea"?"You're caught up. New bot suggestions land here.":"Nothing waiting for sign-off."))); return p; }
   for(const x of list.slice(0,8)){
-    p.append(h("div",{class:"qi"},
-      h("div",null,h("button",{class:"t",onclick:()=>openPost(x.id)},x.title||"Untitled"),
-        h("div",{class:"meta"},fmtChip(x.format),pillarChip(x.pillar),h("span",null,"· "+srcShort(x.source)), x.scheduledDate?h("span",null,"· for "+fmtDay(parseYmd(x.scheduledDate))):null)),
+    p.append(h("div",{class:"attn-row"},
+      h("div",{class:"attn-text"},h("button",{type:"button",class:"t strong",onclick:()=>openPost(x.id)},x.title||"Untitled"),
+        h("div",{class:"meta"},fmtChip(x.format),pillarChip(x.pillar),h("span",null,srcShort(x.source)), x.scheduledDate?h("span",null,"for "+fmtDay(parseYmd(x.scheduledDate))):null)),
       S.canWrite ? h("div",{class:"row"},
-        h("button",{class:"btn sm primary",onclick:()=>moveStatus(x.id, kind==="idea"?"approved":"scheduled")}, kind==="idea"?"approve":"sign off"),
-        h("button",{class:"btn sm",onclick:()=>openPost(x.id,"revise")},"revise")) : null));
+        btn("btn-primary btn-sm", kind==="idea"?"Approve":"Sign off", ()=>moveStatus(x.id, kind==="idea"?"approved":"scheduled")),
+        btn("btn-secondary btn-sm","Revise",()=>openPost(x.id,"revise"))) : null));
   }
-  if(list.length>8) p.append(h("a",{href:kind==="idea"?"#ideas":"#pipeline",class:"label"},`+${list.length-8} more →`));
+  if(list.length>8) p.append(h("div",{class:"attn-row"},h("a",{href:kind==="idea"?"#ideas":"#pipeline",class:"recent-all"},`${list.length-8} more`,icon("arrow"))));
   return p;
+}
+// A few inline icons (same Lucide outline set as the frame).
+function icon(name){
+  const paths={arrow:'<path d="M5 12h14M12 5l7 7-7 7"/>',left:'<path d="m15 18-6-6 6-6"/>',right:'<path d="m9 18 6-6-6-6"/>',x:'<path d="M18 6 6 18M6 6l12 12"/>',plus:'<path d="M12 5v14M5 12h14"/>',external:'<path d="M15 3h6v6M10 14 21 3M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/>'};
+  const sp=document.createElement("span"); sp.className="ico"; sp.setAttribute("aria-hidden","true");
+  sp.innerHTML='<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">'+(paths[name]||"")+'</svg>';
+  return sp;
 }
 
 /* Weekly ideas */
 function viewIdeas(){
-  const wrap=h("div");
+  const wrap=h("div",{class:"screen"});
   if(!S.ideasWeek){
     const next=isoWeek(addDays(new Date(),7));
     S.ideasWeek = S.posts.some(p=>p.week===next) ? next : isoWeek(new Date());
   }
   const ws=S.ideasWeek;
-  wrap.append(h("div",{class:"head"},
-    h("div",null,h("span",{class:"eyebrow"},ws+" · "+weekLabel(ws)),h("h1",null,"Weekly post ideas"),h("p",{class:"sub"},"Everything your bots suggested for this week, grouped by who found it.")),
-    h("div",{class:"row"},
-      h("button",{class:"btn",onclick:()=>{S.ideasWeek=shiftWeek(ws,-1);render()},"aria-label":"Previous week"},"←"),
-      h("button",{class:"btn",onclick:()=>{S.ideasWeek=isoWeek(new Date());render()}},"this week"),
-      h("button",{class:"btn",onclick:()=>{S.ideasWeek=isoWeek(addDays(new Date(),7));render()}},"next week"),
-      h("button",{class:"btn",onclick:()=>{S.ideasWeek=shiftWeek(ws,1);render()},"aria-label":"Following week"},"→"),
-      h("button",{class:"btn primary",onclick:()=>openNew({week:ws})},"+ add idea"))));
+  wrap.append(pageHead(ws+" · "+weekLabel(ws),"Weekly ideas","Everything your bots suggested for this week, grouped by who found it.",
+    h("div",{class:"seg"},
+      btn("btn-secondary icon-btn",icon("left"),()=>{S.ideasWeek=shiftWeek(ws,-1);render()},{"aria-label":"Previous week"}),
+      btn("btn-secondary","This week",()=>{S.ideasWeek=isoWeek(new Date());render()}),
+      btn("btn-secondary","Next week",()=>{S.ideasWeek=isoWeek(addDays(new Date(),7));render()}),
+      btn("btn-secondary icon-btn",icon("right"),()=>{S.ideasWeek=shiftWeek(ws,1);render()},{"aria-label":"Following week"})),
+    btn("btn-primary","Add idea",()=>openNew({week:ws}))));
   if(!S.loaded){ wrap.append(loadingBox()); return wrap; }
   const filters=[["all","All"],["idea","Waiting on you"],["approved","Approved"],["needs_revision","Revising"],["rejected","Rejected"]];
   const allWeek=S.posts.filter(p=>p.week===ws);
-  wrap.append(pillarBar(S.ideasFilter==="all"?allWeek.filter(p=>p.status!=="rejected"):allWeek.filter(p=>p.status===S.ideasFilter)));
   const weekPosts=allWeek.filter(pillarMatch);
-  wrap.append(h("div",{class:"tabs",style:"margin-bottom:18px"},filters.map(([k,l])=>{
-    const n=k==="all"?weekPosts.filter(p=>p.status!=="rejected").length:weekPosts.filter(p=>p.status===k).length;
-    return h("button",{"aria-pressed":String(S.ideasFilter===k),onclick:()=>{S.ideasFilter=k;render()}},l+" · "+n);
-  })));
+  wrap.append(h("div",{class:"filters-stack"},
+    h("div",{class:"chips",role:"group","aria-label":"Filter by status"},filters.map(([k,l])=>{
+      const n=k==="all"?weekPosts.filter(p=>p.status!=="rejected").length:weekPosts.filter(p=>p.status===k).length;
+      return chip(l,n,S.ideasFilter===k,()=>{S.ideasFilter=k;render()});
+    })),
+    pillarBar(S.ideasFilter==="all"?allWeek.filter(p=>p.status!=="rejected"):allWeek.filter(p=>p.status===S.ideasFilter))));
   let list=weekPosts;
   if(S.ideasFilter!=="all") list=list.filter(p=>p.status===S.ideasFilter); else list=list.filter(p=>p.status!=="rejected");
-  if(!list.length){ wrap.append(h("div",{class:"emptybox"},S.pillar!=="all"&&allWeek.length?"No ideas with this pillar here. Pick another pillar or All pillars.":["No ideas here yet. Your bots add them with week ",h("code",null,ws),", or add your own."])); return wrap; }
+  if(!list.length){ wrap.append(h("div",{class:"card empty-card"},h("p",{class:"muted"},S.pillar!=="all"&&allWeek.length?"No ideas with this pillar here. Pick another pillar or All pillars.":["No ideas here yet. Your bots add them with week ",h("code",null,ws),", or add your own."]))); return wrap; }
   const groups={};
   for(const p of list){ (groups[p.source||"unknown"] ||= []).push(p); }
   const order=["data-analyst","ig-scout","you",...Object.keys(groups).filter(k=>!["data-analyst","ig-scout","you"].includes(k))];
   const cols=h("div",{class:"cols"});
   for(const src of order){ const g=groups[src]; if(!g) continue;
     g.sort((a,b)=>String(b.createdAt).localeCompare(String(a.createdAt)));
-    const col=h("div",null,h("div",{class:"col-h"},h("h2",null,srcName(src)),h("span",{class:"label"},g.length+(g.length===1?" idea":" ideas"))));
+    const col=h("div",null,h("div",{class:"col-h"},h("h2",{class:"h-card"},srcName(src)),h("span",{class:"eyebrow"},g.length+(g.length===1?" idea":" ideas"))));
     const st=h("div",{class:"stack"});
     for(const p of g) st.append(ideaCard(p));
     col.append(st); cols.append(col);
@@ -301,35 +319,34 @@ function viewIdeas(){
 function ideaCard(p){
   const lastFb=(Array.isArray(p.feedback)?p.feedback:[]).slice(-1)[0];
   const link=safeUrl(p.sourceUrl);
-  return h("div",{class:"card"},
-    h("div",{class:"row",style:"justify-content:space-between"},h("div",{class:"row"},fmtChip(p.format),pillarChip(p.pillar)),h("div",{class:"row"},statusPill(p.status))),
-    h("button",{class:"t",onclick:()=>openPost(p.id)},p.title||"Untitled"),
-    p.hook?h("p",null,h("span",{class:"label"},"Hook "),"“"+p.hook+"”"):null,
+  return h("div",{class:"card idea"},
+    h("div",{class:"row",style:"justify-content:space-between"},h("div",{class:"meta",style:"margin:0"},fmtChip(p.format),pillarChip(p.pillar)),statusPill(p.status)),
+    h("button",{type:"button",class:"t idea-title",onclick:()=>openPost(p.id)},p.title||"Untitled"),
+    p.hook?h("p",null,h("span",{class:"eyebrow"},"Hook "),"“"+p.hook+"”"):null,
     p.summary?h("p",null,p.summary):null,
     p.reasoning?h("div",{class:"why"},p.reasoning):null,
-    link?h("a",{href:link,target:"_blank",rel:"noopener",style:"font-size:12.5px;font-weight:600"},"view inspiration ↗"):null,
+    link?h("a",{href:link,target:"_blank",rel:"noopener",class:"link-sm"},"View inspiration",icon("external")):null,
     lastFb?h("div",{class:"fb"},h("b",null,(lastFb.by==="you"?"Your note":srcShort(lastFb.by))+" ("+(lastFb.kind||"note")+"): "),lastFb.text):null,
     S.canWrite && (p.status==="idea"||p.status==="needs_revision") ? h("div",{class:"acts"},
-      h("button",{class:"btn sm primary",onclick:()=>moveStatus(p.id,"approved")},"approve"),
-      h("button",{class:"btn sm warn",onclick:()=>openPost(p.id,"revise")},"revise"),
-      h("button",{class:"btn sm danger",onclick:()=>openPost(p.id,"reject")},"reject"),
-      h("button",{class:"btn sm ghost",onclick:()=>openPost(p.id)},"open")) : h("div",{class:"acts"},h("button",{class:"btn sm ghost",onclick:()=>openPost(p.id)},"open")));
+      btn("btn-primary btn-sm","Approve",()=>moveStatus(p.id,"approved")),
+      btn("btn-secondary btn-sm","Revise",()=>openPost(p.id,"revise")),
+      btn("btn-ghost btn-sm","Reject",()=>openPost(p.id,"reject")),
+      btn("btn-ghost btn-sm push","Open",()=>openPost(p.id))) : h("div",{class:"acts"},btn("btn-ghost btn-sm","Open",()=>openPost(p.id))));
 }
 
 /* Calendar */
 function viewCalendar(){
-  const wrap=h("div");
+  const wrap=h("div",{class:"screen"});
   if(!S.calMonth){ const n=new Date(); S.calMonth=new Date(n.getFullYear(), n.getMonth(),1); }
   const m=S.calMonth;
-  wrap.append(h("div",{class:"head"},
-    h("div",null,h("span",{class:"eyebrow"},"Monthly plan"),h("h1",null,m.toLocaleDateString(undefined,{month:"long",year:"numeric"})),h("p",{class:"sub"},"Drag a post onto a day to schedule it, or drag it to another day to move it. Click a post to open it.")),
-    h("div",{class:"row"},
-      h("button",{class:"btn","aria-label":"Previous month","data-month":"-1",onclick:()=>{S.calMonth=new Date(m.getFullYear(),m.getMonth()-1,1);render()}},"←"),
-      h("button",{class:"btn",onclick:()=>{const n=new Date();S.calMonth=new Date(n.getFullYear(),n.getMonth(),1);render()}},"today"),
-      h("button",{class:"btn","aria-label":"Next month","data-month":"1",onclick:()=>{S.calMonth=new Date(m.getFullYear(),m.getMonth()+1,1);render()}},"→"))));
+  wrap.append(pageHead("Calendar",m.toLocaleDateString(undefined,{month:"long",year:"numeric"}),"Drag a post onto a day to schedule it, or drag it to another day to move it. Click a post to open it.",
+    h("div",{class:"seg"},
+      btn("btn-secondary icon-btn",icon("left"),()=>{S.calMonth=new Date(m.getFullYear(),m.getMonth()-1,1);render()},{"aria-label":"Previous month","data-month":"-1"}),
+      btn("btn-secondary","Today",()=>{const n=new Date();S.calMonth=new Date(n.getFullYear(),n.getMonth(),1);render()}),
+      btn("btn-secondary icon-btn",icon("right"),()=>{S.calMonth=new Date(m.getFullYear(),m.getMonth()+1,1);render()},{"aria-label":"Next month","data-month":"1"}))));
   if(!S.loaded){ wrap.append(loadingBox()); return wrap; }
   wrap.append(pillarBar(S.posts.filter(p=>p.status!=="rejected" && (p.scheduledDate || DATE_TRAY.includes(p.status)))));
-  const cal=h("div",{class:"cal"});
+  const cal=h("div",{class:"card cal"});
   ["Mon","Tue","Wed","Thu","Fri","Sat","Sun"].forEach(d=>cal.append(h("div",{class:"dow"},d)));
   const first=new Date(m.getFullYear(),m.getMonth(),1); const lead=(first.getDay()+6)%7;
   const start=addDays(first,-lead); const todayS=ymd(new Date());
@@ -341,7 +358,7 @@ function viewCalendar(){
       h("span",{class:"num"},d.getDate()));
     for(const p of (byDay[ds]||[])){ const s=STAGE[p.status]||REJECTED; const pl=pillarOf(p.pillar);
       cell.append(h("button",{class:"ev"+(canDrag(p)?" drag":""),style:`--c:var(${s.c})`,title:(p.title||"")+" · "+s.label+(canDrag(p)?" · drag to move":""),"data-id":p.id,onclick:()=>openPost(p.id)},
-        h("small",null,pl?h("span",{class:"dot",style:`background:var(${pl.c})`,title:pl.label}):null,(p.format||"post")+" · "+s.label),h("span",{class:"ev-t"},p.title||"Untitled"))); }
+        h("small",null,pl?h("span",{class:"sdot",style:`background:var(${pl.c})`,title:pl.label}):null,((p.format||"post").replace(/^./,c=>c.toUpperCase()))+" · "+s.label),h("span",{class:"ev-t"},p.title||"Untitled"))); }
     cal.append(cell);
   }
   wrap.append(cal);
@@ -350,22 +367,23 @@ function viewCalendar(){
   const und=S.posts.filter(p=>!p.scheduledDate && DATE_TRAY.includes(p.status) && pillarMatch(p))
     .sort((a,b)=>STAGES.findIndex(s=>s.k===a.status)-STAGES.findIndex(s=>s.k===b.status)||String(a.week||"").localeCompare(String(b.week||"")));
   const tray=h("div",{class:"tray","data-tray":"1"});
-  if(!und.length) tray.append(h("p",{class:"sub tray-empty"},"Every approved post has a date. Drag a post here to take its date off."));
+  if(!und.length) tray.append(h("p",{class:"muted tray-empty"},"Every approved post has a date. Drag a post here to take its date off."));
   for(const p of und){ const pl=pillarOf(p.pillar);
     tray.append(h("button",{class:"tcard drag",style:`--c:var(${(STAGE[p.status]||REJECTED).c})`,"data-id":p.id,title:"Drag onto a day",onclick:()=>openPost(p.id)},
       h("span",{class:"t"},p.title||"Untitled"),
-      h("span",{class:"meta",style:"margin:0"},fmtChip(p.format),pl?pillarChip(p.pillar):null,statusPill(p.status),p.week?h("span",null,"planned "+weekLabel(p.week)):null))); }
-  wrap.append(h("div",{class:"panel needs-date"},
-    h("div",{class:"row",style:"justify-content:space-between;margin-bottom:10px"},
-      h("div",null,h("h2",null,"Needs a date"),h("p",{class:"sub"},"Approved posts with no posting day yet. Drag one onto the calendar.")),
-      h("span",{class:"label"},und.length+" waiting")),
+      h("span",{class:"meta",style:"margin:0"},fmtChip(p.format),pl?pillarChip(p.pillar):null,statusPill(p.status)),
+      p.week?h("span",{class:"cap muted"},"Planned "+weekLabel(p.week)):null)); }
+  wrap.append(h("div",{class:"card needs-date"},
+    h("div",{class:"attn-head"},
+      h("div",null,h("h2",{class:"h-card"},"Needs a date"),h("p",{class:"muted",style:"margin:4px 0 0"},"Approved posts with no posting day yet. Drag one onto the calendar.")),
+      h("span",{class:"pill "+(und.length?"pill-live":"pill-hidden")},und.length+" waiting")),
     tray));
 
   const keys=h("div",{class:"keys"});
-  const legend=h("div",{class:"key"},h("span",{class:"label"},"Status"));
-  for(const s of [...STAGES,REJECTED]) legend.append(h("span",{class:"key-i"},h("span",{class:"dot",style:`background:var(${s.c})`}),s.label));
-  const pKey=h("div",{class:"key"},h("span",{class:"label"},"Pillar (dot)"));
-  for(const pl of PILLARS) pKey.append(h("span",{class:"key-i"},h("span",{class:"dot",style:`background:var(${pl.c})`}),pl.label));
+  const legend=h("div",{class:"key"},h("span",{class:"eyebrow"},"Status"));
+  for(const s of [...STAGES,REJECTED]) legend.append(h("span",{class:"key-i"},h("span",{class:"sdot",style:`background:var(${s.c})`}),s.label));
+  const pKey=h("div",{class:"key"},h("span",{class:"eyebrow"},"Pillar (dot)"));
+  for(const pl of PILLARS) pKey.append(h("span",{class:"key-i"},h("span",{class:"sdot",style:`background:var(${pl.c})`}),pl.label));
   keys.append(legend,pKey);
   wrap.append(keys);
   return wrap;
@@ -451,9 +469,9 @@ document.addEventListener("keydown",e=>{ if(e.key==="Escape" && DRAG.on) dragEnd
 
 /* Pipeline */
 function viewPipeline(){
-  const wrap=h("div");
-  wrap.append(h("div",{class:"head"},h("div",null,h("span",{class:"eyebrow"},"Status board"),h("h1",null,"Pipeline"),h("p",{class:"sub"},"Where every post sits, from first idea to live. The tag on each column shows whose move it is.")),
-    h("button",{class:"btn primary",onclick:()=>openNew()},"+ add idea")));
+  const wrap=h("div",{class:"screen"});
+  wrap.append(pageHead(null,"Pipeline","Where every post sits, from first idea to live. Each column says whose move it is.",
+    btn("btn-primary","Add idea",()=>openNew())));
   if(!S.loaded){ wrap.append(loadingBox()); return wrap; }
   wrap.append(pillarBar(S.posts.filter(p=>p.status!=="rejected")));
   const board=h("div",{class:"board"});
@@ -461,7 +479,7 @@ function viewPipeline(){
     let items=S.posts.filter(p=>p.status===s.k && pillarMatch(p));
     items.sort((a,b)=>String(a.scheduledDate||"9999").localeCompare(String(b.scheduledDate||"9999")));
     if(s.k==="posted") items=items.sort((a,b)=>String(b.scheduledDate).localeCompare(String(a.scheduledDate))).slice(0,15);
-    const lane=h("div",{class:"lane",style:`--c:var(${s.c})`},h("div",{class:"lane-h"},h("div",null,h("h3",null,s.label),h("div",{class:"label"},(s.owner==="Agent"?"Bot":s.owner)+" · "+s.hint)),h("span",{class:"n"},items.length)));
+    const lane=h("div",{class:"lane",style:`--c:var(${s.c})`},h("div",{class:"lane-h"},h("div",null,h("h3",null,h("span",{class:"sdot"}),s.label),h("div",{class:"cap muted"},(s.owner==="Agent"?"Bot":s.owner)+" · "+s.hint)),h("span",{class:"n"},items.length)));
     if(!items.length) lane.append(h("div",{class:"empty"},"Empty"));
     for(const p of items) lane.append(h("button",{class:"k",onclick:()=>openPost(p.id)},h("span",{class:"t"},p.title||"Untitled"),
       h("span",{class:"meta",style:"margin:0"},fmtChip(p.format),pillarChip(p.pillar),p.scheduledDate?h("span",null,fmtDay(parseYmd(p.scheduledDate))):null,h("span",null,srcShort(p.source)))));
@@ -469,51 +487,51 @@ function viewPipeline(){
   }
   wrap.append(board);
   const rej=S.posts.filter(p=>p.status==="rejected");
-  if(rej.length) wrap.append(h("p",{class:"sub",style:"margin-top:16px"},`${rej.length} rejected idea${rej.length>1?"s":""} hidden. Find them under Weekly ideas → Rejected.`));
+  if(rej.length) wrap.append(h("p",{class:"muted",style:"margin:0"},`${rej.length} rejected idea${rej.length>1?"s":""} hidden. Find them under Weekly ideas → Rejected.`));
   return wrap;
 }
 
 /* Reports */
 function viewReports(){
-  const wrap=h("div");
+  const wrap=h("div",{class:"screen"});
   const reps=[...S.reports].sort((a,b)=>String(b.week).localeCompare(String(a.week)));
-  wrap.append(h("div",{class:"head"},h("div",null,h("span",{class:"eyebrow"},"From your Data Analyst bot"),h("h1",null,"Weekly data reports"),h("p",{class:"sub"},"What worked last week, and what the bot suggests making next. Turn any suggestion into an idea with one click."))));
+  wrap.append(pageHead("From your Data Analyst bot","Data reports","What worked last week, and what the bot suggests making next. Turn any suggestion into an idea with one click."));
   if(!S.loaded){ wrap.append(loadingBox()); return wrap; }
-  if(!reps.length){ wrap.append(h("div",{class:"emptybox"},"No reports yet. Your Data Analyst bot files one each week. See the Agent playbook.")); return wrap; }
+  if(!reps.length){ wrap.append(h("div",{class:"card empty-card"},h("p",{class:"muted"},"No reports yet. Your Data Analyst bot files one each week."),h("a",{href:"#agents",class:"recent-all"},"See the Agent playbook",icon("arrow")))); return wrap; }
   if(!S.reportWeek || !reps.find(r=>r.id===S.reportWeek)) S.reportWeek=reps[0].id;
-  wrap.append(h("div",{class:"tabs",style:"margin-bottom:18px"},reps.slice(0,12).map(r=>h("button",{"aria-pressed":String(r.id===S.reportWeek),onclick:()=>{S.reportWeek=r.id;render()}},r.week))));
+  wrap.append(h("div",{class:"chips",role:"group","aria-label":"Report week"},reps.slice(0,12).map(r=>chip(r.week,null,r.id===S.reportWeek,()=>{S.reportWeek=r.id;render()}))));
   const r=reps.find(x=>x.id===S.reportWeek);
   const mx=r.metrics&&typeof r.metrics==="object"?r.metrics:{};
   const defs=[["followers","Followers"],["reach","Reach"],["impressions","Impressions"],["engagementRate","Engagement rate","%"],["saves","Saves"],["shares","Shares"],["profileVisits","Profile visits"],["linkClicks","Link clicks"]];
-  const tiles=h("div",{class:"tiles"});
+  const tiles=h("div",{class:"stats"});
   for(const [k,l,unit] of defs){ const m=mx[k]; if(m==null) continue;
     const val = typeof m==="object"? m.value : m; const d = typeof m==="object"? num(m.change) : null;
     if(num(val)==null || (val===0 && !d)) continue;
-    tiles.append(h("div",{class:"tile"},h("div",{class:"label"},l),h("b",null, unit==="%"? val+"%" : fmtNum(val)),
+    tiles.append(h("div",{class:"card stat"},h("span",{class:"eyebrow"},l),h("span",{class:"stat-num"}, unit==="%"? val+"%" : fmtNum(val)),
       d!=null?h("span",{class:"delta "+(d>=0?"up":"down")},(d>=0?"▲ ":"▼ ")+Math.abs(d)+(unit==="%"?" pts":"%")+" vs prior week"):null));
   }
   const left=h("div",{class:"stack"});
-  left.append(h("div",{class:"panel"},h("div",{class:"row",style:"justify-content:space-between"},h("div",{class:"label"},(r.periodStart&&r.periodEnd?fmtDay(parseYmd(r.periodStart))+" – "+fmtDay(parseYmd(r.periodEnd)):weekLabel(r.week))+" · by "+srcShort(r.by))),h("p",{style:"margin-top:8px;font-size:15px;max-width:70ch"},r.summary||"")));
-  if(tiles.childElementCount) left.append(tiles);
+  wrap.append(h("div",{class:"card panel"},h("span",{class:"eyebrow"},(r.periodStart&&r.periodEnd?fmtDay(parseYmd(r.periodStart))+" – "+fmtDay(parseYmd(r.periodEnd)):weekLabel(r.week))+" · by "+srcShort(r.by)),h("p",{class:"lead"},r.summary||"")));
+  if(tiles.childElementCount) wrap.append(tiles);
   const recs=Array.isArray(r.recommendations)?r.recommendations:[];
-  const recP=h("div",{class:"panel"},h("h2",null,"Suggested content"),h("p",{class:"sub",style:"margin-bottom:4px"},"Based on this week's numbers. Make idea adds it to "+shiftWeek(r.week,1)+"."));
-  if(!recs.length) recP.append(h("p",{class:"sub"},"No suggestions in this report."));
+  const recP=h("div",{class:"card panel"},h("h2",{class:"h-card"},"Suggested content"),h("p",{class:"muted"},"Based on this week's numbers. Make idea adds it to "+shiftWeek(r.week,1)+"."));
+  if(!recs.length) recP.append(h("p",{class:"muted"},"No suggestions in this report."));
   recs.forEach((rc,i)=>{
     const made=S.posts.find(p=>p.reportId===r.id && Number(p.reportRec)===i);
     recP.append(h("div",{class:"rec"},
-      h("div",null,h("div",{class:"row"},h("b",{style:"color:var(--head)"},rc.title||"Suggestion"),rc.format?fmtChip(rc.format):null,pillarChip(rc.pillar)),rc.why?h("div",{class:"why",style:"margin-top:6px"},rc.why):null),
-      made ? h("button",{class:"btn sm ghost",onclick:()=>openPost(made.id)},statusPill(made.status)) :
-      S.canWrite ? h("button",{class:"btn sm",onclick:async()=>{ const id=await createPost({title:rc.title||"Untitled",summary:rc.why||"",format:FORMATS.includes(rc.format)?rc.format:"",pillar:pillarOf(rc.pillar)?.label||rc.pillar||"",source:r.by&&r.by!=="you"?r.by:"data-analyst",week:shiftWeek(r.week,1),reportId:r.id,reportRec:i,reasoning:"From the "+r.week+" data report."}); if(id) toast("Added to next week's ideas"); }},"make idea") : null));
+      h("div",null,h("div",{class:"row"},h("b",null,rc.title||"Suggestion"),rc.format?fmtChip(rc.format):null,pillarChip(rc.pillar)),rc.why?h("div",{class:"why",style:"margin-top:8px"},rc.why):null),
+      made ? h("button",{type:"button",class:"btn btn-ghost btn-sm",onclick:()=>openPost(made.id)},statusPill(made.status)) :
+      S.canWrite ? h("button",{type:"button",class:"btn btn-secondary btn-sm",onclick:async()=>{ const id=await createPost({title:rc.title||"Untitled",summary:rc.why||"",format:FORMATS.includes(rc.format)?rc.format:"",pillar:pillarOf(rc.pillar)?.label||rc.pillar||"",source:r.by&&r.by!=="you"?r.by:"data-analyst",week:shiftWeek(r.week,1),reportId:r.id,reportRec:i,reasoning:"From the "+r.week+" data report."}); if(id) toast("Added to next week's ideas"); }},"Make idea") : null));
   });
   left.append(recP);
   const right=h("div",{class:"stack"});
   const tops=Array.isArray(r.topPosts)?r.topPosts:[];
-  const tP=h("div",{class:"panel"},h("h2",{style:"margin-bottom:8px"},"Top performers"));
-  if(!tops.length) tP.append(h("p",{class:"sub"},"None listed."));
-  tops.forEach(t=>{ const u=safeUrl(t.url); tP.append(h("div",{class:"qi"},h("div",null,u?h("a",{href:u,target:"_blank",rel:"noopener",class:"t"},(t.title||"Post")+" ↗"):h("div",{class:"t"},t.title||"Post"),h("div",{class:"meta"},t.format?fmtChip(t.format):null,t.metric?h("span",null,t.metric):null)))); });
+  const tP=h("div",{class:"card panel"},h("h2",{class:"h-card"},"Top performers"));
+  if(!tops.length) tP.append(h("p",{class:"muted"},"None listed."));
+  tops.forEach(t=>{ const u=safeUrl(t.url); tP.append(h("div",{class:"qi"},h("div",null,u?h("a",{href:u,target:"_blank",rel:"noopener",class:"t"},t.title||"Post",icon("external")):h("div",{class:"t"},t.title||"Post"),h("div",{class:"meta"},t.format?fmtChip(t.format):null,t.metric?h("span",null,t.metric):null)))); });
   right.append(tP);
   const ins=Array.isArray(r.insights)?r.insights:[];
-  if(ins.length){ const iP=h("div",{class:"panel"},h("h2",{style:"margin-bottom:8px"},"Insights")); const ul=h("ul",{style:"margin:0;padding-left:18px;display:flex;flex-direction:column;gap:6px"}); ins.forEach(x=>ul.append(h("li",null,String(x)))); iP.append(ul); right.append(iP); }
+  if(ins.length){ const iP=h("div",{class:"card panel"},h("h2",{class:"h-card"},"Insights")); const ul=h("ul",{style:"margin:0;padding-left:18px;display:flex;flex-direction:column;gap:6px"}); ins.forEach(x=>ul.append(h("li",null,String(x)))); iP.append(ul); right.append(iP); }
   wrap.append(h("div",{class:"grid2"},left,right));
   return wrap;
 }
@@ -608,38 +626,38 @@ You are the Publisher bot (X-Agent: publisher). Each run:
    curl -s -X PATCH "${base}/posts/POST_ID" -H "X-Api-Key: $CONTENT_STUDIO_KEY" -H "X-Agent: publisher" -H "Content-Type: application/json" -d '{"note":"What went wrong"}'`],
   ];
 
-  const keyPanel=h("div",{class:"panel stack"},h("h2",null,"Bot key"));
+  const keyPanel=h("div",{class:"card panel"},h("h2",{class:"h-card"},"Bot key"));
   const k=S.key||{};
   if(S.newKey){
     keyPanel.append(p("Here's your new key. Copy it now: it's only shown once. Anyone with it can add and edit posts (but never approve them)."),
       h("div",{class:"keybox"},S.newKey),
-      h("div",{class:"row"},h("button",{class:"btn sm primary",onclick:()=>{navigator.clipboard?.writeText(S.newKey).then(()=>toast("Key copied"),()=>toast("Select the key and copy it"))}},"copy key"),
-        h("button",{class:"btn sm ghost",onclick:()=>{S.newKey=null;render()}},"I've saved it")),
+      h("div",{class:"row"},btn("btn-primary btn-sm","Copy key",()=>{navigator.clipboard?.writeText(S.newKey).then(()=>toast("Key copied"),()=>toast("Select the key and copy it"))}),
+        btn("btn-ghost btn-sm","I've saved it",()=>{S.newKey=null;render()})),
       p(["Put it on the computer that runs MausBot as an environment variable named ",c("CONTENT_STUDIO_KEY"),", for example by adding this line to ",c("~/.zshrc"),", then restart MausBot:"]),
       pre(`export CONTENT_STUDIO_KEY="${S.newKey}"`));
   } else if(k.loading){ keyPanel.append(p("Checking…")); }
   else {
     keyPanel.append(p(k.hasKey ? ["Your bots have a key (",c(k.hint||"…"),", made ",ago(k.created),"). Making a new one stops the old one working right away."] :
       "Your bots need a key before they can reach the studio. Make one, then give it to MausBot as an environment variable."));
-    keyPanel.append(h("div",{class:"row"},h("button",{class:"btn sm "+(k.hasKey?"":"primary"),onclick:async()=>{
+    keyPanel.append(h("div",{class:"row"},h("button",{type:"button",class:"btn btn-sm "+(k.hasKey?"btn-secondary":"btn-primary"),onclick:async()=>{
       if(k.hasKey && !confirm("Make a new key? The old one stops working, so you'll need to update MausBot.")) return;
       try{ const d=await api("POST","key"); S.newKey=d.key; S.key={hasKey:true,hint:d.hint,created:new Date().toISOString()}; render(); }catch(e){ toast(e.message); }
-    }},k.hasKey?"make a new key":"make a key")));
+    }},k.hasKey?"Make a new key":"Make a key")));
   }
 
   const hookPanel=webhookPanel();
 
-  return h("div",{class:"prose"},
-    h("div",null,h("span",{class:"eyebrow"},"For your bots"),h("h1",null,"Agent playbook"),h("p",{class:"sub"},"How your MausBot bots read and write this studio. Copy each bot's instructions into its setup in MausBot.")),
+  return h("div",{class:"screen prose"},
+    pageHead("For your bots","Agent playbook","How your MausBot bots read and write this studio. Copy each bot's instructions into its setup in MausBot."),
     keyPanel,
     hookPanel,
-    h("div",{class:"note stack",style:"gap:6px"},h("b",null,"Heads up: MausBot only runs while your computer is on."),
+    h("div",{class:"note"},h("b",null,"Heads up: MausBot only runs while your computer is on. "),
       "Scheduled bots run inside MausBot on your computer, so leave it on (awake, with MausBot open) at the times they're set to run. If it's asleep, that run is skipped until next time."),
-    h("h2",null,"Who moves what"),
-    h("div",{class:"tscroll"},h("table",null,h("thead",null,h("tr",null,h("th",null,"Status"),h("th",null,"Whose move"),h("th",null,"What happens"))),
+    h("h2",{class:"h-section"},"Who moves what"),
+    h("div",{class:"card tbl-wrap"},h("table",{class:"doc-tbl"},h("thead",null,h("tr",null,h("th",null,"Status"),h("th",null,"Whose move"),h("th",null,"What happens"))),
       h("tbody",null,[...STAGES,REJECTED].map(s=>h("tr",null,h("td",null,c(s.k)),h("td",null,s.owner==="Agent"?"Bot":s.owner),h("td",null,s.hint)))))),
     h("p",null,h("b",null,"Rule for bots: "),"never set ",c("approved"),", ",c("scheduled")," or ",c("rejected"),". The API refuses those from bots, and only your screens can set them. Bots create ",c("idea")," posts, pick up ",c("approved")," and ",c("needs_revision")," posts, move them through ",c("drafting"),", and hand them back as ",c("review"),". After you sign off (",c("scheduled"),"), the Publisher sets ",c("posted")," once it's live."),
-    h("h2",null,"Weekly rhythm"),
+    h("h2",{class:"h-section"},"Weekly rhythm"),
     h("ol",null,
       h("li",null,h("b",null,"Data Analyst"),": files last week's report, then 3–5 ",c("idea")," posts for next week from its recommendations."),
       h("li",null,h("b",null,"IG Scout"),": adds 3–5 ",c("idea")," posts for next week, each with a link to the post that inspired it."),
@@ -647,16 +665,16 @@ You are the Publisher bot (X-Agent: publisher). Each run:
       h("li",null,h("b",null,"Creator"),": drafts every ",c("approved")," and ",c("needs_revision")," post, sets a posting day and moves it to ",c("review"),"."),
       h("li",null,h("b",null,"You"),": sign off finished posts (",c("scheduled"),")."),
       h("li",null,h("b",null,"Publisher"),": posts it and sets ",c("posted"),".")),
-    h("h2",null,"Bot instructions"),
+    h("h2",{class:"h-section"},"Bot instructions"),
     p("Each block is complete: paste it into that bot's instructions in MausBot. They all read existing posts first, so ideas don't repeat."),
-    bots.map(([name,id,when,text])=>h("details",{class:"panel"},
-      h("summary",{style:"cursor:pointer"},h("b",{style:"color:var(--head)"},name+" bot"),h("span",{class:"muted"}," · X-Agent: "+id+" · "+when)),
-      h("div",{class:"stack",style:"margin-top:12px"},
-        h("div",{class:"row"},h("button",{class:"btn sm",onclick:()=>navigator.clipboard?.writeText(text).then(()=>toast(name+" instructions copied"),()=>toast("Select the text and copy it"))},"copy instructions")),
-        pre(text)))),
-    h("h2",null,"API reference"),
+    h("div",{class:"stack"},bots.map(([name,id,when,text])=>h("details",{class:"card bot"},
+      h("summary",null,h("span",{class:"h-card"},name+" bot"),h("span",{class:"muted cap"},"X-Agent: "+id+" · "+when)),
+      h("div",{class:"stack bot-body"},
+        h("div",{class:"row"},btn("btn-secondary btn-sm","Copy instructions",()=>navigator.clipboard?.writeText(text).then(()=>toast(name+" instructions copied"),()=>toast("Select the text and copy it")))),
+        pre(text))))),
+    h("h2",{class:"h-section"},"API reference"),
     p(["Base URL: ",c(base),". Send the key as ",c("X-Api-Key"),", the bot's name as ",c("X-Agent"),", and JSON bodies with ",c("Content-Type: application/json"),". Every response is JSON; errors look like ",c('{"error": "…"}'),"."]),
-    h("div",{class:"tscroll"},h("table",null,h("thead",null,h("tr",null,h("th",null,"Call"),h("th",null,"What it does"))),h("tbody",null,
+    h("div",{class:"card tbl-wrap"},h("table",{class:"doc-tbl"},h("thead",null,h("tr",null,h("th",null,"Call"),h("th",null,"What it does"))),h("tbody",null,
       [["GET /posts?status=&week=&source=&since=","List posts. status takes a comma list, e.g. approved,needs_revision. since is an ISO time."],
        ["GET /posts/:id","One post"],
        ["POST /posts","Create a post. Bots can only create status idea. Optional id (letters, numbers, - _ .)."],
@@ -665,10 +683,10 @@ You are the Publisher bot (X-Agent: publisher). Each run:
        ["GET /reports","All reports, newest week first"],
        ["GET /reports/:week","One report, e.g. 2026-W48"],
        ["PUT /reports/:week","Create or replace that week's report"]].map(([a,b])=>h("tr",null,h("td",null,c(a)),h("td",null,b)))))),
-    h("h2",null,"Post fields"),
-    h("div",{class:"tscroll"},h("table",null,h("thead",null,h("tr",null,h("th",null,"Field"),h("th",null,"Notes"))),h("tbody",null,
+    h("h2",{class:"h-section"},"Post fields"),
+    h("div",{class:"card tbl-wrap"},h("table",{class:"doc-tbl"},h("thead",null,h("tr",null,h("th",null,"Field"),h("th",null,"Notes"))),h("tbody",null,
       [["title","Required"],["format",FORMATS.join(", ")],["pillar","One of: "+PILLARS.map(x=>x.label).join(", ")],["hook, summary","The opening line, and the idea in 1–2 sentences"],["reasoning","Why the bot suggests it"],["source","data-analyst, ig-scout, or the bot's name"],["sourceUrl","https link to the inspiring post (IG Scout)"],["week","ISO week it's planned for, e.g. "+nextWeek],["scheduledDate","YYYY-MM-DD posting day; shows on the calendar"],["caption, script","Drafts written while drafting"],["assets","[{label, url}] links to Canva designs, video files, etc."],["postedUrl","Link to the live post (Publisher)"],["reportId, reportRec","The report week and recommendation index an idea came from"],["feedback","Read only. [{at, by, kind, text}]: Chachi's revision and rejection notes"],["history","Read only. Every create and status change"]].map(([a,b])=>h("tr",null,h("td",null,c(a)),h("td",null,b)))))),
-    h("h2",null,"Quick test"),
+    h("h2",{class:"h-section"},"Quick test"),
     p("Run this in a terminal on the MausBot computer once the key is set. It should list the studio's posts."),
     pre(setup)
   );
@@ -677,30 +695,30 @@ You are the Publisher bot (X-Agent: publisher). Each run:
 function webhookPanel(){
   if(S.webhook===null){ S.webhook={loading:true}; api("GET","webhook").then(d=>{S.webhook=d.webhook;render()}).catch(e=>{S.webhook={error:e.message};render()}); }
   const w=S.webhook;
-  const panel=h("div",{class:"panel stack"},h("h2",null,"Webhook"),
+  const panel=h("div",{class:"card panel"},h("h2",{class:"h-card"},"Webhook"),
     h("p",null,"When you move a post, the studio can tell a bot right away instead of waiting for its next scheduled run. It sends the whole post, including your note, to the address below."));
-  if(w.loading){ panel.append(h("p",{class:"sub"},"Loading…")); return panel; }
-  if(w.error){ panel.append(h("p",{class:"sub"},w.error)); return panel; }
+  if(w.loading){ panel.append(h("p",{class:"muted"},"Loading…")); return panel; }
+  if(w.error){ panel.append(h("p",{class:"muted"},w.error)); return panel; }
   const url=h("input",{id:"wh-url",type:"url",value:w.url||"",placeholder:"https://…",autocomplete:"off"});
-  const boxes=Object.entries(w.available).map(([k,l])=>{ const cb=h("input",{type:"checkbox",value:k}); cb.checked=w.events.includes(k); return [cb,h("label",{class:"row",style:"gap:8px;font-size:13.5px;flex-wrap:nowrap"},cb,l)]; });
+  const boxes=Object.entries(w.available).map(([k,l])=>{ const cb=h("input",{type:"checkbox",value:k,class:"check"}); cb.checked=w.events.includes(k); return [cb,h("label",{class:"checkline"},cb,l)]; });
   const save=async(extra)=>{
     try{ const d=await api("PUT","webhook",{url:url.value.trim(),events:boxes.filter(([cb])=>cb.checked).map(([cb])=>cb.value),...extra}); S.webhook=d.webhook; render(); toast(extra?.newSecret?"New secret made. Update your receiver.":"Webhook saved"); return true; }
     catch(e){ toast(e.message); return false; }
   };
   const last=w.last;
   panel.append(
-    h("label",{class:"field",for:"wh-url"},h("span",{class:"label"},"Send to"),url),
-    h("div",{class:"stack",style:"gap:4px"},h("span",{class:"label"},"Send when"),boxes.map(b=>b[1])),
+    h("label",{class:"field",for:"wh-url"},h("span",{class:"field-label"},"Send to"),h("span",{class:"input"},url)),
+    h("div",{class:"field"},h("span",{class:"field-label"},"Send when"),boxes.map(b=>b[1])),
     h("div",{class:"row"},
-      h("button",{class:"btn sm primary",onclick:()=>save()},"save"),
-      h("button",{class:"btn sm",onclick:async()=>{ if(!(await save())) return; try{ const d=await api("POST","webhook/test"); toast(d.result.ok?"Test delivered ("+d.result.code+")":"Test failed: "+(d.result.error||d.result.code)); S.webhook=null; render(); }catch(e){ toast(e.message); } }},"save & send a test")),
-    last ? h("p",{class:"sub",style:"font-size:12.5px"},(last.ok?"Last delivery worked":"Last delivery failed")+" · "+last.event+" · "+ago(last.at)+(last.code?" · answered "+last.code:"")+(last.error?" · "+last.error:"")) : h("p",{class:"sub",style:"font-size:12.5px"},"Nothing sent yet."),
-    h("details",null,h("summary",{style:"cursor:pointer;font-weight:600;color:var(--head)"},"For the receiver: what gets sent"),
+      btn("btn-primary btn-sm","Save",()=>save()),
+      h("button",{type:"button",class:"btn btn-secondary btn-sm",onclick:async()=>{ if(!(await save())) return; try{ const d=await api("POST","webhook/test"); toast(d.result.ok?"Test delivered ("+d.result.code+")":"Test failed: "+(d.result.error||d.result.code)); S.webhook=null; render(); }catch(e){ toast(e.message); } }},"Save & send a test")),
+    last ? h("p",{class:"muted cap"},(last.ok?"Last delivery worked":"Last delivery failed")+" · "+last.event+" · "+ago(last.at)+(last.code?" · answered "+last.code:"")+(last.error?" · "+last.error:"")) : h("p",{class:"muted cap"},"Nothing sent yet."),
+    h("details",{class:"plain"},h("summary",null,"For the receiver: what gets sent"),
       h("div",{class:"stack",style:"margin-top:10px"},
         h("p",null,["A POST with a JSON body. Check the ",h("code",null,"X-Studio-Signature")," header: it's ",h("code",null,"sha256=")," plus the HMAC-SHA256 of the raw body, keyed with this secret. Ignore anything that doesn't match."]),
         h("div",{class:"keybox"},w.secret),
-        h("div",{class:"row"},h("button",{class:"btn sm",onclick:()=>navigator.clipboard?.writeText(w.secret).then(()=>toast("Secret copied"),()=>toast("Select the secret and copy it"))},"copy secret"),
-          h("button",{class:"btn sm ghost",onclick:()=>{ if(confirm("Make a new secret? The receiver must be updated or it will reject deliveries.")) save({newSecret:true}); }},"make a new secret")),
+        h("div",{class:"row"},btn("btn-secondary btn-sm","Copy secret",()=>navigator.clipboard?.writeText(w.secret).then(()=>toast("Secret copied"),()=>toast("Select the secret and copy it"))),
+          btn("btn-ghost btn-sm","Make a new secret",()=>{ if(confirm("Make a new secret? The receiver must be updated or it will reject deliveries.")) save({newSecret:true}); })),
         h("pre",null,JSON.stringify({event:"post.needs_revision",at:"2026-11-29T18:05:00Z",delivery:"9f2c4e1a7b3d5e60",from:"review",to:"needs_revision",note:"Lead with a parent story. Keep it under 30 seconds.",by:"you",post:{id:"p-…",title:"…",status:"needs_revision",caption:"…",feedback:[{at:"…",by:"you",kind:"revision",text:"Lead with a parent story…"}],history:["…"]},api:apiRoot()},null,2)),
         h("p",null,["What the receiver should do with a ",h("code",null,"post.needs_revision")," event: run the Creator bot on that one post, with the note. The Creator bot's instructions already cover it: rework the post, then send it back to ",h("code",null,"idea")," or ",h("code",null,"review")," through the API."])))
   );
@@ -724,21 +742,21 @@ function renderDrawer(){
   const p = S.draftNew ? S.draftNew : byId(S.openId);
   if(!p){ layer.replaceChildren(); return; }
   const isNew=!!S.draftNew; const ro=!S.canWrite;
-  const f=(id,label,el)=>h("label",{class:"field",for:id},h("span",{class:"label"},label),el);
-  const inp=(id,val,type,ph)=>h("input",{id,type:type||"text",value:val||"",disabled:ro,placeholder:ph});
-  const ta=(id,val,rows)=>h("textarea",{id,rows:rows||3,disabled:ro},val||"");
-  const sel=(id,val,opts)=>{ const s=h("select",{id,disabled:ro}); for(const [v,l] of opts){ const o=h("option",{value:v},l); if(v===(val||"")) o.selected=true; s.append(o);} return s; };
+  const f=(id,label,el)=>h("label",{class:"field",for:id},h("span",{class:"field-label"},label),el);
+  const inp=(id,val,type,ph)=>h("span",{class:"input"},h("input",{id,type:type||"text",value:val||"",disabled:ro,placeholder:ph}));
+  const ta=(id,val,rows)=>h("textarea",{id,class:"textarea",rows:rows||3,disabled:ro},val||"");
+  const sel=(id,val,opts)=>{ const s=h("select",{id,disabled:ro}); for(const [v,l] of opts){ const o=h("option",{value:v},l); if(v===(val||"")) o.selected=true; s.append(o);} return h("span",{class:"input"},s); };
   const body=h("div",{class:"dr-b"});
   if(!isNew){
-    body.append(h("div",{class:"row"},statusPill(p.status),h("span",{class:"chip"},srcName(p.source)),h("span",{class:"label",style:"margin-left:auto"},"updated "+ago(p.updatedAt))));
+    body.append(h("div",{class:"row"},statusPill(p.status),h("span",{class:"pill pill-hidden"},srcName(p.source)),h("span",{class:"cap muted",style:"margin-left:auto"},"Updated "+ago(p.updatedAt))));
     if(S.mode==="revise"||S.mode==="reject"){
       const revise=S.mode==="revise";
       body.append(h("div",{class:"note stack"},h("b",null,revise?"What should the bot change?":"Why reject it? (optional, helps the bots learn)"),
-        h("textarea",{id:"d-note",rows:3,placeholder:revise?"e.g. Make the hook about time, not money. Keep it under 30 seconds.":"e.g. Off-brand for us. We don't do trend dances."}),
-        h("div",{class:"row"},h("button",{class:"btn "+(revise?"primary":"danger"),onclick:async()=>{ const n=document.getElementById("d-note").value.trim(); if(revise&&!n){toast("Add a note so the bot knows what to change.");return;} if(await moveStatus(p.id,revise?"needs_revision":"rejected",n)) closeDrawer(); }},revise?(p.status==="review"?"request changes":"send back for revision"):"reject idea"),h("button",{class:"btn ghost",onclick:()=>{S.mode=null;drawerFor=null;renderDrawer()}},"cancel"))));
+        h("textarea",{id:"d-note",class:"textarea",rows:3,placeholder:revise?"e.g. Make the hook about time, not money. Keep it under 30 seconds.":"e.g. Off-brand for us. We don't do trend dances."}),
+        h("div",{class:"row"},h("button",{type:"button",class:"btn btn-sm "+(revise?"btn-primary":"btn-danger"),onclick:async()=>{ const n=document.getElementById("d-note").value.trim(); if(revise&&!n){toast("Add a note so the bot knows what to change.");return;} if(await moveStatus(p.id,revise?"needs_revision":"rejected",n)) closeDrawer(); }},revise?(p.status==="review"?"Request changes":"Send back for revision"):"Reject idea"),btn("btn-ghost btn-sm","Cancel",()=>{S.mode=null;drawerFor=null;renderDrawer()}))));
     }
     const fb=Array.isArray(p.feedback)?p.feedback:[];
-    if(fb.length){ const fP=h("div",{class:"stack",style:"gap:6px"},h("span",{class:"label"},"Notes")); fb.slice(-6).forEach(x=>fP.append(h("div",{class:"fb"},h("b",null,(x.by==="you"?"You":srcShort(x.by))+" · "+(x.kind||"note")+" · "+ago(x.at)+": "),x.text||""))); body.append(fP); }
+    if(fb.length){ const fP=h("div",{class:"stack",style:"gap:6px"},h("span",{class:"field-label"},"Notes")); fb.slice(-6).forEach(x=>fP.append(h("div",{class:"fb"},h("b",null,(x.by==="you"?"You":srcShort(x.by))+" · "+(x.kind||"note")+" · "+ago(x.at)+": "),x.text||""))); body.append(fP); }
   }
   body.append(f("d-title","Title",inp("d-title",p.title)));
   body.append(h("div",{class:"two"},f("d-format","Format",sel("d-format",p.format,[["","—"],...FORMATS.map(x=>[x,x])])),f("d-pillar","Content pillar",sel("d-pillar",pillarOf(p.pillar)?.label||p.pillar||"",[["","—"],...PILLARS.map(x=>[x.label,x.label]),...(p.pillar&&!pillarOf(p.pillar)?[[p.pillar,p.pillar]]:[])]))));
@@ -750,14 +768,14 @@ function renderDrawer(){
   body.append(f("d-script","Script / slide outline",ta("d-script",p.script,5)));
   if(!isNew){
     const links=[];
-    const link=safeUrl(p.sourceUrl); if(link) links.push(h("a",{href:link,target:"_blank",rel:"noopener"},"Inspiration post ↗"));
-    const live=safeUrl(p.postedUrl); if(live) links.push(h("a",{href:live,target:"_blank",rel:"noopener"},"Live post ↗"));
-    if(links.length) body.append(h("div",{class:"row",style:"gap:16px;font-weight:600"},links));
+    const link=safeUrl(p.sourceUrl); if(link) links.push(h("a",{href:link,target:"_blank",rel:"noopener",class:"link-sm"},"Inspiration post",icon("external")));
+    const live=safeUrl(p.postedUrl); if(live) links.push(h("a",{href:live,target:"_blank",rel:"noopener",class:"link-sm"},"Live post",icon("external")));
+    if(links.length) body.append(h("div",{class:"row",style:"gap:18px"},links));
     const assets=(Array.isArray(p.assets)?p.assets:[]).filter(a=>safeUrl(a?.url));
-    if(assets.length) body.append(h("div",{class:"stack",style:"gap:4px"},h("span",{class:"label"},"Assets"),assets.map(a=>h("a",{href:a.url,target:"_blank",rel:"noopener"},(a.label||a.url)+" ↗"))));
+    if(assets.length) body.append(h("div",{class:"stack",style:"gap:4px"},h("span",{class:"field-label"},"Assets"),assets.map(a=>h("a",{href:a.url,target:"_blank",rel:"noopener",class:"link-sm"},a.label||a.url,icon("external")))));
     body.append(f("d-status","Status",sel("d-status",p.status,[...STAGES,REJECTED].map(s=>[s.k,s.label]))));
     const hs=(Array.isArray(p.history)?p.history:[]).slice(-12).reverse();
-    if(hs.length) body.append(h("div",{class:"hist"},h("span",{class:"label"},"History"),hs.map(e=>h("div",null,h("time",{datetime:e.at},ago(e.at)),h("span",null,(e.by==="you"?"You":srcShort(e.by))+" "+(e.action==="created"?"created it":e.action==="status"?"→ "+(STAGE[e.to]?.label||e.to):e.action==="edit"?"edited "+(Array.isArray(e.fields)?e.fields.join(", "):""):e.action||"updated")+(e.note?" · “"+e.note+"”":""))))));
+    if(hs.length) body.append(h("div",{class:"hist"},h("span",{class:"field-label"},"History"),hs.map(e=>h("div",null,h("time",{datetime:e.at},ago(e.at)),h("span",null,(e.by==="you"?"You":srcShort(e.by))+" "+(e.action==="created"?"created it":e.action==="status"?"→ "+(STAGE[e.to]?.label||e.to):e.action==="edit"?"edited "+(Array.isArray(e.fields)?e.fields.join(", "):""):e.action||"updated")+(e.note?" · “"+e.note+"”":""))))));
   }
   const val=id=>{ const el=document.getElementById(id); return el?el.value.trim():undefined; };
   const collect=()=>{ const o={title:val("d-title"),format:val("d-format"),pillar:val("d-pillar"),week:val("d-week"),scheduledDate:val("d-date"),hook:val("d-hook"),summary:val("d-summary"),caption:val("d-caption"),script:val("d-script")}; if(!isNew) o.reasoning=val("d-reason"); return o; };
@@ -771,31 +789,24 @@ function renderDrawer(){
   const foot=h("div",{class:"dr-f"});
   if(!ro){
     if(isNew){
-      foot.append(h("button",{class:"btn ghost",onclick:closeDrawer},"cancel"),h("button",{class:"btn primary",onclick:async()=>{ const d=collect(); if(!d.title){toast("Give the idea a title.");return;} const id=await createPost({...d, source:"you", status:"approved"}); if(id){toast("Added and approved");closeDrawer();} }},"add & approve"));
+      foot.append(btn("btn-ghost","Cancel",closeDrawer),h("button",{type:"button",class:"btn btn-primary",onclick:async()=>{ const d=collect(); if(!d.title){toast("Give the idea a title.");return;} const id=await createPost({...d, source:"you", status:"approved"}); if(id){toast("Added and approved");closeDrawer();} }},"Add & approve"));
     } else {
       const st=p.status;
-      foot.append(h("button",{class:"btn",onclick:async()=>{ if(await save()) closeDrawer(); }},"save changes"));
-      if(st==="idea"||st==="needs_revision") foot.append(h("button",{class:"btn danger",onclick:()=>{S.mode="reject";drawerFor=null;renderDrawer()}},"reject"),h("button",{class:"btn warn",onclick:()=>{S.mode="revise";drawerFor=null;renderDrawer()}},"revise"),h("button",{class:"btn primary",onclick:async()=>{ if(await save(true) && await moveStatus(p.id,"approved")) closeDrawer(); }},"approve"));
-      if(st==="review") foot.append(h("button",{class:"btn warn",onclick:()=>{S.mode="revise";drawerFor=null;renderDrawer()}},"request changes"),h("button",{class:"btn primary",onclick:async()=>{ if(await save(true) && await moveStatus(p.id,"scheduled")) closeDrawer(); }},"sign off & schedule"));
+      foot.append(btn("btn-secondary","Save changes",async()=>{ if(await save()) closeDrawer(); }));
+      if(st==="idea"||st==="needs_revision") foot.append(btn("btn-ghost","Reject",()=>{S.mode="reject";drawerFor=null;renderDrawer()}),btn("btn-secondary","Revise",()=>{S.mode="revise";drawerFor=null;renderDrawer()}),btn("btn-primary","Approve",async()=>{ if(await save(true) && await moveStatus(p.id,"approved")) closeDrawer(); }));
+      if(st==="review") foot.append(btn("btn-secondary","Request changes",()=>{S.mode="revise";drawerFor=null;renderDrawer()}),btn("btn-primary","Sign off & schedule",async()=>{ if(await save(true) && await moveStatus(p.id,"scheduled")) closeDrawer(); }));
     }
   }
   layer.replaceChildren(
     h("div",{class:"scrim",onclick:closeDrawer}),
     h("aside",{class:"drawer",role:"dialog","aria-modal":"true","aria-label":isNew?"New idea":"Post details"},
-      h("div",{class:"dr-h"},h("h2",null,isNew?"Add your own idea":(p.title||"Untitled")),h("button",{class:"btn ghost","aria-label":"Close",onclick:closeDrawer},"✕")),
+      h("div",{class:"dr-h"},h("h2",{class:"h-card"},isNew?"Add your own idea":(p.title||"Untitled")),btn("btn-ghost icon-btn",icon("x"),closeDrawer,{"aria-label":"Close"})),
       body, foot));
   (S.mode ? document.getElementById("d-note") : document.getElementById("d-title"))?.focus();
 }
 
-/* ---------- theme ---------- */
-const themeBtn=document.getElementById("theme-btn");
-function syncTheme(){ themeBtn.textContent=document.documentElement.dataset.theme==="dark"?"light mode":"dark mode"; }
-themeBtn.addEventListener("click",()=>{
-  const t=document.documentElement.dataset.theme==="dark"?"light":"dark";
-  document.documentElement.dataset.theme=t; try{localStorage.setItem("cs-theme",t)}catch(e){}
-  syncTheme();
-});
-syncTheme();
+/* ---------- connection line (bottom of the sidebar, above Log out) ---------- */
+(()=>{ const bottom=document.querySelector(".side .nav-bottom"); const c=h("div",{id:"conn",class:"conn cap muted"},"Connecting to the studio…"); bottom ? bottom.before(c) : document.body.append(c); })();
 
 /* ---------- boot ---------- */
 window.addEventListener("hashchange",()=>{ render(); window.scrollTo(0,0); });

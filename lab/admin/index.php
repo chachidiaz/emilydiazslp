@@ -4,7 +4,7 @@
 
 declare(strict_types=1);
 
-require_once __DIR__ . '/../apps/deadlines/lib/auth.php';
+require_once __DIR__ . '/shell.php'; // shared frame; also loads the deadline timers' login
 
 dl_session_start();
 header('X-Robots-Tag: noindex, nofollow');
@@ -19,14 +19,7 @@ const LAB_REPO = 'https://github.com/chachidiaz/emilydiazslp';
 const LAB_TYPES = ['sales' => 'Sales page', 'optin' => 'Opt-in', 'other' => 'Other'];
 // Screens: the dashboard (no view), one full list per section, the apps gallery and Recently deleted.
 const LAB_VIEWS = ['landing-pages', 'docs', 'artifacts', 'apps', 'trash'];
-// Names, blurbs and icons for the apps in lab/apps/. A new app folder shows up even if it isn't listed here.
-const LAB_APPS = [
-    'deadlines' => ['Deadline timers', 'Evergreen and fixed-date countdowns for your offers, with announcement bars and inline timers.', 'timer'],
-    'surveys' => ['Surveys', 'Results from the surveys on your pages: tallies, written answers and a spreadsheet download.', 'clipboard'],
-    'client-tracker' => ['Client tracker', 'Plan your week in 15-minute blocks and see billing by week, month and year.', 'calendar'],
-    'content-studio' => ['Content studio', 'Ideas, reports and draft posts from the bots, ready for you to approve, revise or sign off.', 'message'],
-    'carousel-maker' => ['Carousel designer', 'Design Six Figure SLP carousels for Instagram and download the slides.', 'images'],
-];
+// App names, blurbs and icons: LAB_APPS in shell.php.
 
 $root = dirname(__DIR__);
 $self = strtok($_SERVER['REQUEST_URI'] ?? '/admin/', '?');
@@ -34,7 +27,7 @@ $view = in_array($_GET['view'] ?? '', LAB_VIEWS, true) ? $_GET['view'] : '';
 
 function view_url(string $view): string
 {
-    return '/admin/' . ($view !== '' ? '?view=' . $view : '');
+    return lab_admin_url($view);
 }
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
@@ -385,92 +378,10 @@ function ago(int $ts): string
     return date('M j, Y', $ts);
 }
 
-// Inline Lucide outline icons.
-function icon(string $name, int $size = 20): string
-{
-    $paths = [
-        'dashboard' => '<rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/>',
-        'pages' => '<rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M9 21V9"/>',
-        'docs' => '<path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7z"/><path d="M14 2v4a2 2 0 0 0 2 2h4M10 9H8M16 13H8M16 17H8"/>',
-        'artifacts' => '<path d="M9.9 2.6 8 8l-5.4 1.9a.5.5 0 0 0 0 .9L8 12.7l1.9 5.4a.5.5 0 0 0 .9 0l1.9-5.4 5.4-1.9a.5.5 0 0 0 0-.9L12.7 8l-1.9-5.4a.5.5 0 0 0-.9 0z"/><path d="M20 3v4M22 5h-4"/>',
-        'timer' => '<path d="M10 2h4M12 14l3-3"/><circle cx="12" cy="14" r="8"/>',
-        'palette' => '<circle cx="13.5" cy="6.5" r=".5" fill="currentColor"/><circle cx="17.5" cy="10.5" r=".5" fill="currentColor"/><circle cx="8.5" cy="7.5" r=".5" fill="currentColor"/><circle cx="6.5" cy="12.5" r=".5" fill="currentColor"/><path d="M12 2a10 10 0 1 0 0 20 1.7 1.7 0 0 0 1.7-1.7c0-.4-.2-.8-.4-1.1-.3-.3-.4-.7-.4-1.1a1.7 1.7 0 0 1 1.7-1.7h2a5.6 5.6 0 0 0 5.6-5.6C22 6 17.5 2 12 2z"/>',
-        'external' => '<path d="M15 3h6v6M10 14 21 3M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/>',
-        'logout' => '<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/>',
-        'search' => '<circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/>',
-        'bell' => '<path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9M10.3 21a1.9 1.9 0 0 0 3.4 0"/>',
-        'image-off' => '<path d="M2 2l20 20M10.4 3H19a2 2 0 0 1 2 2v8.6M21 15.5V19a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5c0-.6.2-1.1.6-1.4M13.5 13.5 6 21M18 12l-1-1"/>',
-        'folder' => '<path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.7-.9l-.8-1.2A2 2 0 0 0 7.9 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2z"/>',
-        'folder-plus' => '<path d="M12 10v6M9 13h6M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.7-.9l-.8-1.2A2 2 0 0 0 7.9 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2z"/>',
-        'chevron-down' => '<path d="m6 9 6 6 6-6"/>',
-        'chevron-left' => '<path d="m15 18-6-6 6-6"/>',
-        'chevron-right' => '<path d="m9 18 6-6-6-6"/>',
-        'copy' => '<rect x="8" y="8" width="14" height="14" rx="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/>',
-        'check' => '<path d="M20 6 9 17l-5-5"/>',
-        'x' => '<path d="M18 6 6 18M6 6l12 12"/>',
-        'sparkle' => '<path d="M9.9 2.6 8 8l-5.4 1.9a.5.5 0 0 0 0 .9L8 12.7l1.9 5.4a.5.5 0 0 0 .9 0l1.9-5.4 5.4-1.9a.5.5 0 0 0 0-.9L12.7 8l-1.9-5.4a.5.5 0 0 0-.9 0z"/>',
-        'pencil' => '<path d="M21.2 6.8a2.8 2.8 0 0 0-4-4L4 16l-1 5 5-1z"/>',
-        'tag' => '<path d="M12.6 2.6A2 2 0 0 0 11.2 2H4a2 2 0 0 0-2 2v7.2a2 2 0 0 0 .6 1.4l8.7 8.7a2.4 2.4 0 0 0 3.4 0l6.6-6.6a2.4 2.4 0 0 0 0-3.4z"/><circle cx="7.5" cy="7.5" r=".5" fill="currentColor"/>',
-        'code' => '<path d="m16 18 6-6-6-6M8 6l-6 6 6 6"/>',
-        'trash' => '<path d="M3 6h18M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/>',
-        'eye-off' => '<path d="M10.7 5.1A10.7 10.7 0 0 1 22 12a14 14 0 0 1-2.2 3.2M14.1 14.1a3 3 0 1 1-4.2-4.2M17.5 17.5A10.7 10.7 0 0 1 2 12a14 14 0 0 1 4.5-5.4M2 2l20 20"/>',
-        'undo' => '<path d="M3 7v6h6"/><path d="M21 17a9 9 0 0 0-15-6.7L3 13"/>',
-        'grid' => '<rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/>',
-        'calendar' => '<rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/>',
-        'clipboard' => '<rect x="8" y="2" width="8" height="4" rx="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2M9 12h6M9 16h4"/>',
-        'message' => '<path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>',
-        'images' => '<rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.1-3.1a2 2 0 0 0-2.8 0L6 21"/>',
-        'arrow-right' => '<path d="M5 12h14M12 5l7 7-7 7"/>',
-        'party' => '<path d="M5.8 11.3 2 22l10.7-3.8M4 3h.01M22 8h.01M15 2h.01M22 20h.01M22 2l-2.2.8a2.9 2.9 0 0 0-1.9 3.3c.1.9-.6 1.7-1.5 1.7h-.4c-.9 0-1.6.8-1.5 1.7"/><path d="M9.8 9.8 14 14c1.8 1.8 2.4 4 1.4 5s-3.2.4-5-1.4L6 13.4c-1.8-1.8-2.4-4-1.4-5s3.2-.4 5 1.4"/>',
-    ];
-    if ($name === 'dots') {
-        return '<svg width="' . $size . '" height="' . $size . '" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/></svg>';
-    }
-    return '<svg width="' . $size . '" height="' . $size . '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' . ($paths[$name] ?? '') . '</svg>';
-}
-
 // ---------- views ----------
 
 $flash = $_SESSION['flash'] ?? null;
 unset($_SESSION['flash']);
-$csrf = dl_csrf();
-
-function csrf_field(): string
-{
-    global $csrf;
-    return '<input type="hidden" name="csrf" value="' . dl_h($csrf) . '">';
-}
-
-function page_head(string $title): void
-{
-    ?>
-<!doctype html>
-<html lang="en">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="robots" content="noindex, nofollow">
-<title><?= dl_h($title) ?></title>
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=Newsreader:opsz,wght@6..72,400;6..72,500&amp;display=swap">
-<link rel="stylesheet" href="admin.css">
-</head>
-<?php
-}
-
-function toast_markup(): void
-{
-    global $flash;
-    ?>
-<div class="toast" id="toast" role="status" aria-live="polite"<?= $flash ? '' : ' hidden' ?>>
-  <span class="toast-text"><?= $flash ? dl_h($flash['text']) : '' ?></span>
-  <?php if ($flash && $flash['undo']): ?>
-    <form method="post"><?= csrf_field() ?><input type="hidden" name="action" value="restore_pages"><?php foreach ($flash['undo'] as $tid): ?><input type="hidden" name="ids[]" value="<?= (int) $tid ?>"><?php endforeach; ?><button class="toast-btn"><?= icon('undo', 16) ?>Undo</button></form>
-  <?php endif; ?>
-  <button type="button" class="toast-close" aria-label="Dismiss"><?= icon('x', 16) ?></button>
-</div>
-<?php
-}
 
 if (!dl_has_password() || dl_reset_requested()) {
     header('Location: /apps/deadlines/');
@@ -480,33 +391,7 @@ if (!dl_has_password() || dl_reset_requested()) {
 // --- login ---
 
 if (!dl_is_admin()) {
-    page_head('Log in · Lab admin');
-    ?>
-<body class="login-body">
-<main class="login">
-  <form method="post" class="card login-card">
-    <div class="login-brand"><img src="/brand/assets/logo-maroon.png" alt="Emily Diaz, SLP"><span class="admin-pill">Admin</span></div>
-    <h1 class="h-page">Log in</h1>
-    <p class="muted">Same password as your deadline timers.</p>
-    <?= csrf_field() ?>
-    <label class="field">
-      <span class="field-label">Password</span>
-      <span class="input"><input type="password" name="password" required autofocus autocomplete="current-password"></span>
-    </label>
-    <button class="btn btn-primary" name="action" value="login">Log in</button>
-    <?= forgot_password_help() ?>
-  </form>
-</main>
-<?php toast_markup(); ?>
-<script>
-  (function () {
-    var t = document.getElementById('toast');
-    t.querySelector('.toast-close').addEventListener('click', function () { t.hidden = true; });
-  })();
-</script>
-</body>
-</html>
-<?php
+    lab_login_screen('Lab admin', 'Same password as your deadline timers.', $flash['text'] ?? null);
     exit;
 }
 
@@ -576,23 +461,7 @@ foreach ($quiet as $c) {
 
 $trash = $db->query('SELECT * FROM lab_trash ORDER BY deleted_at DESC')->fetchAll();
 
-// Apps: every folder in lab/apps/ with an index page.
-$apps = [];
-foreach (glob($root . '/apps/*', GLOB_ONLYDIR) ?: [] as $dir) {
-    $slug = basename($dir);
-    if (!is_file($dir . '/index.php') && !is_file($dir . '/index.html')) {
-        continue;
-    }
-    [$name, $blurb, $ico] = LAB_APPS[$slug] ?? [ucwords(str_replace('-', ' ', $slug)), '', 'grid'];
-    if ($blurb === '' && is_file($dir . '/README.md')) {
-        // First paragraph of the README, minus the heading.
-        $para = preg_split('/\n\s*\n/', trim(preg_replace('/^#.*\n/', '', (string) file_get_contents($dir . '/README.md'))))[0] ?? '';
-        $blurb = mb_strimwidth(trim(preg_replace('/\s+/', ' ', $para)), 0, 140, '…');
-    }
-    $apps[] = ['slug' => $slug, 'name' => $name, 'blurb' => $blurb, 'icon' => $ico, 'url' => '/apps/' . $slug . '/'];
-}
-$order = array_flip(array_keys(LAB_APPS));
-usort($apps, fn ($a, $b) => [$order[$a['slug']] ?? 99, $a['name']] <=> [$order[$b['slug']] ?? 99, $b['name']]);
+$apps = lab_apps();
 
 // Newest first by published date (or when the dashboard first saw the page).
 function page_date(array $p, array $meta): int
@@ -821,63 +690,12 @@ foreach ($sections as $dir => $list) {
         $palette[] = ['kind' => 'page', 'id' => $p['id'], 'name' => lab_page_name($p, $meta[$p['url']] ?? null), 'url' => $p['url'], 'row' => 'row-' . md5($p['url']), 'list' => view_url($dir)];
     }
 }
-$places = [['Dashboard', view_url('')], ['Landing pages', view_url('landing-pages')], ['Docs', view_url('docs')], ['Artifacts', view_url('artifacts')],
-           ['Apps', view_url('apps')], ['Recently deleted', view_url('trash')], ['Brand & tools', '/brand/thumbnail.html'], ['Lab home', '/']];
-foreach ($apps as $a) {
-    $places[] = [$a['name'], $a['url']];
-}
-foreach ($places as [$label, $href]) {
-    $palette[] = ['kind' => 'place', 'name' => $label, 'url' => $href];
-}
+$palette = array_merge($palette, lab_palette_places());
 
 $viewTitles = ['' => 'Dashboard', 'apps' => 'Apps', 'trash' => 'Recently deleted'] + LAB_SECTIONS;
-page_head($viewTitles[$view] . ' · Lab admin');
+lab_head($viewTitles[$view] . ' · Lab admin', ['/admin/admin.css']);
+lab_shell_open($view, null, ['alerts' => count($attention)]);
 ?>
-<body>
-<a class="skip" href="#main">Skip to content</a>
-<header class="topbar">
-  <a href="/admin/" class="brand"><img src="/brand/assets/logo-maroon.png" alt="Emily Diaz, SLP"><span class="admin-pill">Admin</span></a>
-  <div class="top-right">
-    <label class="input topsearch">
-      <?= icon('search', 18) ?>
-      <span class="lbl">Search pages, docs and tools</span>
-      <input type="search" id="global-search" placeholder="Search, e.g. LP-002" autocomplete="off">
-      <kbd data-mod-key>⌘K</kbd>
-    </label>
-    <a href="/admin/#attention" class="btn btn-ghost icon-btn bell" aria-label="Notifications, <?= count($attention) ?> unread"><?= icon('bell') ?><?php if ($attention): ?><span class="bell-dot"></span><?php endif; ?></a>
-    <a href="/" target="_blank" rel="noopener" class="site-link">View lab site</a>
-    <div class="account">
-      <button type="button" class="avatar" aria-label="Account: Emily Diaz" aria-haspopup="menu" aria-expanded="false" data-account>ED</button>
-      <div class="menu account-menu" role="menu" hidden>
-        <a role="menuitem" href="/apps/deadlines/?p=settings"><?= icon('pencil', 16) ?>Change password</a>
-        <form method="post"><?= csrf_field() ?><button role="menuitem" name="action" value="logout"><?= icon('logout', 16) ?>Log out</button></form>
-      </div>
-    </div>
-  </div>
-</header>
-
-<div class="app">
-
-<aside class="side" aria-label="Main navigation">
-  <span class="nav-label">Manage</span>
-  <nav class="nav">
-    <?php foreach (['' => ['Dashboard', 'dashboard'], 'landing-pages' => ['Landing pages', 'pages'], 'docs' => ['Docs', 'docs'],
-                    'artifacts' => ['Artifacts', 'artifacts'], 'apps' => ['Apps', 'grid']] as $v => [$label, $ico]): ?>
-      <a href="<?= view_url($v) ?>"<?= $view === $v ? ' aria-current="page"' : '' ?>><?= icon($ico) ?><?= $label ?></a>
-    <?php endforeach; ?>
-  </nav>
-  <span class="nav-label">Tools</span>
-  <nav class="nav" aria-label="Tools">
-    <a href="/brand/thumbnail.html"><?= icon('palette') ?>Brand &amp; tools</a>
-    <a href="<?= view_url('trash') ?>"<?= $view === 'trash' ? ' aria-current="page"' : '' ?>><?= icon('trash') ?>Recently deleted<?php if ($trash): ?><span class="nav-count"><?= count($trash) ?></span><?php endif; ?></a>
-  </nav>
-  <div class="nav nav-bottom">
-    <form method="post"><?= csrf_field() ?><button name="action" value="logout"><?= icon('logout') ?>Log out</button></form>
-  </div>
-</aside>
-
-<div class="main-col">
-  <main class="content" id="main">
 <?php if ($view === ''): ?>
     <div class="page-head">
       <div>
@@ -981,7 +799,7 @@ page_head($viewTitles[$view] . ' · Lab admin');
                   <td class="hide-sm muted nowrap" title="<?= dl_h(date('M j, Y · g:i a', (int) $t['deleted_at'])) ?>"><?= dl_h(ago((int) $t['deleted_at'])) ?></td>
                   <td class="col-actions">
                     <div class="actions">
-                      <form method="post"><?= csrf_field() ?><input type="hidden" name="id" value="<?= (int) $t['id'] ?>"><button class="btn btn-secondary btn-sm" name="action" value="restore_pages"><?= icon('undo', 14) ?>Restore</button></form>
+                      <form method="post"><?= lab_csrf_field() ?><input type="hidden" name="id" value="<?= (int) $t['id'] ?>"><button class="btn btn-secondary btn-sm" name="action" value="restore_pages"><?= icon('undo', 14) ?>Restore</button></form>
                       <button type="button" class="btn btn-ghost btn-sm" data-purge="<?= (int) $t['id'] ?>" data-name="<?= dl_h($t['title']) ?>">Delete for good</button>
                     </div>
                   </td>
@@ -1006,10 +824,7 @@ page_head($viewTitles[$view] . ' · Lab admin');
     <?php if ($view === 'landing-pages' && $sections[$view]) folder_gallery($sections[$view], $meta, $folders); ?>
     <?php $sections[$view] ? table_section($view, LAB_SECTIONS[$view], $sections[$view], $meta, $folderNames, $folders) : empty_section($view, LAB_SECTIONS[$view]); ?>
 <?php endif; ?>
-  </main>
-</div>
-</div>
-
+<?php ob_start(); ?>
 <!-- Row "More" menu, shared by every row -->
 <div class="menu row-menu" id="row-menu" role="menu" hidden>
   <button role="menuitem" data-act="claude"><?= icon('sparkle', 16) ?>Edit with Claude…</button>
@@ -1028,7 +843,7 @@ page_head($viewTitles[$view] . ' · Lab admin');
 </div>
 
 <!-- Hidden forms the menus and dialogs submit -->
-<form method="post" id="form-type" hidden><?= csrf_field() ?><input type="hidden" name="action" value="set_type"><input type="hidden" name="url"><input type="hidden" name="type"></form>
+<form method="post" id="form-type" hidden><?= lab_csrf_field() ?><input type="hidden" name="action" value="set_type"><input type="hidden" name="url"><input type="hidden" name="type"></form>
 
 <dialog class="modal" id="dlg-claude" aria-labelledby="dlg-claude-h">
   <form method="dialog" class="modal-body">
@@ -1047,7 +862,7 @@ page_head($viewTitles[$view] . ' · Lab admin');
 
 <dialog class="modal" id="dlg-rename" aria-labelledby="dlg-rename-h">
   <form method="post" class="modal-body">
-    <?= csrf_field() ?><input type="hidden" name="action" value="rename_page"><input type="hidden" name="url">
+    <?= lab_csrf_field() ?><input type="hidden" name="action" value="rename_page"><input type="hidden" name="url">
     <h2 class="h-card" id="dlg-rename-h">Rename</h2>
     <label class="field"><span class="field-label">Name on the dashboard</span><span class="input"><input name="name" maxlength="120"></span></label>
     <p class="muted small">Only changes the name here. The page's address and browser-tab title stay the same. Leave it blank to use the page's own title<span data-rename-title></span>.</p>
@@ -1060,7 +875,7 @@ page_head($viewTitles[$view] . ' · Lab admin');
 
 <dialog class="modal" id="dlg-move" aria-labelledby="dlg-move-h">
   <form method="post" class="modal-body">
-    <?= csrf_field() ?><input type="hidden" name="action" value="move_pages"><div data-urls></div>
+    <?= lab_csrf_field() ?><input type="hidden" name="action" value="move_pages"><div data-urls></div>
     <h2 class="h-card" id="dlg-move-h">Move to folder</h2>
     <p class="muted small" data-move-sub></p>
     <label class="field"><span class="field-label">Folder</span>
@@ -1080,7 +895,7 @@ page_head($viewTitles[$view] . ' · Lab admin');
 
 <dialog class="modal" id="dlg-delete" aria-labelledby="dlg-delete-h">
   <form method="post" class="modal-body">
-    <?= csrf_field() ?><input type="hidden" name="action" value="delete_pages"><div data-urls></div>
+    <?= lab_csrf_field() ?><input type="hidden" name="action" value="delete_pages"><div data-urls></div>
     <h2 class="h-card" id="dlg-delete-h" data-delete-title>Delete?</h2>
     <ul class="delete-list small" data-delete-list></ul>
     <p class="muted small">It goes offline right away. You can undo, or restore it later from Recently deleted.</p>
@@ -1093,7 +908,7 @@ page_head($viewTitles[$view] . ' · Lab admin');
 
 <dialog class="modal" id="dlg-purge" aria-labelledby="dlg-purge-h">
   <form method="post" class="modal-body">
-    <?= csrf_field() ?><input type="hidden" name="action" value="purge_page"><input type="hidden" name="id">
+    <?= lab_csrf_field() ?><input type="hidden" name="action" value="purge_page"><input type="hidden" name="id">
     <h2 class="h-card" id="dlg-purge-h" data-purge-title>Delete for good?</h2>
     <p class="muted small">This can't be undone.</p>
     <div class="modal-actions">
@@ -1105,7 +920,7 @@ page_head($viewTitles[$view] . ' · Lab admin');
 
 <dialog class="modal" id="dlg-new-folder" aria-labelledby="dlg-new-folder-h">
   <form method="post" class="modal-body">
-    <?= csrf_field() ?><input type="hidden" name="action" value="create_folder">
+    <?= lab_csrf_field() ?><input type="hidden" name="action" value="create_folder">
     <h2 class="h-card" id="dlg-new-folder-h">New folder</h2>
     <label class="field"><span class="field-label">Folder name</span><span class="input"><input name="name" required maxlength="80" placeholder="e.g. AAC Hub fall launch"></span></label>
     <div class="modal-actions">
@@ -1126,7 +941,7 @@ page_head($viewTitles[$view] . ' · Lab admin');
             $n = count(array_filter($meta, fn ($m) => (int) ($m['folder_id'] ?? 0) === (int) $f['id'] && isset(array_column($sections['landing-pages'], null, 'url')[$m['url']]))); ?>
           <li>
             <form method="post" class="folder-rename">
-              <?= csrf_field() ?><input type="hidden" name="id" value="<?= (int) $f['id'] ?>">
+              <?= lab_csrf_field() ?><input type="hidden" name="id" value="<?= (int) $f['id'] ?>">
               <span class="folder-ico"><?= icon('folder', 16) ?></span>
               <span class="input input-sm"><span class="lbl">Folder name</span><input name="name" value="<?= dl_h($f['name']) ?>" required maxlength="80"></span>
               <span class="muted small nowrap"><?= $n ?> page<?= $n === 1 ? '' : 's' ?></span>
@@ -1144,19 +959,19 @@ page_head($viewTitles[$view] . ' · Lab admin');
     </div>
   </div>
 </dialog>
-
-<dialog class="modal palette" id="dlg-palette" aria-label="Jump to a page or section">
-  <div class="modal-body">
-    <label class="input"><?= icon('search', 18) ?><span class="lbl">Jump to</span><input type="search" data-palette-input placeholder="Type a page ID, name or section" autocomplete="off"></label>
-    <ul class="palette-list" role="listbox" data-palette-list></ul>
-  </div>
-</dialog>
-
-<?php toast_markup(); ?>
-
-<script>
-  window.LAB = { palette: <?= json_encode($palette, JSON_UNESCAPED_SLASHES | JSON_HEX_TAG | JSON_HEX_AMP) ?> };
-</script>
-<script src="admin.js"></script>
-</body>
-</html>
+<?php
+$undo = '';
+if ($flash && $flash['undo']) {
+    $undo = '<form method="post">' . lab_csrf_field() . '<input type="hidden" name="action" value="restore_pages">';
+    foreach ($flash['undo'] as $tid) {
+        $undo .= '<input type="hidden" name="ids[]" value="' . (int) $tid . '">';
+    }
+    $undo .= '<button class="toast-btn">' . icon('undo', 16) . 'Undo</button></form>';
+}
+lab_shell_close([
+    'after' => ob_get_clean(),
+    'toast' => $flash['text'] ?? null,
+    'toast_extra' => $undo,
+    'palette' => $palette,
+    'scripts' => ['/admin/admin.js'],
+]);
