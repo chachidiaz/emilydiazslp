@@ -427,7 +427,7 @@ function page_head(string $title): void
 <meta name="robots" content="noindex, nofollow">
 <title><?= dl_h($title) ?></title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=Manrope:wght@600;700&amp;display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=Newsreader:opsz,wght@6..72,400;6..72,500&amp;display=swap">
 <link rel="stylesheet" href="admin.css">
 </head>
 <?php
@@ -460,8 +460,8 @@ if (!dl_is_admin()) {
 <body class="login-body">
 <main class="login">
   <form method="post" class="card login-card">
-    <span class="monogram monogram-lg" aria-hidden="true">e</span>
-    <h1 class="h-page">Lab admin</h1>
+    <div class="login-brand"><img src="/brand/assets/logo-maroon.png" alt="Emily Diaz, SLP"><span class="admin-pill">Admin</span></div>
+    <h1 class="h-page">Log in</h1>
     <p class="muted">Same password as your deadline timers.</p>
     <?= csrf_field() ?>
     <label class="field">
@@ -614,11 +614,11 @@ function table_section(string $dir, string $title, array $pages, array $meta, ar
         $sub = $count . ' page' . ($count === 1 ? '' : 's');
     }
     ?>
-<section id="<?= $dir ?>" class="card dt" aria-labelledby="<?= $dir ?>-h" data-table>
+<section id="<?= $dir ?>" class="dt-wrap" aria-labelledby="<?= $dir ?>-h" data-table>
   <div class="dt-head">
     <div class="dt-title"><h2 id="<?= $dir ?>-h" class="h-card"><?= dl_h($title) ?></h2><span class="muted small"><?= dl_h($sub) ?></span></div>
     <div class="dt-search">
-      <label class="input input-sm"><?= icon('search', 16) ?><span class="lbl">Filter <?= dl_h(strtolower($title)) ?></span><input type="search" placeholder="Filter by name or ID" data-filter-search></label>
+      <label class="input input-sm"><span class="lbl">Filter <?= dl_h(strtolower($title)) ?></span><input type="search" placeholder="Search by name or ID" data-filter-search></label>
     </div>
     <?php if ($landing): ?>
       <div class="dt-tools">
@@ -660,7 +660,7 @@ function table_section(string $dir, string $title, array $pages, array $meta, ar
     <button type="button" class="btn btn-ghost btn-xs" data-bulk="delete"><?= icon('trash', 16) ?>Delete…</button>
   </div>
 
-  <div class="tbl-wrap">
+  <div class="card dt tbl-wrap">
     <table class="tbl">
       <thead><tr>
         <th class="col-check"><input type="checkbox" class="check" data-check-all aria-label="Select all <?= dl_h(strtolower($title)) ?>"></th>
@@ -675,8 +675,8 @@ function table_section(string $dir, string $title, array $pages, array $meta, ar
   <div class="dt-foot">
     <span class="muted small" data-showing></span>
     <div class="pager">
-      <button type="button" class="btn btn-secondary icon-btn icon-btn-sm" data-prev aria-label="Previous page"><?= icon('chevron-left', 16) ?></button>
-      <button type="button" class="btn btn-secondary icon-btn icon-btn-sm" data-next aria-label="Next page"><?= icon('chevron-right', 16) ?></button>
+      <button type="button" class="btn btn-secondary" data-prev>Previous</button>
+      <button type="button" class="btn btn-secondary" data-next>Next</button>
     </div>
   </div>
 </section>
@@ -711,48 +711,62 @@ page_head('Lab admin');
 ?>
 <body>
 <a class="skip" href="#main">Skip to content</a>
+<header class="topbar">
+  <a href="/admin/" class="brand"><img src="/brand/assets/logo-maroon.png" alt="Emily Diaz, SLP"><span class="admin-pill">Admin</span></a>
+  <div class="top-right">
+    <label class="input topsearch">
+      <?= icon('search', 18) ?>
+      <span class="lbl">Search pages, docs and tools</span>
+      <input type="search" id="global-search" placeholder="Search, e.g. LP-002" autocomplete="off">
+      <kbd data-mod-key>⌘K</kbd>
+    </label>
+    <a href="#attention" class="btn btn-ghost icon-btn bell" aria-label="Notifications, <?= count($attention) ?> unread"><?= icon('bell') ?><?php if ($attention): ?><span class="bell-dot"></span><?php endif; ?></a>
+    <a href="/" target="_blank" rel="noopener" class="site-link">View lab site</a>
+    <div class="account">
+      <button type="button" class="avatar" aria-label="Account: Emily Diaz" aria-haspopup="menu" aria-expanded="false" data-account>ED</button>
+      <div class="menu account-menu" role="menu" hidden>
+        <a role="menuitem" href="/apps/deadlines/?p=settings"><?= icon('pencil', 16) ?>Change password</a>
+        <form method="post"><?= csrf_field() ?><button role="menuitem" name="action" value="logout"><?= icon('logout', 16) ?>Log out</button></form>
+      </div>
+    </div>
+  </div>
+</header>
+
 <div class="app">
 
 <aside class="side" aria-label="Main navigation">
-  <a href="/admin/" class="brand" title="Lab admin"><span class="monogram" aria-hidden="true">e</span><span class="lbl">Lab admin</span></a>
+  <span class="nav-label">Manage</span>
   <nav class="nav">
-    <a href="/admin/" aria-current="page" title="Dashboard"><?= icon('dashboard') ?><span class="lbl">Dashboard</span></a>
-    <a href="#landing-pages" title="Landing pages"><?= icon('pages') ?><span class="lbl">Landing pages</span></a>
-    <a href="#docs" title="Docs"><?= icon('docs') ?><span class="lbl">Docs</span></a>
-    <a href="#artifacts" title="Artifacts"><?= icon('artifacts') ?><span class="lbl">Artifacts</span></a>
-    <a href="/apps/deadlines/" title="Deadline timers"><?= icon('timer') ?><span class="lbl">Deadline timers</span></a>
-    <a href="/brand/thumbnail.html" title="Brand &amp; tools"><?= icon('palette') ?><span class="lbl">Brand &amp; tools</span></a>
+    <a href="/admin/" aria-current="page"><?= icon('dashboard') ?>Dashboard</a>
+    <a href="#landing-pages"><?= icon('pages') ?>Landing pages</a>
+    <a href="#docs"><?= icon('docs') ?>Docs</a>
+    <a href="#artifacts"><?= icon('artifacts') ?>Artifacts</a>
+  </nav>
+  <span class="nav-label">Tools</span>
+  <nav class="nav" aria-label="Tools">
+    <a href="/apps/deadlines/"><?= icon('timer') ?>Deadline timers</a>
+    <a href="/brand/thumbnail.html"><?= icon('palette') ?>Brand &amp; tools</a>
   </nav>
   <div class="nav nav-bottom">
-    <a href="/" target="_blank" rel="noopener" title="Lab home"><?= icon('external') ?><span class="lbl">Lab home</span></a>
-    <form method="post"><?= csrf_field() ?><button name="action" value="logout" title="Log out"><?= icon('logout') ?><span class="lbl">Log out</span></button></form>
+    <form method="post"><?= csrf_field() ?><button name="action" value="logout"><?= icon('logout') ?>Log out</button></form>
   </div>
 </aside>
 
 <div class="main-col">
-  <header class="topbar">
-    <label class="input topsearch">
-      <?= icon('search', 18) ?>
-      <span class="lbl">Search pages, docs and tools</span>
-      <input type="search" id="global-search" placeholder="Search pages, e.g. LP-002" autocomplete="off">
-      <kbd class="hide-sm">/</kbd><kbd class="hide-sm" data-mod-key>⌘K</kbd>
-    </label>
-    <div class="top-right">
-      <a href="#attention" class="btn btn-ghost icon-btn bell" aria-label="Notifications, <?= count($attention) ?> unread"><?= icon('bell') ?><?php if ($attention): ?><span class="bell-dot"></span><?php endif; ?></a>
-      <div class="account">
-        <button type="button" class="avatar" aria-label="Account: Emily Diaz" aria-haspopup="menu" aria-expanded="false" data-account>e</button>
-        <div class="menu account-menu" role="menu" hidden>
-          <a role="menuitem" href="/apps/deadlines/?p=settings"><?= icon('pencil', 16) ?>Change password</a>
-          <form method="post"><?= csrf_field() ?><button role="menuitem" name="action" value="logout"><?= icon('logout', 16) ?>Log out</button></form>
-        </div>
-      </div>
-    </div>
-  </header>
-
   <main class="content" id="main">
     <div class="page-head">
-      <h1 class="h-page">Dashboard</h1>
-      <p class="muted">What needs you today, then everything else on lab.emilydiazslp.com.</p>
+      <div>
+        <h1 class="h-page">Dashboard</h1>
+        <p class="muted">What needs you today, then everything else on lab.emilydiazslp.com.</p>
+      </div>
+      <button type="button" class="btn btn-primary" data-open-palette>Jump to a page</button>
+    </div>
+
+    <div class="stats">
+      <?php foreach ([['Landing pages', count($sections['landing-pages']), '#landing-pages'], ['Docs', count($sections['docs']), '#docs'],
+                      ['Artifacts', count($sections['artifacts']), '#artifacts'], ['Needs attention', count($attention), '#attention']] as [$label, $n, $href]): ?>
+        <a href="<?= $href ?>" class="card stat"><span class="eyebrow"><?= dl_h($label) ?></span><span class="stat-num"><?= (int) $n ?></span></a>
+      <?php endforeach; ?>
     </div>
 
     <section class="card attn" id="attention" aria-labelledby="attn-h" tabindex="-1">

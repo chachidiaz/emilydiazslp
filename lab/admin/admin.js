@@ -400,6 +400,8 @@
     else if (e.key === 'Enter') { e.preventDefault(); choosePalette(pIndex); }
   });
 
+  $$('[data-open-palette]').forEach(function (b) { b.addEventListener('click', openPalette); });
+
   // ---------- shortcuts ----------
   var isMac = /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent);
   $$('[data-mod-key]').forEach(function (k) { k.textContent = isMac ? '⌘K' : 'Ctrl K'; });
