@@ -28,6 +28,14 @@ App: `/apps/client-tracker/` · MCP: `/apps/client-tracker/mcp` · API: `/apps/c
 - The bot can read everything and add, change and delete clients and blocks. Only the screens
   can replace a whole week, import, export, or make keys.
 
+## Connecting Nova (Claude)
+
+Nova runs on Claude, so the tracker is a custom connector: Claude → Customize → Connectors →
++ Add → Add custom connector. Name "Client Tracker", URL `https://lab.emilydiazslp.com/apps/client-tracker/mcp`,
+Authentication "No sign in", Request headers `x-api-key` = your key. Then turn it on in a chat
+from + → Connectors. The AI connection screen has these steps with your URL and key filled in,
+plus instructions to paste into Nova's project so Nova knows when to use it.
+
 ## MCP tools
 
 `tracker_overview`, `list_clients`, `get_client`, `get_week`, `find_blocks`, `billing_report`,

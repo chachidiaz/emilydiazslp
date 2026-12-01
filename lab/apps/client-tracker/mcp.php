@@ -44,7 +44,6 @@ if ($method !== 'POST') {
 $db = ct_db();
 if (!ct_key_ok($db, ct_request_key())) {
     usleep(300000);
-    header('WWW-Authenticate: Bearer realm="client-tracker"');
     mcp_send(401, mcp_error(null, -32001, 'Missing or wrong API key. Make one on the "AI connection" screen of the Client Tracker.'));
 }
 

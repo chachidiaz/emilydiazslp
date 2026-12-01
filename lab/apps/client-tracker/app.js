@@ -549,6 +549,13 @@ function drawHistory(){
 }
 
 /* ---------- AI connection ---------- */
+const NOVA_PROMPT = `You have the Client Tracker connector. It holds my clients, their hourly rates, my Monday–Friday weekly plan (client blocks and company blocks, in 15-minute steps, with notes) and my billing by month and year.
+
+- When I ask about my schedule, a client, hours, sessions or money I've billed, look it up there. Don't guess. Start with tracker_overview to get today's date and the client list.
+- Use get_client for one client's history, find_blocks for sessions in a date range, and billing_report for totals.
+- When I tell you about a session or ask you to plan one, add or change the block for me, and put what we covered in the note.
+- Billed amounts are hours × the client's current hourly rate.
+- Ask me before deleting anything, before copying a block to the whole month, and before changing a rate.`;
 views.ai = () => {
   const key = freshKey || "YOUR_KEY";
   const keyBox = h("div",{class:"keybox"}, h("p",{class:"muted"},"Checking your key…"));
@@ -570,15 +577,24 @@ views.ai = () => {
       h("h1",null,"AI connection"),
       h("p",{class:"sub"},"Your bot can read everything in the tracker — clients, rates, every block and note, billing by month and year — and add or change blocks and clients. It uses the same data you see here, through an MCP server or a plain HTTP API."))),
     section("1. Your API key","One key works for both the MCP server and the HTTP API. It's stored scrambled, so if you lose it, make a new one.", keyBox),
-    section("2. Connect your bot (MCP)","MCP is the standard way AI apps plug in tools. Pick the one your bot uses.",
+    section("2. Connect Nova","Nova runs on Claude, so the tracker plugs in as a custom connector. You add it once and it's there in every chat where you turn it on. Do this on claude.ai or in the Claude desktop app.",
+      h("ol",{class:"howto"},
+        h("li",null,"In Claude, open ", h("b",null,"Customize → Connectors"), ", click ", h("b",null,"+ Add"), ", then ", h("b",null,"Add custom connector"), "."),
+        h("li",null,"Name it ", h("b",null,"Client Tracker"), " and paste this as the server URL, then click ", h("b",null,"Continue"), ":", codeLine(MCP_URL)),
+        h("li",null,"Under ", h("b",null,"Authentication"), " choose ", h("b",null,"No sign in"), ". Under ", h("b",null,"Request headers"), " add the header ", h("code",null,"x-api-key"), " with your key as the value:", codeLine(key)),
+        h("li",null,"Click ", h("b",null,"Continue"), ", then ", h("b",null,"Add"), "."),
+        h("li",null,"In Nova's chat, click ", h("b",null,"+"), " at the lower left, then ", h("b",null,"Connectors"), ", and turn on ", h("b",null,"Client Tracker"), ".")),
+      h("p",{class:"hint"},"No ", h("b",null,"Request headers"), " option on your screen? Use this URL instead and choose No sign in. Treat it like a password: anyone with the link can read and change your tracker."),
+      codeLine(MCP_URL + "?key=" + key),
+      h("p",{class:"hint"},"On a Claude Team or Enterprise plan, an owner adds the connector under Organization settings → Connectors, and then you click Connect."),
+      h("h3",null,"Tell Nova about it"),
+      h("p",{class:"hint"},"Paste this into Nova's instructions (the instructions of Nova's project, or your profile preferences) so Nova knows when to use the tracker."),
+      codeBlock(NOVA_PROMPT)),
+    section("Other AI apps","For Claude Code, Cursor or another bot later. Same server, same key.",
       h("div",{class:"steps"},
-        h("h3",null,"MCP server URL"), codeLine(MCP_URL),
-        h("p",{class:"hint"},"Send the key as an ", h("code",null,"Authorization: Bearer <key>"), " header."),
         h("h3",null,"Claude Code"), codeLine(`claude mcp add --transport http client-tracker ${MCP_URL} --header "Authorization: Bearer ${key}"`),
-        h("h3",null,"Claude Desktop, Cursor and other apps with a JSON config"), codeBlock(desktop),
-        h("h3",null,"Apps that only take a URL"), codeLine(MCP_URL + "?key=" + key),
-        h("p",{class:"hint"},"Treat that link like a password: anyone with it can read and change your tracker."))),
-    section("3. Or call the HTTP API","For bots that make their own web requests. Every answer is JSON.",
+        h("h3",null,"Apps with a JSON config (Cursor and others)"), codeBlock(desktop))),
+    section("Or call the HTTP API","For bots that make their own web requests. Every answer is JSON.",
       h("div",{class:"steps"},
         codeBlock(`curl -H "Authorization: Bearer ${key}" ${location.origin}${BASE.replace(location.origin,"")}api/overview`),
         h("table",{class:"tbl endpoints"}, h("tbody",null, [
