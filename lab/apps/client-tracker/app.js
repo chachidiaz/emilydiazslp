@@ -179,7 +179,7 @@ views.planner = () => {
       h("div",{class:"planner-actions"},
         h("span",{class:"status",id:"plannerStatus"}),
         h("button",{class:"btn ghost sm",onclick:clearWeek},"clear this week"))),
-    section("Billing history","Totals across every week you've planned, by month and by year.",
+    section("Billing history","Client hours and amounts billed across every week you've planned, by month and by year.",
       h("div",{class:"split"}, h("div",{id:"monthly"}), h("div",{id:"yearly"}))),
     h("p",{class:"foot muted"},"Everything saves as you go, and every week stays saved. Use the arrows to revisit past or future weeks. Your AI bot reads this same data (see AI connection).")
   );
@@ -537,10 +537,14 @@ function drawTotals(){
   drawHistory();
 }
 function drawHistory(){
+  // Billed money and billed (client) hours per month and per year.
   const months = {}, years = {};
-  blocks.forEach(b => { const a = blockAmount(b); if(!a) return; months[b.date.slice(0,7)] = (months[b.date.slice(0,7)]||0)+a; years[b.date.slice(0,4)] = (years[b.date.slice(0,4)]||0)+a; });
+  const add = (map, k, b) => { const r = map[k] ||= {amount:0, mins:0}; r.amount += blockAmount(b); r.mins += b.dur; };
+  blocks.forEach(b => { if(b.kind !== "client") return; add(months, b.date.slice(0,7), b); add(years, b.date.slice(0,4), b); });
   const table = (head, rows) => rows.length
-    ? h("table",{class:"tbl"}, h("thead",null,h("tr",null,h("th",null,head),h("th",{class:"num"},"Billed"))), h("tbody",null, rows.map(([k,v]) => h("tr",null,h("td",null,k),h("td",{class:"num"},money(v))))))
+    ? h("table",{class:"tbl"},
+        h("thead",null,h("tr",null,h("th",null,head),h("th",{class:"num"},"Hours"),h("th",{class:"num"},"Billed"))),
+        h("tbody",null, rows.map(([k,r]) => h("tr",null,h("td",null,k),h("td",{class:"num"},fmtHours(r.mins)),h("td",{class:"num"},money(r.amount))))))
     : h("div",{class:"empty"},"No billed time yet.");
   const mk = Object.keys(months).sort().reverse().map(k => [toDate(k+"-01").toLocaleDateString(undefined,{month:"long",year:"numeric"}), months[k]]);
   const yk = Object.keys(years).sort().reverse().map(k => [k, years[k]]);
