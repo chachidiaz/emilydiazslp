@@ -9,6 +9,8 @@ Kept separate from the main Astro site in `src/`; nothing here affects `emilydia
 lab/
 ├── index.html        ← subdomain home page (/)
 ├── admin/            ← password-protected dashboard of everything in the lab (/admin/)
+│                       shell.php, ui.css and ui.js are the admin frame (header, sidebar, phone menu)
+│                       shared with the apps; admin.css and admin.js are dashboard-only
 ├── brand/            ← brand design system: colors, fonts, logo, components (/brand/)
 ├── apps/             ← small PHP apps, e.g. apps/deadlines/ (countdown timers)
 ├── artifacts/        ← Claude artifacts (one folder per artifact)
