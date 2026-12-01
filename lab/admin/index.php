@@ -676,7 +676,7 @@ function table_section(string $dir, string $title, array $pages, array $meta, ar
     </div>
     <?php if ($landing): ?>
       <div class="dt-tools">
-        <button type="button" class="btn btn-secondary" data-open="dlg-folders"><?= icon('folder', 16) ?>View folders</button>
+        <button type="button" class="btn btn-secondary" data-open="dlg-folders"><?= icon('folder', 16) ?>Manage folders</button>
       </div>
     <?php endif; ?>
   </div>
@@ -744,6 +744,52 @@ function empty_section(string $dir, string $title): void
   <h2 id="<?= $dir ?>-h" class="h-card"><?= dl_h($title) ?></h2>
   <p class="muted">No <?= dl_h(strtolower($title)) ?> yet. Add a page to <?= dl_h($folder) ?>/ and it shows up here.</p>
   <a href="<?= LAB_REPO ?>/tree/main/<?= dl_h($folder) ?>" target="_blank" rel="noopener" class="btn btn-ghost btn-flush">Open <?= dl_h($folder) ?></a>
+</section>
+<?php
+}
+
+// Folder tiles above the landing pages list. Choosing one filters the list to that folder.
+function folder_gallery(array $pages, array $meta, array $folders): void
+{
+    $groups = [];
+    foreach ($pages as $p) {
+        $groups[(int) ($meta[$p['url']]['folder_id'] ?? 0)][] = $p;
+    }
+    $tiles = [];
+    foreach ($folders as $f) {
+        $tiles[] = ['id' => (int) $f['id'], 'name' => $f['name'], 'pages' => $groups[(int) $f['id']] ?? []];
+    }
+    if (!empty($groups[0])) {
+        $tiles[] = ['id' => 0, 'name' => 'Not in a folder', 'pages' => $groups[0]];
+    }
+    ?>
+<section class="block" aria-labelledby="folders-h">
+  <div class="block-head">
+    <h2 id="folders-h" class="h-section">Folders</h2>
+    <button type="button" class="recent-all linkish" data-folder-tile="all" aria-pressed="true">Show all pages<?= icon('arrow-right', 16) ?></button>
+  </div>
+  <ul class="folder-grid">
+    <?php foreach ($tiles as $t):
+        $n = count($t['pages']);
+        $latest = $n ? max(array_map(fn ($p) => $p['updated'], $t['pages'])) : null;
+        $ids = array_slice(array_filter(array_column($t['pages'], 'id')), 0, 4); ?>
+      <li>
+        <button type="button" class="card folder-tile<?= $t['id'] ? '' : ' is-loose' ?>" data-folder-tile="<?= $t['id'] ?>" aria-pressed="false">
+          <span class="folder-tile-ico" aria-hidden="true"><?= icon('folder', 24) ?></span>
+          <span class="folder-tile-name"><?= dl_h($t['name']) ?></span>
+          <span class="muted small"><?= $n ?> page<?= $n === 1 ? '' : 's' ?><?= $latest ? ' · updated ' . dl_h(ago($latest)) : '' ?></span>
+          <?php if ($ids): ?><span class="folder-tile-ids"><?php foreach ($ids as $id): ?><span><?= dl_h($id) ?></span><?php endforeach; ?><?php if ($n > count($ids)): ?><span>+<?= $n - count($ids) ?></span><?php endif; ?></span><?php endif; ?>
+        </button>
+      </li>
+    <?php endforeach; ?>
+    <li>
+      <button type="button" class="folder-tile folder-new" data-open="dlg-new-folder">
+        <span class="folder-tile-ico" aria-hidden="true"><?= icon('folder-plus', 24) ?></span>
+        <span class="folder-tile-name">New folder</span>
+        <span class="muted small">Group pages for a launch or offer</span>
+      </button>
+    </li>
+  </ul>
 </section>
 <?php
 }
@@ -957,6 +1003,7 @@ page_head($viewTitles[$view] . ' · Lab admin');
       </div>
       <?php if ($view === 'landing-pages'): ?><button type="button" class="btn btn-primary" data-open="dlg-new-folder">New folder</button><?php endif; ?>
     </div>
+    <?php if ($view === 'landing-pages' && $sections[$view]) folder_gallery($sections[$view], $meta, $folders); ?>
     <?php $sections[$view] ? table_section($view, LAB_SECTIONS[$view], $sections[$view], $meta, $folderNames, $folders) : empty_section($view, LAB_SECTIONS[$view]); ?>
 <?php endif; ?>
   </main>

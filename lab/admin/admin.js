@@ -293,7 +293,16 @@
         t.page = 0; render(t);
       });
     });
-    if (t.folderSel) t.folderSel.addEventListener('change', function () { t.folder = t.folderSel.value; t.page = 0; render(t); });
+    if (t.folderSel) t.folderSel.addEventListener('change', function () { t.folder = t.folderSel.value; t.page = 0; render(t); syncFolderTiles(t.folder); });
+    // Folder gallery tiles drive the same filter as the "All folders" dropdown.
+    if (t.folderSel) $$('[data-folder-tile]').forEach(function (tile) {
+      tile.addEventListener('click', function () {
+        var v = tile.getAttribute('data-folder-tile');
+        if (v !== 'all' && t.folder === v) v = 'all'; // choosing the open folder again shows everything
+        t.folderSel.value = v; t.folder = v; t.page = 0; render(t); syncFolderTiles(v);
+        if (v !== 'all') t.sec.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      });
+    });
     $('[data-prev]', t.sec).addEventListener('click', function () { t.page--; render(t); });
     $('[data-next]', t.sec).addEventListener('click', function () { t.page++; render(t); });
     t.rows.forEach(function (r) { r.querySelector('.check').addEventListener('change', function () { syncSelection(t); }); });
@@ -328,6 +337,10 @@
     var first = $('[data-table] tbody tr:not([hidden])');
     if (first) { first.scrollIntoView({ behavior: 'smooth', block: 'center' }); flashRow(first); }
   });
+
+  function syncFolderTiles(v) {
+    $$('[data-folder-tile]').forEach(function (x) { x.setAttribute('aria-pressed', x.getAttribute('data-folder-tile') === v ? 'true' : 'false'); });
+  }
 
   function flashRow(tr) {
     tr.classList.remove('flash-row');
