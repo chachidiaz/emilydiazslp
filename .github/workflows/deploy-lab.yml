@@ -30,6 +30,17 @@ jobs:
           echo "host=$host" >> "$GITHUB_OUTPUT"
           echo "dir=${dir%/}/" >> "$GITHUB_OUTPUT"
 
+      # The password-reset email goes to the LAB_ADMIN_EMAIL secret. It's written into lib/
+      # (blocked from the web) at deploy time so the address never lands in this public repo.
+      # A recovery email saved on the lab Settings page takes priority over this one.
+      - name: Write recovery email
+        env:
+          LAB_ADMIN_EMAIL: ${{ secrets.LAB_ADMIN_EMAIL }}
+        run: |
+          if [ -n "$LAB_ADMIN_EMAIL" ]; then
+            php -r 'file_put_contents("lab/apps/deadlines/lib/recovery-email.php", "<?php\nreturn " . var_export(trim(getenv("LAB_ADMIN_EMAIL")), true) . ";\n");'
+          fi
+
       - name: Upload lab/ over FTP
         uses: SamKirkland/FTP-Deploy-Action@v4.3.5
         with:

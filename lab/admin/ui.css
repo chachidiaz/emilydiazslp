@@ -236,6 +236,7 @@ kbd { font-family: var(--ui); font-size: 12px; line-height: 16px; padding: 1px 6
 .login-card .forgot { font-size: 14px; color: var(--ink-2); }
 .login-card .forgot summary { cursor: pointer; text-decoration: underline; }
 .login-card .forgot ol { margin: 8px 0 0; padding-left: 1.25em; display: grid; gap: 6px; }
+.login-card .forgot p { margin: 8px 0 0; }
 
 /* List screens: the page title already names the list, so its card heading is for screen readers only. */
 .dt-wrap .dt-title { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }

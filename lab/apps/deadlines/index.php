@@ -126,6 +126,25 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         go('', $reset ? 'Your new password is saved. The reset file is gone.' : 'You\'re all set. Start by creating a campaign.');
     }
 
+    if ($action === 'forgot' && dl_has_password()) {
+        dl_check_csrf();
+        $err = dl_send_reset_email();
+        go('p=forgot', $err ?? 'Sent. Check your email for a link to choose a new password.');
+    }
+
+    if ($action === 'reset_with_token' && dl_has_password()) {
+        dl_check_csrf();
+        $token = (string) ($_POST['token'] ?? '');
+        $back = 'p=reset&token=' . rawurlencode($token);
+        if (!dl_reset_token_valid($token)) go('p=forgot', 'That link has expired or was already used. Send a new one.');
+        $pw = (string) ($_POST['password'] ?? '');
+        if (strlen($pw) < 10) go($back, 'Use at least 10 characters.');
+        if ($pw !== (string) ($_POST['password2'] ?? '')) go($back, 'The two passwords don\'t match.');
+        dl_set_password($pw);
+        dl_login($pw);
+        go('', 'Your new password is saved. It works here and in the lab admin.');
+    }
+
     if ($action === 'login') {
         dl_check_csrf();
         $result = dl_login((string) ($_POST['password'] ?? ''));
@@ -255,6 +274,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $tag = post('merge_tag') ?: DL_DEFAULT_MERGE_TAG;
             dl_set_setting('merge_tag', $tag);
             $pw = (string) ($_POST['new_password'] ?? '');
+            $recovery = strtolower(post('recovery_email'));
+            if ($recovery !== (string) dl_setting('recovery_email', '')) {
+                if ($recovery !== '' && !dl_normalize_email($recovery)) go('p=settings', 'That recovery email doesn\'t look right.');
+                if (!password_verify((string) ($_POST['current_password'] ?? ''), (string) dl_setting('admin_hash'))) {
+                    go('p=settings', 'Type your current password to change the recovery email.');
+                }
+                dl_set_setting('recovery_email', $recovery);
+            }
             if ($pw !== '') {
                 if (strlen($pw) < 10) go('p=settings', 'Use at least 10 characters for the new password.');
                 if (!password_verify((string) ($_POST['current_password'] ?? ''), (string) dl_setting('admin_hash'))) {
@@ -377,6 +404,56 @@ if (!dl_has_password() || dl_reset_requested()) {
         <label>Type it again <input type="password" name="password2" minlength="10" required autocomplete="new-password"></label>
         <button class="btn" name="action" value="setup">create password</button>
       </form>
+    </section>
+    <?php
+    foot();
+    exit;
+}
+
+if (!dl_is_admin() && $page === 'forgot') {
+    $recovery = dl_recovery_email();
+    head('Forgot password');
+    ?>
+    <section class="card narrow">
+      <p class="eyebrow">Forgot password</p>
+      <h1>Get a reset link</h1>
+      <?php if ($recovery): ?>
+      <p>We'll email a link to <strong><?= dl_h(dl_mask_email($recovery)) ?></strong>. It works once, for <?= DL_RESET_LINK_MINUTES ?> minutes. Your campaigns and lab pages stay as they are.</p>
+      <form method="post" class="stack">
+        <?= csrf_field() ?>
+        <button class="btn" name="action" value="forgot">email me a reset link</button>
+      </form>
+      <?php else: ?>
+      <p>No recovery email is set up yet, so use the hosting steps below this time. Once you're in, add one under Settings.</p>
+      <?php endif; ?>
+      <div class="forgot"><p>No access to that email? Use Hostinger instead:</p><?= dl_file_reset_steps() ?></div>
+      <p><a href="?">Back to log in</a></p>
+    </section>
+    <?php
+    foot();
+    exit;
+}
+
+if (!dl_is_admin() && $page === 'reset') {
+    $token = (string) ($_GET['token'] ?? '');
+    head('Reset password');
+    ?>
+    <section class="card narrow">
+      <p class="eyebrow">Password reset</p>
+      <?php if (dl_reset_token_valid($token)): ?>
+      <h1>Choose a new password</h1>
+      <p>This works for the deadline timers and the lab admin. Nothing else changes.</p>
+      <form method="post" class="stack" action="?">
+        <?= csrf_field() ?>
+        <input type="hidden" name="token" value="<?= dl_h($token) ?>">
+        <label>New password <input type="password" name="password" minlength="10" required autofocus autocomplete="new-password"></label>
+        <label>Type it again <input type="password" name="password2" minlength="10" required autocomplete="new-password"></label>
+        <button class="btn" name="action" value="reset_with_token">save new password</button>
+      </form>
+      <?php else: ?>
+      <h1>This link has expired</h1>
+      <p>Reset links work once, for <?= DL_RESET_LINK_MINUTES ?> minutes. <a href="?p=forgot">Send a new one</a>.</p>
+      <?php endif; ?>
     </section>
     <?php
     foot();
@@ -1002,6 +1079,12 @@ if ($page === 'settings') {
         <label>Current password <input type="password" name="current_password" autocomplete="current-password"></label>
         <label>New password <input type="password" name="new_password" minlength="10" autocomplete="new-password"></label>
         <p class="hint">Leave these blank to keep your password.</p>
+      </section>
+      <section class="card stack">
+        <h2>Recovery email</h2>
+        <p>If you forget your password, the login page can email a reset link here.</p>
+        <label>Recovery email <input type="email" name="recovery_email" value="<?= dl_h(dl_setting('recovery_email', '')) ?>" placeholder="<?= dl_h(dl_setting('recovery_email') ? '' : (dl_recovery_email() ? 'using the address from the deploy settings' : 'you@example.com')) ?>" autocomplete="email"></label>
+        <p class="hint">To change it, also type your current password under Change password.</p>
       </section>
       <div><button class="btn" name="action" value="save_settings">save settings</button></div>
     </form>
