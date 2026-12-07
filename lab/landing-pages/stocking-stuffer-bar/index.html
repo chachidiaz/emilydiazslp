@@ -11,90 +11,89 @@
 <style>
 /* ============================================================
    AAC STOCKING STUFFER SALE — ANNOUNCEMENT BAR
-   Everything prefixed .ss- so it can be pasted on top of any
-   sales page. Settings live in the <script> at the bottom.
+   Everything is prefixed .ss- so it can be pasted on top of any
+   sales page. Settings live in the <script> under the bar.
+   Assets: assets/stocking-stuffer-sale-lockup.png, assets/stocking.png,
+   assets/fonts/MADE_Tommy_Soft_*.otf
    ============================================================ */
-.ss-bar{--ss-plum:#743E5A;--ss-plum-900:#4A2739;--ss-rose:#C45B8F;--ss-blush:#E192B9;--ss-blush-100:#F6D9E7;--ss-cream:#FFFBFD;
-  position:relative;overflow:hidden;background:var(--ss-cream);border-bottom:1px solid var(--ss-blush-100);
-  font-family:"Poppins",system-ui,-apple-system,"Segoe UI",sans-serif;color:var(--ss-plum)}
-.ss-bar *{box-sizing:border-box}
-.ss-inner{max-width:1160px;margin:0 auto;padding:36px 24px 40px;display:grid;grid-template-columns:1fr 1fr;gap:40px;align-items:center;position:relative;z-index:1}
+@font-face{font-family:"MADE Tommy Soft";src:url(assets/fonts/MADE_Tommy_Soft_Bold.otf) format("opentype");font-weight:700;font-display:swap}
+@font-face{font-family:"MADE Tommy Soft";src:url(assets/fonts/MADE_Tommy_Soft_Black.otf) format("opentype");font-weight:900;font-display:swap}
 
-/* left: the sale lockup */
-.ss-lockup{text-align:center;justify-self:center}
-.ss-eyebrow{font-weight:700;font-size:15px;letter-spacing:.24em;text-transform:uppercase;color:var(--ss-rose);margin:0}
-.ss-title{font-family:"Oranges And Lemons Script","Oranges And Lemons Script Upright",cursive;font-weight:400;
-  font-size:clamp(56px,7vw,96px);line-height:.9;color:var(--ss-plum);margin:6px 0 4px}
-.ss-title span{display:block}
-.ss-sale{display:flex;align-items:center;justify-content:center;gap:14px;font-weight:700;font-size:22px;letter-spacing:.28em;
-  text-transform:uppercase;color:var(--ss-plum);margin:0}
-.ss-sale svg{width:58px;height:20px;flex:none}
+.ss-bar,.ss-mini{--ss-red:#A31014;--ss-red-dark:#7E0C10;--ss-sage:#C1D1AE;--ss-sage-dark:#A9BD93;--ss-cream:#FAF9F0;
+  font-family:"MADE Tommy Soft","Poppins",system-ui,-apple-system,"Segoe UI",sans-serif}
+.ss-bar *,.ss-mini *{box-sizing:border-box}
+
+.ss-bar{position:relative;overflow:hidden;background:var(--ss-cream);color:var(--ss-red)}
+.ss-inner{max-width:1240px;margin:0 auto;padding:32px 40px 36px 120px;display:grid;grid-template-columns:1fr 1fr;gap:48px;align-items:center;position:relative;z-index:1}
+
+/* left: sale lockup */
+.ss-lockup{display:block;width:100%;max-width:460px;height:auto;justify-self:center}
 
 /* right: offer + countdown */
 .ss-offer{text-align:center}
-.ss-headline{font-weight:700;font-size:clamp(20px,2.2vw,26px);line-height:1.35;margin:0 0 22px;color:var(--ss-plum)}
-.ss-headline em{font-style:normal;color:var(--ss-rose)}
+.ss-headline{font-weight:900;font-size:clamp(20px,2.3vw,28px);line-height:1.3;margin:0 0 22px;color:var(--ss-red);text-wrap:balance}
 .ss-clock{display:flex;align-items:flex-start;justify-content:center;gap:12px}
-.ss-unit{display:flex;flex-direction:column;align-items:center;gap:8px}
-.ss-num{display:flex;align-items:center;justify-content:center;width:112px;height:104px;border-radius:20px;background:var(--ss-plum);
-  color:var(--ss-cream);font-weight:700;font-size:58px;line-height:1;font-variant-numeric:tabular-nums;
-  box-shadow:0 4px 14px rgba(74,39,57,.14)}
-.ss-label{font-weight:700;font-size:14px;letter-spacing:.06em;color:var(--ss-rose)}
-.ss-colon{font-weight:700;font-size:48px;line-height:104px;color:var(--ss-blush)}
-.ss-cta{display:inline-flex;align-items:center;justify-content:center;min-height:48px;margin-top:22px;padding:12px 32px;border-radius:999px;
-  background:var(--ss-plum);color:var(--ss-cream);font-weight:700;font-size:16px;text-decoration:none;
+.ss-unit{display:flex;flex-direction:column;align-items:center;gap:10px}
+.ss-num{display:flex;align-items:center;justify-content:center;width:116px;height:96px;border-radius:12px;background:var(--ss-sage);
+  color:#FFFFFF;font-weight:900;font-size:62px;line-height:1;font-variant-numeric:tabular-nums}
+.ss-label{font-weight:900;font-size:17px;color:var(--ss-red)}
+.ss-colon{display:flex;flex-direction:column;justify-content:center;gap:12px;height:96px}
+.ss-colon::before,.ss-colon::after{content:"";width:12px;height:14px;border-radius:3px;background:var(--ss-sage)}
+.ss-cta{display:inline-flex;align-items:center;justify-content:center;min-height:48px;margin-top:20px;padding:12px 32px;border-radius:999px;
+  background:var(--ss-red);color:#FFFFFF;font-weight:900;font-size:17px;text-decoration:none;
   transition:background-color .2s cubic-bezier(.22,.61,.36,1),transform .12s}
-.ss-cta:hover{background:var(--ss-plum-900);color:var(--ss-cream)}
+.ss-cta:hover{background:var(--ss-red-dark);color:#FFFFFF}
 .ss-cta:active{transform:scale(.97)}
-.ss-cta:focus-visible{outline:none;box-shadow:0 0 0 3px rgba(196,91,143,.35)}
+.ss-cta:focus-visible{outline:none;box-shadow:0 0 0 3px rgba(163,16,20,.3)}
 
-/* line-art decorations */
-.ss-deco{position:absolute;pointer-events:none;color:var(--ss-blush);z-index:0}
-.ss-deco--stocking{left:-14px;top:14px;width:120px;height:auto}
-.ss-deco--snow{right:18px;top:12px;width:120px;height:auto}
+/* decorations */
+.ss-deco{position:absolute;pointer-events:none;z-index:0}
+.ss-stocking{left:-18px;top:-30px;width:110px;height:auto}
+.ss-snow{right:20px;top:10px;width:110px;height:auto;color:var(--ss-sage)}
 
-/* ---------- compact sticky bar (shows once the big bar scrolls away) ---------- */
-.ss-mini{position:fixed;left:0;right:0;top:0;z-index:9999;background:var(--ss-plum,#743E5A);color:#FFFBFD;
-  font-family:"Poppins",system-ui,-apple-system,"Segoe UI",sans-serif;box-shadow:0 4px 14px rgba(74,39,57,.18);
+/* ---------- compact sticky bar (appears once the big bar scrolls away) ---------- */
+.ss-mini{position:fixed;left:0;right:0;top:0;z-index:9999;background:var(--ss-cream);color:var(--ss-red);
+  border-bottom:3px solid var(--ss-sage);box-shadow:0 4px 14px rgba(60,40,30,.12);
   opacity:0;transform:translateY(-8px);visibility:hidden;
   transition:opacity .2s cubic-bezier(.22,.61,.36,1),transform .2s cubic-bezier(.22,.61,.36,1),visibility 0s linear .2s}
 .ss-mini.is-on{opacity:1;transform:none;visibility:visible;transition-delay:0s}
-.ss-mini *{box-sizing:border-box}
-.ss-mini-inner{max-width:1160px;margin:0 auto;padding:8px 24px;display:flex;align-items:center;justify-content:center;gap:20px;min-height:56px}
-.ss-mini-title{font-family:"Oranges And Lemons Script","Oranges And Lemons Script Upright",cursive;font-size:32px;line-height:1;color:#FFFBFD;white-space:nowrap}
-.ss-mini-text{font-weight:400;font-size:15px;color:rgba(255,251,253,.82);margin:0}
-.ss-mini-text strong{color:#FFFBFD;font-weight:700}
-.ss-mini-clock{display:flex;align-items:center;gap:4px;font-variant-numeric:tabular-nums}
-.ss-mini-clock b{display:inline-flex;flex-direction:column;align-items:center;justify-content:center;min-width:44px;height:40px;border-radius:12px;
-  background:rgba(255,255,255,.12);font-size:18px;font-weight:700;line-height:1}
-.ss-mini-clock b small{font-size:9px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;opacity:.75;margin-top:3px}
-.ss-mini-clock i{font-style:normal;font-weight:700;opacity:.5}
-.ss-mini-cta{display:inline-flex;align-items:center;min-height:40px;padding:8px 20px;border-radius:999px;background:#FFFBFD;color:#743E5A;
-  font-weight:700;font-size:14px;text-decoration:none;white-space:nowrap;transition:background-color .2s cubic-bezier(.22,.61,.36,1)}
-.ss-mini-cta:hover{background:#F6D9E7;color:#4A2739}
-.ss-mini-cta:focus-visible{outline:none;box-shadow:0 0 0 3px rgba(225,146,185,.6)}
+.ss-mini-inner{max-width:1240px;margin:0 auto;padding:6px 24px;display:flex;align-items:center;justify-content:center;gap:22px;min-height:60px}
+.ss-mini-lockup{height:48px;width:auto;display:block}
+.ss-mini-text{font-weight:900;font-size:17px;margin:0;color:var(--ss-red)}
+.ss-mini-clock{display:flex;align-items:center;gap:5px;font-variant-numeric:tabular-nums}
+.ss-mini-clock b{display:inline-flex;flex-direction:column;align-items:center;justify-content:center;min-width:46px;height:42px;border-radius:8px;
+  background:var(--ss-sage);color:#FFFFFF;font-size:20px;font-weight:900;line-height:1}
+.ss-mini-clock b small{font-size:9px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--ss-red);margin-top:2px}
+.ss-mini-clock i{font-style:normal;font-weight:900;color:var(--ss-sage-dark)}
+.ss-mini-cta{display:inline-flex;align-items:center;min-height:40px;padding:8px 22px;border-radius:999px;background:var(--ss-red);color:#FFFFFF;
+  font-weight:900;font-size:15px;text-decoration:none;white-space:nowrap;transition:background-color .2s cubic-bezier(.22,.61,.36,1)}
+.ss-mini-cta:hover{background:var(--ss-red-dark);color:#FFFFFF}
+.ss-mini-cta:focus-visible{outline:none;box-shadow:0 0 0 3px rgba(163,16,20,.3)}
 
 /* ended state */
 .ss-ended .ss-clock,.ss-ended .ss-cta,.ss-ended .ss-mini-clock,.ss-ended .ss-mini-cta{display:none}
 
 /* ---------- responsive ---------- */
-@media (max-width:860px){
-  .ss-inner{grid-template-columns:1fr;gap:22px;padding:28px 20px 30px}
-  .ss-deco--stocking{width:80px;left:-18px;top:10px;opacity:.7}
-  .ss-deco--snow{width:80px;right:6px;opacity:.7}
-  .ss-num{width:84px;height:80px;font-size:42px;border-radius:16px}
-  .ss-colon{font-size:36px;line-height:80px}
+@media (max-width:900px){
+  .ss-inner{grid-template-columns:1fr;gap:20px;padding:24px 20px 28px}
+  .ss-lockup{max-width:340px}
+  .ss-stocking{width:70px;left:-22px;top:-20px;opacity:.8}
+  .ss-snow{width:70px;right:4px;opacity:.8}
+  .ss-num{width:88px;height:76px;font-size:46px}
+  .ss-colon{height:76px;gap:9px}
+  .ss-colon::before,.ss-colon::after{width:9px;height:10px}
   .ss-mini-text{display:none}
 }
 @media (max-width:520px){
-  .ss-mini-inner{gap:10px;padding:6px 12px}
-  .ss-mini-title{font-size:24px}
-  .ss-mini-clock b{min-width:36px;height:36px;font-size:15px}
+  .ss-lockup{max-width:280px}
+  .ss-num{width:76px;height:66px;font-size:38px}
+  .ss-colon{height:66px}
+  .ss-mini-inner{gap:10px;padding:5px 10px}
+  .ss-mini-lockup{height:38px}
+  .ss-mini-clock b{min-width:38px;height:36px;font-size:16px}
   .ss-mini-cta{padding:6px 14px;font-size:13px;min-height:36px}
-  .ss-num{width:72px;height:70px;font-size:36px}
-  .ss-colon{line-height:70px;font-size:30px}
 }
-@media (max-width:380px){ .ss-mini-title{display:none} }
+@media (max-width:370px){ .ss-mini-lockup{display:none} }
 @media (prefers-reduced-motion:reduce){ .ss-mini,.ss-cta,.ss-mini-cta{transition:none} }
 
 /* ============================================================
@@ -125,14 +124,9 @@
 <body>
 
 <!-- ===================== ANNOUNCEMENT BAR (copy from here) ===================== -->
-<section class="ss-bar" id="ss-bar" aria-label="AAC Stocking Stuffer Sale">
-  <svg class="ss-deco ss-deco--stocking" viewBox="0 0 120 200" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-    <path d="M40 8c-8 0-10 14-4 22"/>
-    <rect x="28" y="28" width="54" height="22" rx="10"/>
-    <path d="M34 50v70c0 8-6 14-14 22-14 14-8 40 14 42 16 1 28-6 40-18l24-24c10-10 6-26-6-30l-18-6V50"/>
-    <path d="M44 68l4 4m6-6l-4 4M60 92l4 4m6-6l-4 4M42 116l4 4m6-6l-4 4M64 140l4 4m6-6l-4 4"/>
-  </svg>
-  <svg class="ss-deco ss-deco--snow" viewBox="0 0 120 100" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" aria-hidden="true">
+<section class="ss-bar" id="ss-bar" aria-label="The AAC Stocking Stuffer Sale">
+  <img class="ss-deco ss-stocking" src="assets/stocking.png" alt="" aria-hidden="true">
+  <svg class="ss-deco ss-snow" viewBox="0 0 120 100" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" aria-hidden="true">
     <path d="M84 6v44M62 28h44M68 12l32 32M100 12L68 44"/>
     <path d="M30 14v20M20 24h20M23 17l14 14M37 17L23 31"/>
     <path d="M108 62v22M97 73h22"/>
@@ -141,23 +135,15 @@
   </svg>
 
   <div class="ss-inner">
-    <div class="ss-lockup">
-      <p class="ss-eyebrow">The AAC</p>
-      <h2 class="ss-title"><span>stocking</span><span>stuffer</span></h2>
-      <p class="ss-sale">
-        <svg viewBox="0 0 58 20" fill="none" stroke="#C45B8F" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M56 10H6M44 10c-4-6-10-8-14-6M44 10c-4 6-10 8-14 6M30 10c-4-6-10-8-14-6M30 10c-4 6-10 8-14 6M16 10c-3-4-7-5-10-4"/></svg>
-        Sale
-        <svg viewBox="0 0 58 20" fill="none" stroke="#C45B8F" stroke-width="2" stroke-linecap="round" aria-hidden="true" style="transform:scaleX(-1)"><path d="M56 10H6M44 10c-4-6-10-8-14-6M44 10c-4 6-10 8-14 6M30 10c-4-6-10-8-14-6M30 10c-4 6-10 8-14 6M16 10c-3-4-7-5-10-4"/></svg>
-      </p>
-    </div>
+    <img class="ss-lockup" src="assets/stocking-stuffer-sale-lockup.png" width="890" height="485" alt="The AAC Stocking Stuffer Sale">
 
     <div class="ss-offer">
-      <p class="ss-headline" data-ss-headline>Get <em>The AAC Assessment Hub</em> at the stocking stuffer price, for the next 24 hours only</p>
+      <p class="ss-headline" data-ss-headline>Get The AAC Assessment Hub at the stocking stuffer price for the next 24 hours</p>
       <div class="ss-clock" role="timer" aria-live="off">
         <div class="ss-unit"><span class="ss-num" data-ss="h">24</span><span class="ss-label">hours</span></div>
-        <span class="ss-colon" aria-hidden="true">:</span>
+        <span class="ss-colon" aria-hidden="true"></span>
         <div class="ss-unit"><span class="ss-num" data-ss="m">00</span><span class="ss-label">minutes</span></div>
-        <span class="ss-colon" aria-hidden="true">:</span>
+        <span class="ss-colon" aria-hidden="true"></span>
         <div class="ss-unit"><span class="ss-num" data-ss="s">00</span><span class="ss-label">seconds</span></div>
       </div>
       <a class="ss-cta" href="#buy" data-ss-link>grab the sale price</a>
@@ -167,8 +153,8 @@
 
 <div class="ss-mini" id="ss-mini" aria-hidden="true">
   <div class="ss-mini-inner">
-    <span class="ss-mini-title">stocking stuffer sale</span>
-    <p class="ss-mini-text" data-ss-minitext><strong>The AAC Assessment Hub</strong> sale price ends in</p>
+    <img class="ss-mini-lockup" src="assets/stocking-stuffer-sale-lockup.png" alt="The AAC Stocking Stuffer Sale">
+    <p class="ss-mini-text" data-ss-minitext>The AAC Assessment Hub sale ends in</p>
     <div class="ss-mini-clock">
       <b><span data-ss="h">24</span><small>hrs</small></b><i>:</i>
       <b><span data-ss="m">00</span><small>min</small></b><i>:</i>
@@ -183,7 +169,7 @@
   /* ---- settings ---- */
   var PRODUCT   = "The AAC Assessment Hub";
   var HOURS     = 24;               /* countdown length, per visitor, from their first visit */
-  var END_AT    = null;             /* or a fixed end, e.g. "2026-12-18T23:59:00-06:00" (overrides HOURS) */
+  var END_AT    = null;             /* or a fixed end for everyone, e.g. "2026-12-18T23:59:00-06:00" (overrides HOURS) */
   var BUY_URL   = "#buy";           /* checkout link */
   var STORE_KEY = "ss-aac-stocking-stuffer-end";
 
@@ -191,7 +177,7 @@
   var links = document.querySelectorAll("[data-ss-link]");
   for (var i = 0; i < links.length; i++) links[i].href = BUY_URL;
 
-  /* deadline: fixed date, or 24h from this visitor's first visit (remembered) */
+  /* deadline: fixed date, or 24h from this visitor's first visit (remembered on their device) */
   if (/[?&]reset=1/.test(location.search)) { try { localStorage.removeItem(STORE_KEY); } catch(e){} }
   var end;
   if (END_AT) end = new Date(END_AT).getTime();
@@ -241,7 +227,7 @@
       <p class="eyebrow">For SLPs running AAC evaluations</p>
       <h1>The AAC Assessment Hub</h1>
       <p>This is a stand-in for the real sales page. Scroll down: the big announcement bar slides out of view and a slim sticky version takes over at the top of the screen, so the countdown stays in sight the whole way down.</p>
-      <p><a class="btn btn--primary" id="buy" href="#buy" style="display:inline-flex;min-height:48px;align-items:center;padding:12px 28px;border-radius:999px;background:var(--plum-700);color:var(--cream-50);font-weight:700;text-decoration:none">get the hub</a></p>
+      <p><a id="buy" href="#buy" style="display:inline-flex;min-height:48px;align-items:center;padding:12px 28px;border-radius:999px;background:var(--plum-700);color:var(--cream-50);font-weight:700;text-decoration:none">get the hub</a></p>
     </div>
     <div class="demo-block" aria-hidden="true"></div>
   </div>
