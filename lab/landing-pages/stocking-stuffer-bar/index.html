@@ -1,0 +1,267 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="lab-id" content="LP-016">
+<meta name="lab-published" content="2026-12-07">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AAC Stocking Stuffer Sale – announcement bar sample | Emily Diaz, SLP</title>
+<meta name="robots" content="noindex">
+<link rel="stylesheet" href="/brand/styles.css">
+<style>
+/* ============================================================
+   AAC STOCKING STUFFER SALE — ANNOUNCEMENT BAR
+   Everything prefixed .ss- so it can be pasted on top of any
+   sales page. Settings live in the <script> at the bottom.
+   ============================================================ */
+.ss-bar{--ss-plum:#743E5A;--ss-plum-900:#4A2739;--ss-rose:#C45B8F;--ss-blush:#E192B9;--ss-blush-100:#F6D9E7;--ss-cream:#FFFBFD;
+  position:relative;overflow:hidden;background:var(--ss-cream);border-bottom:1px solid var(--ss-blush-100);
+  font-family:"Poppins",system-ui,-apple-system,"Segoe UI",sans-serif;color:var(--ss-plum)}
+.ss-bar *{box-sizing:border-box}
+.ss-inner{max-width:1160px;margin:0 auto;padding:36px 24px 40px;display:grid;grid-template-columns:1fr 1fr;gap:40px;align-items:center;position:relative;z-index:1}
+
+/* left: the sale lockup */
+.ss-lockup{text-align:center;justify-self:center}
+.ss-eyebrow{font-weight:700;font-size:15px;letter-spacing:.24em;text-transform:uppercase;color:var(--ss-rose);margin:0}
+.ss-title{font-family:"Oranges And Lemons Script","Oranges And Lemons Script Upright",cursive;font-weight:400;
+  font-size:clamp(56px,7vw,96px);line-height:.9;color:var(--ss-plum);margin:6px 0 4px}
+.ss-title span{display:block}
+.ss-sale{display:flex;align-items:center;justify-content:center;gap:14px;font-weight:700;font-size:22px;letter-spacing:.28em;
+  text-transform:uppercase;color:var(--ss-plum);margin:0}
+.ss-sale svg{width:58px;height:20px;flex:none}
+
+/* right: offer + countdown */
+.ss-offer{text-align:center}
+.ss-headline{font-weight:700;font-size:clamp(20px,2.2vw,26px);line-height:1.35;margin:0 0 22px;color:var(--ss-plum)}
+.ss-headline em{font-style:normal;color:var(--ss-rose)}
+.ss-clock{display:flex;align-items:flex-start;justify-content:center;gap:12px}
+.ss-unit{display:flex;flex-direction:column;align-items:center;gap:8px}
+.ss-num{display:flex;align-items:center;justify-content:center;width:112px;height:104px;border-radius:20px;background:var(--ss-plum);
+  color:var(--ss-cream);font-weight:700;font-size:58px;line-height:1;font-variant-numeric:tabular-nums;
+  box-shadow:0 4px 14px rgba(74,39,57,.14)}
+.ss-label{font-weight:700;font-size:14px;letter-spacing:.06em;color:var(--ss-rose)}
+.ss-colon{font-weight:700;font-size:48px;line-height:104px;color:var(--ss-blush)}
+.ss-cta{display:inline-flex;align-items:center;justify-content:center;min-height:48px;margin-top:22px;padding:12px 32px;border-radius:999px;
+  background:var(--ss-plum);color:var(--ss-cream);font-weight:700;font-size:16px;text-decoration:none;
+  transition:background-color .2s cubic-bezier(.22,.61,.36,1),transform .12s}
+.ss-cta:hover{background:var(--ss-plum-900);color:var(--ss-cream)}
+.ss-cta:active{transform:scale(.97)}
+.ss-cta:focus-visible{outline:none;box-shadow:0 0 0 3px rgba(196,91,143,.35)}
+
+/* line-art decorations */
+.ss-deco{position:absolute;pointer-events:none;color:var(--ss-blush);z-index:0}
+.ss-deco--stocking{left:-14px;top:14px;width:120px;height:auto}
+.ss-deco--snow{right:18px;top:12px;width:120px;height:auto}
+
+/* ---------- compact sticky bar (shows once the big bar scrolls away) ---------- */
+.ss-mini{position:fixed;left:0;right:0;top:0;z-index:9999;background:var(--ss-plum,#743E5A);color:#FFFBFD;
+  font-family:"Poppins",system-ui,-apple-system,"Segoe UI",sans-serif;box-shadow:0 4px 14px rgba(74,39,57,.18);
+  opacity:0;transform:translateY(-8px);visibility:hidden;
+  transition:opacity .2s cubic-bezier(.22,.61,.36,1),transform .2s cubic-bezier(.22,.61,.36,1),visibility 0s linear .2s}
+.ss-mini.is-on{opacity:1;transform:none;visibility:visible;transition-delay:0s}
+.ss-mini *{box-sizing:border-box}
+.ss-mini-inner{max-width:1160px;margin:0 auto;padding:8px 24px;display:flex;align-items:center;justify-content:center;gap:20px;min-height:56px}
+.ss-mini-title{font-family:"Oranges And Lemons Script","Oranges And Lemons Script Upright",cursive;font-size:32px;line-height:1;color:#FFFBFD;white-space:nowrap}
+.ss-mini-text{font-weight:400;font-size:15px;color:rgba(255,251,253,.82);margin:0}
+.ss-mini-text strong{color:#FFFBFD;font-weight:700}
+.ss-mini-clock{display:flex;align-items:center;gap:4px;font-variant-numeric:tabular-nums}
+.ss-mini-clock b{display:inline-flex;flex-direction:column;align-items:center;justify-content:center;min-width:44px;height:40px;border-radius:12px;
+  background:rgba(255,255,255,.12);font-size:18px;font-weight:700;line-height:1}
+.ss-mini-clock b small{font-size:9px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;opacity:.75;margin-top:3px}
+.ss-mini-clock i{font-style:normal;font-weight:700;opacity:.5}
+.ss-mini-cta{display:inline-flex;align-items:center;min-height:40px;padding:8px 20px;border-radius:999px;background:#FFFBFD;color:#743E5A;
+  font-weight:700;font-size:14px;text-decoration:none;white-space:nowrap;transition:background-color .2s cubic-bezier(.22,.61,.36,1)}
+.ss-mini-cta:hover{background:#F6D9E7;color:#4A2739}
+.ss-mini-cta:focus-visible{outline:none;box-shadow:0 0 0 3px rgba(225,146,185,.6)}
+
+/* ended state */
+.ss-ended .ss-clock,.ss-ended .ss-cta,.ss-ended .ss-mini-clock,.ss-ended .ss-mini-cta{display:none}
+
+/* ---------- responsive ---------- */
+@media (max-width:860px){
+  .ss-inner{grid-template-columns:1fr;gap:22px;padding:28px 20px 30px}
+  .ss-deco--stocking{width:80px;left:-18px;top:10px;opacity:.7}
+  .ss-deco--snow{width:80px;right:6px;opacity:.7}
+  .ss-num{width:84px;height:80px;font-size:42px;border-radius:16px}
+  .ss-colon{font-size:36px;line-height:80px}
+  .ss-mini-text{display:none}
+}
+@media (max-width:520px){
+  .ss-mini-inner{gap:10px;padding:6px 12px}
+  .ss-mini-title{font-size:24px}
+  .ss-mini-clock b{min-width:36px;height:36px;font-size:15px}
+  .ss-mini-cta{padding:6px 14px;font-size:13px;min-height:36px}
+  .ss-num{width:72px;height:70px;font-size:36px}
+  .ss-colon{line-height:70px;font-size:30px}
+}
+@media (max-width:380px){ .ss-mini-title{display:none} }
+@media (prefers-reduced-motion:reduce){ .ss-mini,.ss-cta,.ss-mini-cta{transition:none} }
+
+/* ============================================================
+   SAMPLE SALES PAGE BELOW THE BAR (placeholder only)
+   ============================================================ */
+.demo{max-width:1160px;margin:0 auto;padding:72px 24px 96px}
+.demo-hero{display:grid;grid-template-columns:1.1fr .9fr;gap:48px;align-items:center}
+.demo h1{font-size:clamp(34px,4vw,48px);line-height:1.15;color:var(--plum-700);margin:12px 0 16px}
+.demo p{max-width:62ch}
+.demo-card{background:#fff;border-radius:20px;box-shadow:var(--shadow-sm);padding:32px}
+.demo-ph{height:16px;border-radius:999px;background:var(--ink-100);margin:14px 0}
+.demo-ph.short{width:60%}
+.demo-block{height:260px;border-radius:32px;background:var(--blush-100)}
+.demo-section{margin-top:72px}
+.demo-note{margin-top:72px;padding:24px 28px;border-radius:20px;background:var(--blush-100);color:var(--plum-700);font-size:15px}
+.demo-note code{background:#fff;padding:2px 6px;border-radius:6px}
+@media (max-width:860px){.demo-hero{grid-template-columns:1fr}}
+</style>
+<!-- Google tag (gtag.js) -->
+<script async src="https://www.googletagmanager.com/gtag/js?id=G-JVTDYG6V1B"></script>
+<script>
+  window.dataLayer = window.dataLayer || [];
+  function gtag(){dataLayer.push(arguments);}
+  gtag('js', new Date());
+  gtag('config', 'G-JVTDYG6V1B');
+</script>
+</head>
+<body>
+
+<!-- ===================== ANNOUNCEMENT BAR (copy from here) ===================== -->
+<section class="ss-bar" id="ss-bar" aria-label="AAC Stocking Stuffer Sale">
+  <svg class="ss-deco ss-deco--stocking" viewBox="0 0 120 200" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+    <path d="M40 8c-8 0-10 14-4 22"/>
+    <rect x="28" y="28" width="54" height="22" rx="10"/>
+    <path d="M34 50v70c0 8-6 14-14 22-14 14-8 40 14 42 16 1 28-6 40-18l24-24c10-10 6-26-6-30l-18-6V50"/>
+    <path d="M44 68l4 4m6-6l-4 4M60 92l4 4m6-6l-4 4M42 116l4 4m6-6l-4 4M64 140l4 4m6-6l-4 4"/>
+  </svg>
+  <svg class="ss-deco ss-deco--snow" viewBox="0 0 120 100" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" aria-hidden="true">
+    <path d="M84 6v44M62 28h44M68 12l32 32M100 12L68 44"/>
+    <path d="M30 14v20M20 24h20M23 17l14 14M37 17L23 31"/>
+    <path d="M108 62v22M97 73h22"/>
+    <circle cx="56" cy="74" r="2.5" fill="currentColor"/>
+    <circle cx="20" cy="58" r="2" fill="currentColor"/>
+  </svg>
+
+  <div class="ss-inner">
+    <div class="ss-lockup">
+      <p class="ss-eyebrow">The AAC</p>
+      <h2 class="ss-title"><span>stocking</span><span>stuffer</span></h2>
+      <p class="ss-sale">
+        <svg viewBox="0 0 58 20" fill="none" stroke="#C45B8F" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M56 10H6M44 10c-4-6-10-8-14-6M44 10c-4 6-10 8-14 6M30 10c-4-6-10-8-14-6M30 10c-4 6-10 8-14 6M16 10c-3-4-7-5-10-4"/></svg>
+        Sale
+        <svg viewBox="0 0 58 20" fill="none" stroke="#C45B8F" stroke-width="2" stroke-linecap="round" aria-hidden="true" style="transform:scaleX(-1)"><path d="M56 10H6M44 10c-4-6-10-8-14-6M44 10c-4 6-10 8-14 6M30 10c-4-6-10-8-14-6M30 10c-4 6-10 8-14 6M16 10c-3-4-7-5-10-4"/></svg>
+      </p>
+    </div>
+
+    <div class="ss-offer">
+      <p class="ss-headline" data-ss-headline>Get <em>The AAC Assessment Hub</em> at the stocking stuffer price, for the next 24 hours only</p>
+      <div class="ss-clock" role="timer" aria-live="off">
+        <div class="ss-unit"><span class="ss-num" data-ss="h">24</span><span class="ss-label">hours</span></div>
+        <span class="ss-colon" aria-hidden="true">:</span>
+        <div class="ss-unit"><span class="ss-num" data-ss="m">00</span><span class="ss-label">minutes</span></div>
+        <span class="ss-colon" aria-hidden="true">:</span>
+        <div class="ss-unit"><span class="ss-num" data-ss="s">00</span><span class="ss-label">seconds</span></div>
+      </div>
+      <a class="ss-cta" href="#buy" data-ss-link>grab the sale price</a>
+    </div>
+  </div>
+</section>
+
+<div class="ss-mini" id="ss-mini" aria-hidden="true">
+  <div class="ss-mini-inner">
+    <span class="ss-mini-title">stocking stuffer sale</span>
+    <p class="ss-mini-text" data-ss-minitext><strong>The AAC Assessment Hub</strong> sale price ends in</p>
+    <div class="ss-mini-clock">
+      <b><span data-ss="h">24</span><small>hrs</small></b><i>:</i>
+      <b><span data-ss="m">00</span><small>min</small></b><i>:</i>
+      <b><span data-ss="s">00</span><small>sec</small></b>
+    </div>
+    <a class="ss-mini-cta" href="#buy" data-ss-link tabindex="-1">grab it</a>
+  </div>
+</div>
+
+<script>
+(function(){
+  /* ---- settings ---- */
+  var PRODUCT   = "The AAC Assessment Hub";
+  var HOURS     = 24;               /* countdown length, per visitor, from their first visit */
+  var END_AT    = null;             /* or a fixed end, e.g. "2026-12-18T23:59:00-06:00" (overrides HOURS) */
+  var BUY_URL   = "#buy";           /* checkout link */
+  var STORE_KEY = "ss-aac-stocking-stuffer-end";
+
+  var bar = document.getElementById("ss-bar"), mini = document.getElementById("ss-mini");
+  var links = document.querySelectorAll("[data-ss-link]");
+  for (var i = 0; i < links.length; i++) links[i].href = BUY_URL;
+
+  /* deadline: fixed date, or 24h from this visitor's first visit (remembered) */
+  if (/[?&]reset=1/.test(location.search)) { try { localStorage.removeItem(STORE_KEY); } catch(e){} }
+  var end;
+  if (END_AT) end = new Date(END_AT).getTime();
+  else {
+    try { end = parseInt(localStorage.getItem(STORE_KEY), 10); } catch(e){}
+    if (!end || isNaN(end)) {
+      end = Date.now() + HOURS * 3600e3;
+      try { localStorage.setItem(STORE_KEY, String(end)); } catch(e){}
+    }
+  }
+
+  var cells = { h: document.querySelectorAll('[data-ss="h"]'), m: document.querySelectorAll('[data-ss="m"]'), s: document.querySelectorAll('[data-ss="s"]') };
+  function pad(n){ return (n < 10 ? "0" : "") + n; }
+  function set(list, v){ for (var i = 0; i < list.length; i++) if (list[i].textContent !== v) list[i].textContent = v; }
+  var timer;
+  function tick(){
+    var left = Math.max(0, end - Date.now()), t = Math.floor(left / 1000);
+    set(cells.h, pad(Math.floor(t / 3600))); set(cells.m, pad(Math.floor(t % 3600 / 60))); set(cells.s, pad(t % 60));
+    if (left <= 0) {
+      clearInterval(timer);
+      bar.classList.add("ss-ended"); mini.classList.add("ss-ended");
+      bar.querySelector("[data-ss-headline]").textContent = "The stocking stuffer sale on " + PRODUCT + " has ended. Thanks for being here!";
+      mini.querySelector("[data-ss-minitext]").textContent = "This sale has ended.";
+    }
+  }
+  tick(); timer = setInterval(tick, 1000);
+
+  /* show the compact sticky bar once the big one has scrolled out of view */
+  function toggle(on){
+    mini.classList.toggle("is-on", on);
+    mini.setAttribute("aria-hidden", on ? "false" : "true");
+    var a = mini.querySelector(".ss-mini-cta"); if (a) a.tabIndex = on ? 0 : -1;
+  }
+  if ("IntersectionObserver" in window) {
+    new IntersectionObserver(function(e){ toggle(!e[0].isIntersecting); }, { threshold: 0 }).observe(bar);
+  } else {
+    window.addEventListener("scroll", function(){ toggle(bar.getBoundingClientRect().bottom < 0); }, { passive: true });
+  }
+})();
+</script>
+<!-- ===================== ANNOUNCEMENT BAR (copy to here) ===================== -->
+
+<!-- Placeholder sales page so you can see the bar in context -->
+<main class="demo">
+  <div class="demo-hero">
+    <div>
+      <p class="eyebrow">For SLPs running AAC evaluations</p>
+      <h1>The AAC Assessment Hub</h1>
+      <p>This is a stand-in for the real sales page. Scroll down: the big announcement bar slides out of view and a slim sticky version takes over at the top of the screen, so the countdown stays in sight the whole way down.</p>
+      <p><a class="btn btn--primary" id="buy" href="#buy" style="display:inline-flex;min-height:48px;align-items:center;padding:12px 28px;border-radius:999px;background:var(--plum-700);color:var(--cream-50);font-weight:700;text-decoration:none">get the hub</a></p>
+    </div>
+    <div class="demo-block" aria-hidden="true"></div>
+  </div>
+
+  <div class="demo-section demo-card" aria-hidden="true">
+    <div class="demo-ph"></div><div class="demo-ph"></div><div class="demo-ph short"></div>
+    <div class="demo-ph"></div><div class="demo-ph short"></div>
+  </div>
+  <div class="demo-section demo-hero" aria-hidden="true">
+    <div class="demo-block"></div>
+    <div class="demo-card"><div class="demo-ph"></div><div class="demo-ph"></div><div class="demo-ph short"></div><div class="demo-ph"></div></div>
+  </div>
+  <div class="demo-section demo-card" aria-hidden="true">
+    <div class="demo-ph"></div><div class="demo-ph short"></div><div class="demo-ph"></div><div class="demo-ph"></div><div class="demo-ph short"></div>
+  </div>
+
+  <div class="demo-note">
+    <strong>How the timer works in this sample:</strong> it counts down 24 hours from your first visit and remembers that deadline on this device, so refreshing doesn't restart it. Add <code>?reset=1</code> to the address to start a fresh 24 hours. When it hits zero, the clocks and buttons hide and the bar says the sale has ended.
+  </div>
+</main>
+
+</body>
+</html>
