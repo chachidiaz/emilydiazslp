@@ -21,15 +21,15 @@
   header{padding:28px 0 0;text-align:center}
   header img{height:84px;width:auto}
 
-  .hero{padding:48px 0 var(--section-y);text-align:center}
+  .hero{--overlap:clamp(64px,14vw,200px);padding:48px 0 0;text-align:center}
   .hero h1{margin:12px auto 0;max-width:20ch;color:var(--text-heading);font-size:clamp(36px,5vw,56px);line-height:1.1;font-weight:700;letter-spacing:-.01em}
   .hero .script{display:block;margin-top:8px;color:var(--rose-500);font-size:clamp(40px,5.5vw,64px);line-height:.95}
   .hero p{margin:20px auto 0;max-width:58ch;font-size:19px}
 
-  .video{margin:40px auto 0;max-width:960px;background:var(--white);border-radius:var(--radius-xl);padding:12px;box-shadow:var(--shadow-lg)}
+  .video{position:relative;z-index:1;margin:40px auto calc(-1 * var(--overlap));max-width:960px;background:var(--white);border-radius:var(--radius-xl);padding:12px;box-shadow:var(--shadow-lg)}
   .video video{display:block;width:100%;aspect-ratio:16/9;height:auto;background:var(--plum-900);border-radius:var(--radius-lg)}
 
-  .hub{background:var(--blush-100);padding:var(--section-y) 0;text-align:center}
+  .hub{background:var(--blush-100);padding:calc(clamp(64px,14vw,200px) + var(--section-y)) 0 var(--section-y);text-align:center}
   .hub .script{display:block;color:var(--plum-700);font-size:clamp(40px,5.5vw,64px);line-height:.95}
   .hub h2{margin:12px auto 0;color:var(--text-heading);font-size:clamp(30px,4vw,44px);line-height:1.15;font-weight:700}
   .hub p{margin:16px auto 0;max-width:58ch;font-size:19px}
