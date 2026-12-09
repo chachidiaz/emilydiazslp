@@ -6,14 +6,14 @@
 <meta name="lab-published" content="2026-12-09">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Create it with Claude, Part 1: Design system</title>
-<meta name="claude:search" content="A step-by-step walkthrough for setting up a design system in Claude before making a course, PDF or lead magnet. Each of five steps shows screenshots from a recorded video with short instructions: build a simple brand board in Canva with six color circles and three free Google Fonts, download it as a PNG, and upload it to Claude's Design System with a starter prompt. Bold paper, flame and chartreuse poster-style layout with a step list, progress checkmarks, zoomable screenshots and a copyable prompt.">
+<meta name="claude:search" content="A step-by-step walkthrough for setting up a design system in Claude before making a course, PDF or lead magnet. Each of five steps shows screenshots with short instructions: build a simple brand board in Canva with six color circles and three free Google Fonts, download it as a PNG, and upload it to Claude's Design System with a starter prompt. Bold paper, flame and chartreuse poster-style layout with a step list, progress checkmarks, zoomable screenshots and a copyable prompt.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@700&family=Poppins:wght@400;500;700&display=swap" rel="stylesheet">
 <style>
 /* VOICE: a warm peer walking you through it, one step at a time.
    IDEA: a recipe card stack: the screenshot is the step, the words sit beside it.
-   PICTURE: the real frame from the video, large, zoomable; the palette board as the finish.
+   PICTURE: the real screenshot, large, zoomable; the palette board as the finish.
    COLOUR and TYPE: brand plum + rose on cream, Poppins, one script accent line.
    LAYOUT: step rail left, screenshot + instructions right; stacks on phones. */
 @font-face{font-family:"OL Script";src:url(script.otf) format("opentype");font-display:swap}
@@ -249,7 +249,7 @@ n.addEventListener('keydown',e=>{if(e.key!=='Tab')return;const f=[...n.querySele
       <h1>Set up your design system in Claude</h1>
       <span class="script">start with a brand board.</span>
       <p>Before you hand Claude your course, PDF or lead magnet, give it a design system to work from. Here's how I build a simple brand board in Canva (colors and fonts) and turn it into a design system in Claude, so everything you make after this matches.</p>
-      <div class="meta"><span class="lvtag beg">Beginner</span><span>About 6 minutes of video</span><span>Tools: Claude, Canva, Pinterest, Google Fonts</span></div>
+      <div class="meta"><span class="lvtag beg">Beginner</span><span>Tools: Claude, Canva, Pinterest, Google Fonts</span></div>
     </div>
     <div class="prog" aria-live="polite"><div class="ci-stamp" aria-hidden="true"><svg viewBox="0 0 100 100"><path d="M52 4 C 22 3, 4 26, 5 52 C 6 80, 30 97, 54 95 C 80 93, 97 72, 95 46 C 93 22, 72 5, 44 7"/></svg><span>made<br>with<br>claude</span></div>
       <b id="progTxt">0 of 5 steps done</b>
@@ -265,7 +265,7 @@ n.addEventListener('keydown',e=>{if(e.key!=='Tab')return;const f=[...n.querySele
   <section class="panel" id="panel" aria-live="polite"></section>
 </main>
 
-<footer><div class="wrap">Screenshots are from the Part 1 walkthrough video. Next up: <a href="/artifacts/create-it-with-claude/part-2/">Part 2, from design system to your first PDF</a>.</div></footer>
+<footer><div class="wrap">Next up: <a href="/artifacts/create-it-with-claude/part-2/">Part 2, from design system to your first PDF</a>.</div></footer>
 
 <div class="lb" id="lb" role="dialog" aria-modal="true" aria-label="Screenshot, full size"><img id="lbImg" alt=""></div>
 <div class="toast" id="toast" role="status"></div>
@@ -298,7 +298,7 @@ function renderPanel(){
   let x=`<button class="shot" id="shot" aria-label="View screenshot full size"><img src="${sh[0]}" alt="${esc(sh[1])}"><span class="zoom">Click to zoom</span></button>`;
   if(s.shots.length>1)x+=`<div class="thumbs">${s.shots.map((h,j)=>`<button data-s="${j}" aria-pressed="${j===shot}"><img src="${h[0]}" alt=""><small>${esc(h[1])}</small></button>`).join("")}</div>`;
   x+=`<div class="body"><div class="eyebrow">${esc(s.eye)}</div><h2>${esc(s.t)}</h2><p>${esc(s.p)}</p><ul class="todo">${s.todo.map(t=>`<li>${esc(t)}</li>`).join("")}</ul>`;
-  if(s.swatches)x+=`<p style="font-size:14px;color:var(--muted);margin-bottom:8px">The palette from the video (approximate, sampled from the screenshots). Click a swatch to copy its hex code.</p><div class="swatches">${PAL.map(([h,n])=>`<button class="sw" data-hex="${h}"><i style="background:${h}"></i><span>${n} · ${h}</span></button>`).join("")}</div>`;
+  if(s.swatches)x+=`<p style="font-size:14px;color:var(--muted);margin-bottom:8px">The palette from my example (approximate, sampled from the screenshots). Click a swatch to copy its hex code.</p><div class="swatches">${PAL.map(([h,n])=>`<button class="sw" data-hex="${h}"><i style="background:${h}"></i><span>${n} · ${h}</span></button>`).join("")}</div>`;
   if(s.fonts)x+=`<div class="fonts">${FONTS.map(([r,n,f,w])=>`<div><span style="font-family:${f};font-weight:${w};font-size:${r==="Body"?17:r==="Headline"?26:20}px;color:var(--head)">${n}</span><em>${r}</em></div>`).join("")}</div>`;
   if(s.tip)x+=`<p class="tip">${s.tip}</p>`;
   if(s.prompt)x+=`<div class="prompt" id="promptTxt">${esc(s.prompt)}</div><p><button class="btn out" id="copyPrompt">Copy the Prompt</button></p>`;
