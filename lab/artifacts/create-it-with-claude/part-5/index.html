@@ -1,0 +1,339 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="lab-id" content="ART-006">
+<meta name="lab-published" content="2026-12-09">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Create it with Claude, Part 5: Publish</title>
+<meta name="claude:search" content="Part 5 of a step-by-step walkthrough for designing with Claude: publish your design to the web with static.app. Export the artifact as a standalone HTML file, zip it, sign up for static.app, upload the ZIP, name the site, set the home page and pick a free web address. Twelve steps with screenshots and checkmarks in a bold paper, flame and chartreuse poster-style layout.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@700&family=Poppins:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: a warm peer walking you through it, one step at a time.
+   IDEA: a recipe card stack: the screenshot is the step, the words sit beside it.
+   PICTURE: the real frame from the video, large, zoomable; the palette board as the finish.
+   COLOUR and TYPE: brand plum + rose on cream, Poppins, one script accent line.
+   LAYOUT: step rail left, screenshot + instructions right; stacks on phones. */
+@font-face{font-family:"OL Script";src:url(script.otf) format("opentype");font-display:swap}
+:root{color-scheme:light dark;
+--bg:light-dark(#FFFBFD,#2A1A23);--card:light-dark(#FFFFFF,#3A2532);--ink:light-dark(#5A4A53,#EEDFE7);
+--head:light-dark(#743E5A,#F6D9E7);--rose:light-dark(#C45B8F,#E99CC2);--tint:light-dark(#F6D9E7,#4A2E3D);
+--line:light-dark(#E7DEE3,#55394A);--muted:light-dark(#8B7C84,#BFA9B5);--plum:#743E5A;
+--shadow:0 6px 24px light-dark(rgba(74,39,57,.10),rgba(0,0,0,.35))}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.75 Poppins,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{color:var(--head);font-weight:700;line-height:1.1;text-wrap:balance;margin:0}
+a{color:var(--rose)}
+.wrap{max-width:1240px;margin:0 auto;padding:0 max(4vw,16px)}
+header.top{padding:28px 0 8px}
+.brandrow{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap}
+.logo{height:46px;width:auto}
+:root[data-theme=dark] .logo{filter:brightness(0) invert(1)}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]) .logo{filter:brightness(0) invert(1)}}
+.part{font-size:13px;font-weight:700;color:var(--rose);background:var(--tint);padding:6px 14px;border-radius:999px}
+.hero{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:32px;align-items:end;padding:28px 0 32px}
+.hero h1{font-size:clamp(32px,4.4vw,50px)}
+.script{font-family:"OL Script",cursive;color:var(--rose);font-size:clamp(40px,5vw,56px);line-height:.95;display:block;margin-top:10px;font-weight:400}
+.hero p{margin:14px 0 0;max-width:60ch}
+.meta{display:flex;gap:10px;flex-wrap:wrap;margin-top:16px;font-size:14px}
+.meta span{background:var(--card);box-shadow:var(--shadow);padding:6px 14px;border-radius:999px}
+.prog{background:var(--card);border-radius:20px;box-shadow:var(--shadow);padding:20px 22px}
+.prog b{color:var(--head)}
+.bar{height:10px;background:var(--tint);border-radius:999px;margin-top:10px;overflow:hidden}
+.bar i{display:block;height:100%;width:0;background:var(--rose);border-radius:999px;transition:width .3s cubic-bezier(.22,.61,.36,1)}
+.main{display:grid;grid-template-columns:280px minmax(0,1fr);gap:28px;padding-bottom:64px;align-items:start}
+nav.rail{position:sticky;top:16px;display:flex;flex-direction:column;gap:6px}
+.sbtn{all:unset;box-sizing:border-box;display:flex;gap:12px;align-items:center;padding:10px 14px;border-radius:14px;cursor:pointer;min-height:44px;font-size:14px;line-height:1.35;color:var(--ink)}
+.sbtn:hover{background:var(--tint)}
+.sbtn:focus-visible{outline:2px solid var(--rose);outline-offset:2px}
+.sbtn[aria-current=step]{background:var(--card);box-shadow:var(--shadow);color:var(--head);font-weight:700}
+.num{flex:none;width:30px;height:30px;border-radius:50%;display:grid;place-items:center;font-size:13px;font-weight:700;background:var(--tint);color:var(--head)}
+.sbtn[aria-current=step] .num{background:var(--plum);color:#fff}
+.sbtn.done .num{background:var(--rose);color:#fff}
+.panel{background:var(--card);border-radius:20px;box-shadow:var(--shadow);overflow:hidden}
+.shot{display:block;width:100%;border:0;padding:0;background:var(--tint);cursor:zoom-in;position:relative}
+.shot img{display:block;width:100%;height:auto;max-height:620px;object-fit:contain;margin:0 auto}
+.shot .zoom{position:absolute;right:12px;bottom:12px;background:rgba(46,32,40,.8);color:#fff;font-size:12px;padding:4px 12px;border-radius:999px}
+.thumbs{display:flex;gap:10px;padding:12px 16px 0;overflow-x:auto}
+.thumbs button{all:unset;flex:none;cursor:pointer;border-radius:10px;overflow:hidden;width:120px;outline:2px solid transparent;outline-offset:2px;opacity:.7}
+.thumbs button[aria-pressed=true]{outline-color:var(--rose);opacity:1}
+.thumbs button:focus-visible{outline-color:var(--head)}
+.thumbs img{display:block;width:100%;height:76px;object-fit:cover;object-position:top}
+.thumbs small{display:block;font-size:12px;padding:4px 2px;color:var(--muted);line-height:1.3}
+.body{padding:24px clamp(18px,3vw,36px) 28px}
+.eyebrow{font-size:12px;font-weight:700;color:var(--rose);letter-spacing:.16em;text-transform:uppercase}
+.body h2{font-size:clamp(26px,3vw,34px);margin:6px 0 10px}
+.body p{margin:0 0 14px;max-width:68ch}
+.todo{list-style:none;padding:0;margin:0 0 16px;display:grid;gap:8px}
+.todo li{display:flex;gap:10px;align-items:flex-start}
+.todo li::before{content:"";flex:none;width:8px;height:8px;border-radius:50%;background:var(--rose);margin-top:10px}
+.tip{background:var(--tint);border-radius:14px;padding:14px 18px;font-size:15px;margin:0 0 18px}
+.tip b{color:var(--head)}
+.swatches{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:10px;margin:0 0 18px}
+.sw{all:unset;cursor:pointer;border-radius:14px;overflow:hidden;background:var(--bg);border:1px solid var(--line);font-size:13px}
+.sw:focus-visible{outline:2px solid var(--rose)}
+.sw i{display:block;height:56px}
+.sw span{display:block;padding:6px 10px;white-space:nowrap;line-height:1.4}.sw span b{display:block;font-weight:500}
+@media(max-width:700px){.swatches{grid-template-columns:repeat(3,minmax(0,1fr))}}
+.fonts{display:grid;gap:8px;margin:0 0 18px}
+.fonts div{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;align-items:baseline;border-bottom:1px solid var(--line);padding:6px 0}
+.fonts em{font-style:normal;font-size:13px;color:var(--muted)}
+.prompt{background:var(--bg);border:1px solid var(--line);border-radius:14px;padding:16px 18px;margin:0 0 12px;font-size:15px}
+.actions{display:flex;gap:10px;flex-wrap:wrap;align-items:center;justify-content:space-between;border-top:1px solid var(--line);padding:16px clamp(18px,3vw,36px)}
+.btn{all:unset;box-sizing:border-box;cursor:pointer;min-height:44px;padding:10px 22px;border-radius:999px;font-weight:700;font-size:15px;display:inline-flex;align-items:center;gap:8px;transition:background .2s}
+.btn:focus-visible{outline:2px solid var(--rose);outline-offset:2px}
+.btn.pri{background:var(--plum);color:#fff}.btn.pri:hover{background:#4A2739}
+.btn.out{border:2px solid var(--head);color:var(--head)}.btn.out:hover{background:var(--tint)}
+.btn[disabled]{opacity:.4;pointer-events:none}
+.check{display:flex;align-items:center;gap:10px;cursor:pointer;font-size:15px;min-height:44px}
+.check input{width:20px;height:20px;accent-color:var(--rose)}
+.nav2{display:flex;gap:10px}
+.lb{position:fixed;inset:0;background:rgba(20,12,16,.88);display:none;place-items:center;padding:16px;z-index:9;cursor:zoom-out}
+.lb.on{display:grid}
+.lb img{max-width:100%;max-height:92vh;border-radius:12px}
+.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--plum);color:#fff;padding:8px 18px;border-radius:999px;font-size:14px;opacity:0;transition:opacity .2s;pointer-events:none}
+.toast.on{opacity:1}
+footer{border-top:1px solid var(--line);padding:24px 0 40px;font-size:14px;color:var(--muted)}
+@media(max-width:900px){.main{grid-template-columns:minmax(0,1fr)}nav.rail{position:static;flex-direction:row;overflow-x:auto;padding-bottom:4px}.sbtn{flex:none}.sbtn .lbl{display:none}.sbtn[aria-current=step] .lbl{display:inline}.hero{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:600px){.thumbs button{width:96px}.actions{flex-direction:column;align-items:stretch}.nav2 .btn{flex:1;justify-content:center}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+<style id="lvcss">.meta span.lvtag,.lvtag{background:#d0cf53!important;border:2px solid #16110f!important;padding:7px 10px!important}.meta span.lvtag.int,.lvtag.int{background:#ff4d03!important}</style>
+<style id="ci">
+@font-face{font-family:"OL Script";src:url(../assets/fonts/Overshoot.otf) format("opentype");font-display:swap}
+@font-face{font-family:"MADE Tommy Soft";src:url(../assets/fonts/MADETommySoft-Thin.otf) format("opentype");font-weight:100;font-display:swap}
+@font-face{font-family:"MADE Tommy Soft";src:url(../assets/fonts/MADETommySoft-Regular.otf) format("opentype");font-weight:400;font-display:swap}
+@font-face{font-family:"MADE Tommy Soft";src:url(../assets/fonts/MADETommySoft-ExtraBold.otf) format("opentype");font-weight:800;font-display:swap}
+@font-face{font-family:"Overshoot";src:url(../assets/fonts/Overshoot.otf) format("opentype");font-weight:400;font-display:swap}
+:root{color-scheme:light;--paper:#fffaf2;--cink:#16110f;--cmuted:#5c514b;--flame:#ff4d03;--chart:#d0cf53;--blush:#f7b6b5;--sky:#cee9f6;
+--berry:#991649;--blusht:#eedde2;--chartt:#ecebbe;--block:8px 8px 0 0 #16110f;--sans:"MADE Tommy Soft",system-ui,sans-serif;--script:"Overshoot",cursive;
+--bg:#fffaf2;--card:#fffaf2;--ink:#16110f;--head:#16110f;--rose:#991649;--tint:#ecebbe;--line:#16110f;--muted:#5c514b;--plum:#991649;--shadow:none}
+body{background:var(--paper);color:var(--cink);font:400 17px/27px var(--sans);font-synthesis:none;-webkit-font-smoothing:antialiased}
+h1,h2,h3{font-family:var(--sans);font-weight:800;color:var(--cink);letter-spacing:-.01em}
+strong,b{font-weight:800}
+a{color:var(--berry);text-underline-offset:3px}a:hover{color:var(--cink)}
+:focus-visible{outline:3px solid var(--berry)!important;outline-offset:3px!important}
+.logo{height:auto!important;width:min(300px,62vw)!important;filter:none!important;display:block}
+header.top,body>header{padding-top:28px}
+.brandrow{align-items:center!important}
+a.part{background:var(--chart)!important;color:var(--cink)!important;font:800 12px/1 var(--sans)!important;letter-spacing:.14em;text-transform:uppercase;padding:9px 12px!important;border-radius:2px!important;text-decoration:none}
+a.part:hover{background:var(--cink)!important;color:var(--paper)!important}
+.ci-poster{position:relative;margin:40px 0 8px;padding:6px 0 26px;text-align:center}
+.ci-wall{margin:0;font:800 clamp(64px,12.5vw,170px)/.86 var(--sans);text-transform:uppercase;letter-spacing:-.02em;color:var(--chartt);text-wrap:balance}
+.ci-poster.b .ci-wall{color:var(--blusht)}
+.ci-sig{position:absolute;left:0;right:0;top:50%;margin:0;transform:translateY(-58%) rotate(-4deg);font:400 clamp(46px,8vw,108px)/1 var(--script);color:var(--cink)}
+.ci-sig span{position:relative;display:inline-block}
+.ci-sparks,.ci-bolts{position:absolute;width:clamp(34px,4.6vw,58px);height:auto;fill:none;stroke:var(--cink);stroke-width:4;stroke-linecap:round;stroke-linejoin:round}
+.ci-sparks{left:-.7em;top:-.35em;transform:rotate(-12deg) scale(-1,1)}
+.ci-bolts{right:-.9em;bottom:-.15em}
+.ci-zig{position:absolute;left:50%;bottom:0;width:min(46%,380px);height:16px;transform:translateX(-50%) rotate(-2deg);fill:none;stroke:var(--cink);stroke-width:4;stroke-linecap:round;stroke-linejoin:round}
+.ci-zig path{vector-effect:non-scaling-stroke}
+.script{display:none!important}
+.hero{gap:56px!important;padding:32px 0 56px!important;align-items:start!important}
+.hero h1{font-size:clamp(34px,4.4vw,56px)!important;line-height:.95!important;text-transform:uppercase;letter-spacing:-.01em}
+.hero p{font-size:clamp(17px,1.6vw,22px);line-height:1.45;margin-top:20px!important}
+.meta{gap:8px!important;margin-top:22px!important}
+.meta span{background:var(--sky)!important;color:var(--cink)!important;box-shadow:none!important;border:0!important;font:800 12px/1 var(--sans)!important;letter-spacing:.12em;text-transform:uppercase;padding:9px 12px!important;border-radius:2px!important}
+.prog,.how{position:relative;background:var(--chart)!important;color:var(--cink)!important;border:2px solid var(--cink)!important;box-shadow:none!important;border-radius:0!important;padding:34px 30px 28px!important;margin-top:8px}
+.prog b,.how>b{font:800 28px/1.05 var(--sans)!important;color:var(--cink)!important;display:block;text-transform:uppercase}
+.prog p{color:var(--cink)}
+.how ol{font-size:16px!important;gap:8px!important;margin-top:14px!important;color:var(--cink)}
+.how ol b{color:var(--cink)!important}
+.bar{height:14px!important;background:var(--paper)!important;border:2px solid var(--cink);border-radius:0!important;margin-top:16px!important}
+.bar i{background:var(--cink)!important;border-radius:0!important}
+.ci-stamp{position:absolute;top:-52px;right:-26px;width:108px;height:108px;display:grid;place-items:center;transform:rotate(-10deg);background:var(--paper);border-radius:50%}
+.ci-stamp svg{position:absolute;inset:0;width:100%;height:100%;fill:none;stroke:var(--cink);stroke-width:4;stroke-linecap:round}
+.ci-stamp span{font:800 11px/1.15 var(--sans);letter-spacing:.14em;text-transform:uppercase;text-align:center;color:var(--cink)}
+.eyebrow{font:800 12px/1.3 var(--sans)!important;color:var(--cmuted)!important;letter-spacing:.14em!important;text-transform:uppercase!important}
+.btn{font:800 12px/1.2 var(--sans)!important;letter-spacing:.14em!important;text-transform:uppercase;min-height:48px!important;border-radius:0!important;border:2px solid var(--cink)!important;padding:12px 22px!important;box-shadow:none!important;transition:transform .15s ease,box-shadow .15s ease!important}
+.btn:hover:not([disabled]){transform:translate(-3px,-3px);box-shadow:var(--block)!important}
+.btn.pri,a.btn{background:var(--flame)!important;color:var(--cink)!important}
+.btn.out{background:var(--paper)!important;color:var(--cink)!important}
+.btn[disabled]{opacity:.45}
+.check input,.opts input,.checks input{accent-color:var(--cink)!important}
+.tip{background:var(--chartt)!important;border-radius:0!important;padding:18px 22px!important;color:var(--cink)!important;border:0!important}
+.tip b{color:var(--cink)!important}
+.prompt{background:var(--paper)!important;border:1px solid var(--cink)!important;border-radius:0!important;color:var(--cink)}
+.toast{background:var(--cink)!important;color:var(--paper)!important;font:800 13px var(--sans)!important;letter-spacing:.1em;text-transform:uppercase;border-radius:0!important}
+footer{border:0!important;background:var(--berry)!important;color:var(--paper)!important;padding:56px 0 64px!important;font-size:17px!important;margin-top:24px}
+footer a{color:var(--paper)!important;font-weight:800}
+.lb{background:rgba(22,17,15,.92)!important}
+@media(max-width:900px){.ci-stamp{width:88px;height:88px;top:-40px;right:-8px}.ci-stamp span{font-size:9px}}
+
+.main{gap:40px!important;padding-bottom:104px!important}
+nav.rail{gap:4px!important}
+.sbtn{font:400 15px/1.35 var(--sans)!important;border-radius:0!important;padding:10px 12px!important;color:var(--cink)!important;border:2px solid transparent}
+.sbtn:hover{background:var(--chartt)!important}
+.sbtn[aria-current=step]{background:var(--paper)!important;border-color:var(--cink)!important;box-shadow:none!important;font-weight:800!important}
+.num{width:38px!important;height:38px!important;border-radius:0!important;font:800 16px/1 var(--sans)!important;background:var(--paper)!important;color:var(--cink)!important;border:2px solid var(--cink)}
+.sbtn[aria-current=step] .num{background:var(--flame)!important;color:var(--cink)!important}
+.sbtn.done .num{background:var(--chart)!important;color:var(--cink)!important}
+.panel{border-radius:0!important;box-shadow:none!important;background:var(--paper)!important;border:2px solid var(--cink)}
+.shot{background:var(--sky)!important;padding:clamp(12px,2.4vw,28px)!important;border-bottom:2px solid var(--cink)!important}
+.shot img{border:2px solid var(--cink);border-radius:0}
+.shot .zoom{background:var(--paper)!important;color:var(--cink)!important;font:800 11px var(--sans)!important;letter-spacing:.14em;text-transform:uppercase;border:2px solid var(--cink);border-radius:0!important;padding:7px 12px!important;right:20px!important;bottom:20px!important}
+.thumbs{padding:16px 20px 0!important}
+.thumbs button{border-radius:0!important;opacity:.7;border:2px solid var(--cink)}
+.thumbs button[aria-pressed=true]{outline:3px solid var(--flame)!important;opacity:1}
+.thumbs small{color:var(--cmuted)!important;font-size:13px!important;padding:5px 6px!important}
+.body{padding:32px clamp(20px,3.4vw,48px) 32px!important}
+.body h2{font-size:clamp(30px,3.6vw,48px)!important;line-height:1.02!important;margin:10px 0 16px!important}
+.todo{gap:10px!important;margin-bottom:22px!important}
+.todo li::before{width:10px!important;height:10px!important;border-radius:0!important;margin-top:9px!important;background:var(--flame)!important}
+.fonts div,.sw{border-color:var(--cink)!important}
+.sw{border-radius:0!important;background:var(--paper)!important}
+.actions{border-top:1px solid var(--cink)!important;padding:20px clamp(20px,3.4vw,48px)!important}
+</style>
+<!-- Google tag (gtag.js) -->
+<script async src="https://www.googletagmanager.com/gtag/js?id=G-JVTDYG6V1B"></script>
+<script>
+  window.dataLayer = window.dataLayer || [];
+  function gtag(){dataLayer.push(arguments);}
+  gtag('js', new Date());
+  gtag('config', 'G-JVTDYG6V1B');
+</script>
+</head>
+<body>
+<!--series-nav--><style>
+.ham{position:fixed;top:16px;right:16px;z-index:60;width:52px;height:52px;display:grid;place-items:center;background:#16110f;border:2px solid #16110f;border-radius:0;cursor:pointer;padding:0;transition:transform .15s ease,box-shadow .15s ease}
+.ham:hover{transform:translate(-3px,-3px);box-shadow:6px 6px 0 0 #ff4d03}
+.ham:focus-visible,.sclose:focus-visible,.series a:focus-visible{outline:3px solid #991649;outline-offset:3px}
+.ham span,.ham span::before,.ham span::after{display:block;width:24px;height:3px;background:#fffaf2;position:relative}
+.ham span::before,.ham span::after{content:"";position:absolute;left:0}
+.ham span::before{top:-8px}.ham span::after{top:8px}
+.sback{position:fixed;inset:0;z-index:70;background:rgba(22,17,15,.55);opacity:0;visibility:hidden;transition:opacity .3s ease,visibility .3s}
+.series{position:fixed;top:0;right:0;bottom:0;z-index:80;width:min(400px,88vw);background:#fffaf2;color:#16110f;border-left:2px solid #16110f;display:flex;flex-direction:column;padding:22px 26px 28px;overflow-y:auto;transform:translateX(100%);visibility:hidden;transition:transform .35s cubic-bezier(.22,.61,.36,1),visibility .35s;font-family:"MADE Tommy Soft",system-ui,sans-serif}
+body.snav-open .series{transform:none;visibility:visible}
+body.snav-open .sback{opacity:1;visibility:visible}
+body.snav-open{overflow:hidden}
+.shead{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:22px}
+.shead b{font:400 34px/1 "Overshoot",cursive;transform:rotate(-3deg);display:inline-block}
+.sclose{width:44px;height:44px;flex:none;background:#fffaf2;border:2px solid #16110f;cursor:pointer;display:grid;place-items:center;padding:0}
+.sclose svg{width:18px;height:18px;stroke:#16110f;stroke-width:3;stroke-linecap:round;fill:none}
+.sclose:hover{background:#d0cf53}
+.series ul{list-style:none;margin:0;padding:0;display:flex;flex-direction:column}
+.series li{border-top:1px solid #16110f}.series li.sgrp{border:0;padding:22px 0 8px;font:800 11px/1 "MADE Tommy Soft",system-ui,sans-serif;letter-spacing:.16em;text-transform:uppercase;color:#5c514b}.series li.sgrp+li{border-top:1px solid #16110f}.series li:last-child{border-bottom:1px solid #16110f}
+.series a{display:flex;align-items:center;min-height:54px;padding:8px 12px;color:#16110f;text-decoration:none;font:800 14px/1.25 "MADE Tommy Soft",system-ui,sans-serif;letter-spacing:.12em;text-transform:uppercase}
+.series a:hover{background:#ecebbe;color:#16110f}
+.series a[aria-current=page]{background:#ff4d03}
+.series .sfoot{margin-top:auto;padding-top:22px;font:800 11px/1.4 "MADE Tommy Soft",system-ui,sans-serif;letter-spacing:.14em;text-transform:uppercase;color:#5c514b}
+@media(prefers-reduced-motion:reduce){.series,.sback,.ham{transition:none}}
+</style><button class="ham" type="button" aria-label="Open the series menu" aria-expanded="false" aria-controls="snav"><span></span></button><div class="sback" aria-hidden="true"></div><nav class="series" id="snav" aria-label="Create it with Claude series"><div class="shead"><b>create it with claude.</b><button class="sclose" type="button" aria-label="Close the menu"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 4 L16 16M16 4 L4 16"/></svg></button></div><ul><li><a href="/artifacts/create-it-with-claude/">All parts</a></li><li class="sgrp">Beginner</li><li><a href="/artifacts/create-it-with-claude/part-1/">Part 1 · Design system</a></li><li><a href="/artifacts/create-it-with-claude/part-2/">Part 2 · First PDF</a></li><li><a href="/artifacts/create-it-with-claude/part-3/">Part 3 · Revise</a></li><li class="sgrp">Intermediate</li><li><a href="/artifacts/create-it-with-claude/part-4/">Part 4 · Interactive kit</a></li><li><a aria-current="page" tabindex="0">Part 5 · Publish</a></li><li><a href="/artifacts/create-it-with-claude/13-styles/">Bonus · 13 styles</a></li><li><a href="/artifacts/create-it-with-claude/level-up/">Bonus · Level up</a></li></ul></nav><script>{const b=document.querySelector('.ham'),n=document.getElementById('snav'),c=n.querySelector('.sclose'),bk=document.querySelector('.sback');
+const set=o=>{document.body.classList.toggle('snav-open',o);b.setAttribute('aria-expanded',o);n.inert=!o;if(o)setTimeout(()=>(n.querySelector('[aria-current]')||c).focus(),50);else b.focus()};
+n.inert=true;b.onclick=()=>set(true);c.onclick=()=>set(false);bk.onclick=()=>set(false);
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&document.body.classList.contains('snav-open'))set(false)});
+n.addEventListener('keydown',e=>{if(e.key!=='Tab')return;const f=[...n.querySelectorAll('button,a[href],a[aria-current]')];const a=f[0],z=f[f.length-1];if(e.shiftKey&&document.activeElement===a){e.preventDefault();z.focus()}else if(!e.shiftKey&&document.activeElement===z){e.preventDefault();a.focus()}})}</script><!--/series-nav-->
+
+
+
+
+
+
+<header class="top"><div class="wrap">
+  <div class="brandrow">
+    <img class="logo" src="../assets/ci-logo.png" alt="Create it with Claude">
+    <a class="part" href="/artifacts/create-it-with-claude/" style="text-decoration:none">Part 5 · see all parts</a>
+  </div>
+  
+  
+  
+  
+  
+  
+  
+  <div class="ci-poster c" aria-hidden="true"><div class="ci-wall">Publish it</div><div class="ci-sig"><span><svg class="ci-sparks" viewBox="0 0 60 60" aria-hidden="true"><path d="M6 42 L 30 47"/><path d="M14 16 L 34 36"/><path d="M38 4 L 43 32"/></svg>share it with a link.<svg class="ci-bolts" viewBox="0 0 60 60" aria-hidden="true"><path d="M8 6 L 20 22 L 15 23 L 26 36"/><path d="M40 2 L 42 15 L 37 15 L 41 28"/><path d="M2 50 L 18 50 L 14 45 L 30 49"/></svg></span></div><svg class="ci-zig" viewBox="0 0 240 14" preserveAspectRatio="none" aria-hidden="true"><path d="M2 10 L10 3 L18 11 L26 3 L34 11 L42 3 L50 11 L58 3 L66 11 L74 3 L82 11 L90 3 L98 11 L106 3 L114 11 L122 3 L130 11 L138 3 L146 11 L154 3 L162 11 L170 3 L178 11 L186 3 L194 11 L202 3 L210 11 L218 3 L226 11 L238 5"/></svg></div>
+  <div class="hero">
+    <div>
+      <h1>Publish your design to the web</h1>
+      <span class="script">share it with a link.</span>
+      <p>Your interactive kit lives in Claude right now. Here's how to put it on the web with static.app: sign up for a free account, upload the standalone HTML file you exported, and get a link anyone can open.</p>
+      <div class="meta"><span class="lvtag int">Intermediate</span><span>About 2 minutes of video</span><span>Tools: Claude, static.app</span></div>
+    </div>
+    <div class="prog" aria-live="polite"><div class="ci-stamp" aria-hidden="true"><svg viewBox="0 0 100 100"><path d="M52 4 C 22 3, 4 26, 5 52 C 6 80, 30 97, 54 95 C 80 93, 97 72, 95 46 C 93 22, 72 5, 44 7"/></svg><span>made<br>with<br>claude</span></div>
+      <b id="progTxt">0 of 6 steps done</b>
+      <div class="bar"><i id="progBar"></i></div>
+      <p style="margin:10px 0 0;font-size:14px">Tick each step off as you go. Use the arrow keys to move between steps, and click any screenshot to see it full size.</p>
+    </div>
+  </div>
+</div></header>
+
+
+<main class="wrap main">
+  <nav class="rail" id="rail" aria-label="Steps"></nav>
+  <section class="panel" id="panel" aria-live="polite"></section>
+</main>
+
+<footer><div class="wrap">Steps 4 to 6 follow the walkthrough video. The sign-up screenshots in step 3 are from the <a href="https://help.static.app">Static.app help center</a>. Need the HTML file? <a href="/artifacts/create-it-with-claude/part-4/">Go back to Part 4</a>. Bonus: <a href="/artifacts/create-it-with-claude/13-styles/">try your design in 13 new styles</a>.</div></footer>
+
+<div class="lb" id="lb" role="dialog" aria-modal="true" aria-label="Screenshot, full size"><img id="lbImg" alt=""></div>
+<div class="toast" id="toast" role="status"></div>
+
+<script>
+{
+const STEPS=[
+{"id":"export","t":"Export your artifact and zip it","eye":"Step 1 · Claude + your computer","shots":[["img/00-export.jpg","The Share menu, Export tab, with HTML standalone webpage"],["img/01-zip.jpg","One HTML file compressed into one ZIP file"]],"p":"Start with the artifact you built in Part 4. Open Share, go to the Export tab and choose HTML (Standalone webpage). Claude saves one .html file with everything packed inside. Static.app uploads ZIP archives, not loose HTML files, so right-click the file and compress it.","todo":["Click Share in the top right of your artifact","Open the Export tab","Choose HTML (Standalone webpage)","Find the .html file in your Downloads folder","Mac: right-click the .html file and choose Compress","Windows: right-click the .html file, then Send to, then Compressed (zipped) folder","Check you now have a file ending in .zip"]},
+{"id":"home","t":"Go to static.app and pick a plan","eye":"Step 2 · static.app","shots":[["img/01-home.jpg","The static.app home page with Upload for Free"],["img/02-pricing.jpg","Static.app pricing: free trial, Starter, Medium and Large"]],"p":"Static.app is a simple host for websites made of plain files, which is exactly what Claude exports. Go to static.app and click Sign Up. You can start without a card: the free trial covers one website for 7 days. To keep the site up, or to use your own domain, pick a paid plan; Starter is the smallest.","todo":["Open static.app in your browser","Click Sign Up","Start on the free trial","Before day 7, choose a plan if you want to keep the site"],"tip":"<b>Prices when we checked:</b> free 7-day trial, no card needed. Starter about $5 a month for 2 websites and a custom domain. Check static.app/pricing for today's prices."},
+{"id":"signup","t":"Create your account and verify your email","eye":"Step 3 · static.app + your inbox","shots":[["img/03-signup.jpg","The empty sign-up form"],["img/03b-signup-filled.jpg","The sign-up form filled in with Continue ready"],["img/04-verify.jpg","Please verify your email address in order to continue"]],"p":"Fill in your email, full name and a password, tick the box to accept the terms, and click Continue, or use Sign Up with Google. Static.app then emails you a link. Open it to confirm your email and land in your dashboard.","todo":["Enter your email, full name and password","Tick I accept Terms & Privacy Policy","Click Continue","Open the email from static.app","Click the verify link","Check spam if it isn't there in a minute"]},
+{"id":"new-site","t":"Start a new website and upload your ZIP","eye":"Step 4 · Dashboard","shots":[["img/10-new-website.jpg","Your Websites, with the New Website menu open: Upload ZIP"],["img/11-upload-zip.jpg","Upload a ZIP archive: drag and drop or browse"],["img/11b-uploading.jpg","Ready to upload AAC Grid Size Starter Kit.html.zip"]],"p":"Log in to static.app. On Your Websites (yours is probably empty), click New Website, then choose Upload ZIP. Click Browse, pick the ZIP you made in step 1 and click Open. Static.app shows the file name and size. Click Upload Archive and let it do its thing.","todo":["Log in to static.app","Click New Website in the top right","Choose Upload ZIP","Click Browse (or drag your ZIP into the box)","Pick your ZIP file and click Open","Click Upload Archive"]},
+{"id":"address","t":"Set up your site","eye":"Step 5 · Set up","shots":[["img/12-address.jpg","Your website address: typing emilydiazslp as the free domain"],["img/12b-name.jpg","The website name filled in, ready to continue"],["img/13-visibility.jpg","Who can see it: Public, with Use friendly URLs on and JavaScript application off"],["img/14-analytics.jpg","Analytics set to Disabled and If something breaks set to No backups"]],"p":"While it uploads, static.app walks you through three screens. First, pick your free web address: use your business name, like emilydiazslp (a hyphen is fine, no spaces). The random starting address will stop working, which is fine since you haven't shared it. Next, choose Public, keep Use friendly URLs checked and leave JavaScript application off; that setting is for apps. Last, turn on analytics if you'd like, or leave it disabled with no backups, and click View pages.","todo":["Address: type your business name under Free domain (no spaces), add a website name, click Continue","Visibility: choose Public, keep Use friendly URLs checked, leave JavaScript application unchecked, click Continue","Analytics: Disabled is fine, leave No backups selected, click View pages"],"tip":"<b>Good to know:</b> you can add your own domain later, in Website Settings. Analytics only counts visits from the moment you turn it on, and daily backups come with the Large plan."},
+{"id":"test","t":"Copy your link and test it","eye":"Step 6 · You","shots":[["img/15-pages.jpg","Pages: your uploaded page and an Awesome stuff toast"],["img/15b-page-settings.jpg","Page Settings with the page link and a copy button"],["img/16-live.jpg","The live starter kit, working just like it did in Claude"]],"p":"There's your page. Open it to see its settings: you can copy the URL, make a short link, or change the link however you want. Copy it, open it in a new tab, and click through. Your audience can use it just like they did before.","todo":["Click your page to open Page Settings","Copy the URL","Open it in a new tab and click through every section","Check it on your phone, then share the link"],"tip":"<b>Made a change in Claude?</b> Export again, zip it again, and upload the new ZIP to the same site."}
+];
+const PAL=[["#603338","Wine"],["#BD97BC","Lilac"],["#EC8366","Coral"],["#E08F40","Marigold"],["#F2E8D7","Cream"],["#104F58","Teal"]];
+const FONTS=[["Headline","Playfair Display","'Playfair Display',Georgia,serif",700],["Sub-headline","Poppins Bold","Poppins,sans-serif",700],["Body","Poppins Regular","Poppins,sans-serif",400]];
+const KEY="ds-part5-done";
+let done=new Set();try{done=new Set(JSON.parse(localStorage.getItem(KEY)||"[]"))}catch(e){}
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify([...done]))}catch(e){}};
+const rail=document.getElementById("rail"),panel=document.getElementById("panel");
+let cur=0,shot=0;
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+function renderRail(){
+  rail.innerHTML=STEPS.map((s,i)=>`<button class="sbtn${done.has(s.id)?" done":""}" data-i="${i}" ${i===cur?'aria-current="step"':""}><span class="num">${done.has(s.id)?"✓":i+1}</span><span class="lbl">${esc(s.t)}</span></button>`).join("");
+  const n=STEPS.filter(s=>done.has(s.id)).length;
+  document.getElementById("progTxt").textContent=`${n} of ${STEPS.length} steps done`;
+  document.getElementById("progBar").style.width=(n/STEPS.length*100)+"%";
+}
+function renderPanel(){
+  const s=STEPS[cur],sh=s.shots[shot]||s.shots[0];
+  let x=`<button class="shot" id="shot" aria-label="View screenshot full size"><img src="${sh[0]}" alt="${esc(sh[1])}"><span class="zoom">Click to zoom</span></button>`;
+  if(s.shots.length>1)x+=`<div class="thumbs">${s.shots.map((h,j)=>`<button data-s="${j}" aria-pressed="${j===shot}"><img src="${h[0]}" alt=""><small>${esc(h[1])}</small></button>`).join("")}</div>`;
+  x+=`<div class="body"><div class="eyebrow">${esc(s.eye)}</div><h2>${esc(s.t)}</h2><p>${esc(s.p)}</p><ul class="todo">${s.todo.map(t=>`<li>${esc(t)}</li>`).join("")}</ul>`;
+  if(s.swatches)x+=`<p style="font-size:14px;color:var(--muted);margin-bottom:8px">The six brand colors Claude built from my board. Click a swatch to copy its hex code.</p><div class="swatches">${PAL.map(([h,n])=>`<button class="sw" data-hex="${h}"><i style="background:${h}"></i><span><b>${n}</b>${h}</span></button>`).join("")}</div>`;
+  if(s.fonts)x+=`<div class="fonts">${FONTS.map(([r,n,f,w])=>`<div><span style="font-family:${f};font-weight:${w};font-size:${r==="Body"?17:r==="Headline"?26:20}px;color:var(--head)">${n}</span><em>${r}</em></div>`).join("")}</div>`;
+  if(s.tip)x+=`<p class="tip">${s.tip}</p>`;
+  if(s.prompt)x+=`<div class="prompt" id="promptTxt" style="white-space:pre-line">${esc(s.prompt)}</div><p><button class="btn out" id="copyPrompt">Copy the Prompt</button></p>`;
+  x+=`</div><div class="actions"><label class="check"><input type="checkbox" id="doneBox" ${done.has(s.id)?"checked":""}> I did this step</label><div class="nav2"><button class="btn out" id="prev" ${cur===0?"disabled":""}>Back</button><button class="btn pri" id="next">${cur===STEPS.length-1?"Finish":"Next Step"}</button></div></div>`;
+  panel.innerHTML=x;
+}
+function go(i,push=true){
+  cur=Math.max(0,Math.min(STEPS.length-1,i));shot=0;renderRail();renderPanel();
+  if(push&&location.hash!=="#"+STEPS[cur].id)history.replaceState(null,"","#"+STEPS[cur].id);
+}
+const toast=m=>{const t=document.getElementById("toast");t.textContent=m;t.classList.add("on");clearTimeout(toast.h);toast.h=setTimeout(()=>t.classList.remove("on"),1600)};
+async function copy(txt,msg){try{await navigator.clipboard.writeText(txt);toast(msg)}catch(e){toast("Couldn't copy. Select the text instead.")}}
+rail.addEventListener("click",e=>{const b=e.target.closest("[data-i]");if(b)go(+b.dataset.i)});
+panel.addEventListener("click",e=>{
+  const t=e.target;
+  if(t.closest("#shot")){const im=panel.querySelector("#shot img");lbImg.src=im.src;lbImg.alt=im.alt;lb.classList.add("on");return}
+  const th=t.closest("[data-s]");if(th){shot=+th.dataset.s;renderPanel();return}
+  const sw=t.closest("[data-hex]");if(sw){copy(sw.dataset.hex,"Copied "+sw.dataset.hex);return}
+  if(t.closest("#copyPrompt")){copy(STEPS[cur].prompt,"Prompt copied");return}
+  if(t.closest("#prev")){go(cur-1);return}
+  if(t.closest("#next")){done.add(STEPS[cur].id);save();if(cur<STEPS.length-1)go(cur+1);else{renderRail();renderPanel();toast("All done. See you in the next part.")}return}
+});
+panel.addEventListener("change",e=>{if(e.target.id==="doneBox"){const id=STEPS[cur].id;e.target.checked?done.add(id):done.delete(id);save();renderRail()}});
+const lb=document.getElementById("lb"),lbImg=document.getElementById("lbImg");
+lb.addEventListener("click",()=>lb.classList.remove("on"));
+document.addEventListener("keydown",e=>{
+  if(e.key==="Escape"){lb.classList.remove("on");return}
+  if(lb.classList.contains("on")||/INPUT|TEXTAREA/.test(document.activeElement.tagName))return;
+  if(e.key==="ArrowRight")go(cur+1);if(e.key==="ArrowLeft")go(cur-1);
+});
+const fromHash=()=>{const i=STEPS.findIndex(s=>"#"+s.id===location.hash);go(i<0?0:i,false)};
+addEventListener("hashchange",fromHash);fromHash();
+}
+</script>
+</body>
+</html>

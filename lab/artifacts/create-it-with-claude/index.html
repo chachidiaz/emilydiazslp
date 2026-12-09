@@ -1,0 +1,304 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="lab-id" content="ART-001">
+<meta name="lab-published" content="2026-12-09">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Create it with Claude</title>
+<meta name="claude:search" content="Index page for a step-by-step video walkthrough series on designing with Claude. Each part has a card with a cover image, a short summary, the number of steps and video length, and a button that opens that part: Part 1 builds a brand board and design system, Part 2 turns the design system into a first PDF, Part 3 revises that draft, Part 4 turns it into an interactive kit, Part 5 publishes it on the web with static.app, and a bonus shows 13 design styles with copy-paste restyle prompts. Bold paper, flame and chartreuse poster-style layout.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: a warm peer showing you where to start.
+   IDEA: a course table of contents: one card per part, in order.
+   PICTURE: each part's cover image, taken from its video.
+   COLOUR and TYPE: brand plum + rose on cream, Poppins, one script accent line.
+   LAYOUT: short intro, then the part cards in a two-up grid that stacks on phones. */
+@font-face{font-family:"OL Script";src:url(script.otf) format("opentype");font-display:swap}
+:root{color-scheme:light dark;
+--bg:light-dark(#FFFBFD,#2A1A23);--card:light-dark(#FFFFFF,#3A2532);--ink:light-dark(#5A4A53,#EEDFE7);
+--head:light-dark(#743E5A,#F6D9E7);--rose:light-dark(#C45B8F,#E99CC2);--tint:light-dark(#F6D9E7,#4A2E3D);
+--line:light-dark(#E7DEE3,#55394A);--muted:light-dark(#8B7C84,#BFA9B5);--plum:#743E5A;
+--shadow:0 6px 24px light-dark(rgba(74,39,57,.10),rgba(0,0,0,.35));--shadow-md:0 12px 32px light-dark(rgba(74,39,57,.16),rgba(0,0,0,.45))}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.75 Poppins,system-ui,sans-serif;overflow-x:clip}
+h1,h2{color:var(--head);font-weight:700;line-height:1.1;text-wrap:balance;margin:0}
+.wrap{max-width:1160px;margin:0 auto;padding:0 max(4vw,16px)}
+header{padding:28px 0 8px}
+.logo{height:46px;width:auto}
+:root[data-theme=dark] .logo{filter:brightness(0) invert(1)}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]) .logo{filter:brightness(0) invert(1)}}
+.intro{padding:32px 0 36px;max-width:760px}
+.eyebrow{font-size:12px;font-weight:700;color:var(--rose);letter-spacing:.16em;text-transform:uppercase}
+.intro h1{font-size:clamp(34px,4.6vw,52px);margin-top:8px}
+.script{font-family:"OL Script",cursive;color:var(--rose);font-size:clamp(40px,5vw,56px);line-height:.95;display:block;margin-top:10px;font-weight:400}
+.intro p{margin:16px 0 0;max-width:62ch}
+.parts{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,420px),1fr));gap:28px;padding-bottom:72px;list-style:none;margin:0;padding-left:0}
+.part{background:var(--card);border-radius:20px;box-shadow:var(--shadow);overflow:hidden;display:flex;flex-direction:column;transition:transform .2s cubic-bezier(.22,.61,.36,1),box-shadow .2s cubic-bezier(.22,.61,.36,1)}
+.part:hover{transform:translateY(-3px);box-shadow:var(--shadow-md)}
+.cover{display:block;aspect-ratio:16/9;background:var(--tint);overflow:hidden}
+.cover img{display:block;width:100%;height:100%;object-fit:cover;object-position:top;transition:transform .4s cubic-bezier(.22,.61,.36,1)}
+.part:hover .cover img{transform:scale(1.03)}
+.body{padding:24px 28px 28px;display:flex;flex-direction:column;flex:1}
+.num{display:inline-block;font-size:13px;font-weight:700;color:var(--rose);background:var(--tint);padding:4px 14px;border-radius:999px;align-self:flex-start}
+.body h2{font-size:clamp(24px,2.6vw,30px);margin:12px 0 8px}
+.body p{margin:0 0 14px}
+.learn{list-style:none;padding:0;margin:0 0 18px;display:grid;gap:6px;font-size:15px}
+.learn li{display:flex;gap:10px}
+.learn li::before{content:"";flex:none;width:8px;height:8px;border-radius:50%;background:var(--rose);margin-top:10px}
+.meta{display:flex;gap:8px;flex-wrap:wrap;font-size:13px;color:var(--muted);margin:0 0 20px}
+.meta span{border:1px solid var(--line);padding:3px 12px;border-radius:999px}
+.btn{margin-top:auto;align-self:flex-start;display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:10px 24px;border-radius:999px;background:var(--plum);color:#fff;font-weight:700;font-size:15px;text-decoration:none;transition:background .2s}
+.btn:hover{background:#4A2739}
+.btn:focus-visible,.cover:focus-visible{outline:2px solid var(--rose);outline-offset:3px}
+footer{border-top:1px solid var(--line);padding:24px 0 40px;font-size:14px;color:var(--muted)}
+@media(max-width:760px){.parts{grid-template-columns:minmax(0,1fr)}.btn{align-self:stretch;justify-content:center}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+<style id="covers">
+.cover{position:relative;container-type:inline-size;aspect-ratio:16/10!important}
+.scn{position:absolute;inset:0;overflow:hidden;font:400 3cqw/1.3 "MADE Tommy Soft",system-ui,sans-serif;color:#16110f;transition:transform .35s cubic-bezier(.22,.61,.36,1)}
+.parts .part:hover .scn .lift{transform:translate(-.2em,-.3em)}
+.scn .lift{transition:transform .3s cubic-bezier(.22,.61,.36,1)}
+.f-ch{background:#d0cf53}.f-sk{background:#cee9f6}.f-bl{background:#f7b6b5}.f-fl{background:#ff4d03}.f-be{background:#991649}
+.pc{position:absolute;background:#fffaf2;border:.14em solid #16110f;box-shadow:.5em .5em 0 0 #16110f;padding:.9em 1em;box-sizing:border-box}
+.sk{font-size:.58em;font-weight:800;letter-spacing:.14em;text-transform:uppercase;color:#5c514b}
+.sh{font-weight:800;font-size:1.25em;line-height:1.05;margin:.25em 0 .4em}
+.ln{height:.38em;background:rgba(22,17,15,.14);margin:.42em 0}.ln.s{width:62%}.ln.m{width:80%}
+.sb{display:inline-block;background:#ff4d03;border:.12em solid #16110f;font-size:.58em;font-weight:800;letter-spacing:.14em;text-transform:uppercase;padding:.55em .9em}
+.stg{position:absolute;background:#d0cf53;font-size:.62em;font-weight:800;letter-spacing:.14em;text-transform:uppercase;padding:.45em .8em;border-radius:2px;border:.12em solid #16110f}
+.doo{position:absolute;fill:none;stroke:#16110f;stroke-width:4;stroke-linecap:round;stroke-linejoin:round}
+.doo path{vector-effect:non-scaling-stroke}
+.dots6{display:flex;margin:.5em 0 .6em}.dots6 i{width:2.3em;height:2.3em;border-radius:50%;margin-right:-.5em;border:.1em solid #16110f}
+.serif{font-family:Georgia,"Times New Roman",serif;font-weight:700}
+.grid6{display:grid;grid-template-columns:repeat(3,1fr);gap:.5em;margin-top:.6em}
+.grid6 div{border:.12em solid #16110f;height:5.6em;padding:.5em;font-size:.62em;font-weight:800;line-height:1.15;display:flex;flex-direction:column;justify-content:space-between}
+.grid6 div i{width:1.4em;height:1.4em;border:.18em solid #16110f;border-radius:.3em}
+.pill{display:inline-block;border:.12em solid #16110f;border-radius:99em;font-size:.56em;font-weight:800;padding:.3em .8em;background:#fffaf2}
+.bar3{display:flex;gap:.3em;align-items:center;border-bottom:.14em solid #16110f;margin:-.9em -1em .9em;padding:.55em .8em;background:#ecebbe}
+.bar3 i{width:.6em;height:.6em;border-radius:50%;border:.12em solid #16110f;background:#fffaf2}
+.bar3 .pill{margin-left:.6em;font-weight:400}
+.drop{border:.14em dashed #16110f;padding:1.1em;text-align:center;margin:.2em 0 .7em}
+.drop b{display:block;font-size:1.05em;margin:.3em 0}
+.mini{font-size:.8em}
+.dts{display:flex;gap:.3em;margin:.4em 0}.dts i{flex:1;height:.35em;background:#f7b6b5}.dts i.on{background:#ff4d03}
+.opt{border:.12em solid #16110f;border-radius:99em;font-size:.62em;padding:.2em .7em;margin-top:.35em}.opt.on{background:#ff4d03;font-weight:800}
+.brs{display:flex;align-items:flex-end;gap:.3em;height:3.4em;margin-top:.4em}.brs i{flex:1;background:#f7b6b5;border:.1em solid #16110f}.brs i.hi{background:#ff4d03}
+.res{display:flex;justify-content:space-between;align-items:baseline;background:#f7b6b5;padding:.3em .6em;margin-top:.4em;border:.12em solid #16110f}
+.res b{font-size:1.6em;line-height:1}
+.fld{display:flex;justify-content:space-between;font-size:.66em;margin:.3em 0}.fld b{border:.14em solid #16110f;padding:0 .5em;min-width:3em;text-align:right}
+</style>
+<style id="lvcss">.meta span.lvtag,.lvtag{background:#d0cf53!important;border:2px solid #16110f!important;padding:7px 10px!important}.meta span.lvtag.int,.lvtag.int{background:#ff4d03!important}
+.lvl-strip{position:relative;display:grid;grid-template-columns:1fr 1fr;gap:28px;margin:96px 0 8px}
+.lvl-card{border:2px solid #16110f;padding:30px 30px 28px;color:#16110f}
+.lvl-card.beg{background:#d0cf53}.lvl-card.int{background:#f7b6b5}
+.lvl-card .eb{font:800 12px/1 var(--sans);letter-spacing:.14em;text-transform:uppercase}
+.lvl-card h3{font:800 clamp(26px,3vw,38px)/1 var(--sans);text-transform:uppercase;margin:12px 0 10px}
+.lvl-card p{margin:0;font-size:17px;line-height:1.5}
+.lvl-card .who{display:inline-block;margin-top:16px;background:#fffaf2;border:2px solid #16110f;font:800 12px/1 var(--sans);letter-spacing:.12em;text-transform:uppercase;padding:8px 10px}
+.lvl-aside{position:absolute;left:50%;top:-66px;margin:0;transform:translateX(-50%) rotate(-4deg);font:400 clamp(30px,3.4vw,44px)/1 var(--script);white-space:nowrap;background:#fffaf2;padding:0 14px}
+.parts .numrow .lvtag{margin-left:auto;align-self:center;font:800 11px/1 var(--sans);letter-spacing:.14em;text-transform:uppercase;color:#16110f}
+@media(max-width:760px){.lvl-strip{grid-template-columns:1fr;margin-top:56px}}
+</style>
+<style id="ci">
+@font-face{font-family:"OL Script";src:url(assets/fonts/Overshoot.otf) format("opentype");font-display:swap}
+@font-face{font-family:"MADE Tommy Soft";src:url(assets/fonts/MADETommySoft-Thin.otf) format("opentype");font-weight:100;font-display:swap}
+@font-face{font-family:"MADE Tommy Soft";src:url(assets/fonts/MADETommySoft-Regular.otf) format("opentype");font-weight:400;font-display:swap}
+@font-face{font-family:"MADE Tommy Soft";src:url(assets/fonts/MADETommySoft-ExtraBold.otf) format("opentype");font-weight:800;font-display:swap}
+@font-face{font-family:"Overshoot";src:url(assets/fonts/Overshoot.otf) format("opentype");font-weight:400;font-display:swap}
+:root{color-scheme:light;--paper:#fffaf2;--cink:#16110f;--cmuted:#5c514b;--flame:#ff4d03;--chart:#d0cf53;--blush:#f7b6b5;--sky:#cee9f6;
+--berry:#991649;--blusht:#eedde2;--chartt:#ecebbe;--block:8px 8px 0 0 #16110f;--sans:"MADE Tommy Soft",system-ui,sans-serif;--script:"Overshoot",cursive;
+--bg:#fffaf2;--card:#fffaf2;--ink:#16110f;--head:#16110f;--rose:#991649;--tint:#ecebbe;--line:#16110f;--muted:#5c514b;--plum:#991649;--shadow:none}
+body{background:var(--paper);color:var(--cink);font:400 17px/27px var(--sans);font-synthesis:none;-webkit-font-smoothing:antialiased}
+h1,h2,h3{font-family:var(--sans);font-weight:800;color:var(--cink);letter-spacing:-.01em}
+strong,b{font-weight:800}
+a{color:var(--berry);text-underline-offset:3px}a:hover{color:var(--cink)}
+:focus-visible{outline:3px solid var(--berry)!important;outline-offset:3px!important}
+.logo{height:auto!important;width:min(300px,62vw)!important;filter:none!important;display:block}
+header.top,body>header{padding-top:28px}
+.brandrow{align-items:center!important}
+a.part{background:var(--chart)!important;color:var(--cink)!important;font:800 12px/1 var(--sans)!important;letter-spacing:.14em;text-transform:uppercase;padding:9px 12px!important;border-radius:2px!important;text-decoration:none}
+a.part:hover{background:var(--cink)!important;color:var(--paper)!important}
+.ci-poster{position:relative;margin:40px 0 8px;padding:6px 0 26px;text-align:center}
+.ci-wall{margin:0;font:800 clamp(64px,12.5vw,170px)/.86 var(--sans);text-transform:uppercase;letter-spacing:-.02em;color:var(--chartt);text-wrap:balance}
+.ci-poster.b .ci-wall{color:var(--blusht)}
+.ci-sig{position:absolute;left:0;right:0;top:50%;margin:0;transform:translateY(-58%) rotate(-4deg);font:400 clamp(46px,8vw,108px)/1 var(--script);color:var(--cink)}
+.ci-sig span{position:relative;display:inline-block}
+.ci-sparks,.ci-bolts{position:absolute;width:clamp(34px,4.6vw,58px);height:auto;fill:none;stroke:var(--cink);stroke-width:4;stroke-linecap:round;stroke-linejoin:round}
+.ci-sparks{left:-.7em;top:-.35em;transform:rotate(-12deg) scale(-1,1)}
+.ci-bolts{right:-.9em;bottom:-.15em}
+.ci-zig{position:absolute;left:50%;bottom:0;width:min(46%,380px);height:16px;transform:translateX(-50%) rotate(-2deg);fill:none;stroke:var(--cink);stroke-width:4;stroke-linecap:round;stroke-linejoin:round}
+.ci-zig path{vector-effect:non-scaling-stroke}
+.script{display:none!important}
+.hero{gap:56px!important;padding:32px 0 56px!important;align-items:start!important}
+.hero h1{font-size:clamp(34px,4.4vw,56px)!important;line-height:.95!important;text-transform:uppercase;letter-spacing:-.01em}
+.hero p{font-size:clamp(17px,1.6vw,22px);line-height:1.45;margin-top:20px!important}
+.meta{gap:8px!important;margin-top:22px!important}
+.meta span{background:var(--sky)!important;color:var(--cink)!important;box-shadow:none!important;border:0!important;font:800 12px/1 var(--sans)!important;letter-spacing:.12em;text-transform:uppercase;padding:9px 12px!important;border-radius:2px!important}
+.prog,.how{position:relative;background:var(--chart)!important;color:var(--cink)!important;border:2px solid var(--cink)!important;box-shadow:none!important;border-radius:0!important;padding:34px 30px 28px!important;margin-top:8px}
+.prog b,.how>b{font:800 28px/1.05 var(--sans)!important;color:var(--cink)!important;display:block;text-transform:uppercase}
+.prog p{color:var(--cink)}
+.how ol{font-size:16px!important;gap:8px!important;margin-top:14px!important;color:var(--cink)}
+.how ol b{color:var(--cink)!important}
+.bar{height:14px!important;background:var(--paper)!important;border:2px solid var(--cink);border-radius:0!important;margin-top:16px!important}
+.bar i{background:var(--cink)!important;border-radius:0!important}
+.ci-stamp{position:absolute;top:-52px;right:-26px;width:108px;height:108px;display:grid;place-items:center;transform:rotate(-10deg);background:var(--paper);border-radius:50%}
+.ci-stamp svg{position:absolute;inset:0;width:100%;height:100%;fill:none;stroke:var(--cink);stroke-width:4;stroke-linecap:round}
+.ci-stamp span{font:800 11px/1.15 var(--sans);letter-spacing:.14em;text-transform:uppercase;text-align:center;color:var(--cink)}
+.eyebrow{font:800 12px/1.3 var(--sans)!important;color:var(--cmuted)!important;letter-spacing:.14em!important;text-transform:uppercase!important}
+.btn{font:800 12px/1.2 var(--sans)!important;letter-spacing:.14em!important;text-transform:uppercase;min-height:48px!important;border-radius:0!important;border:2px solid var(--cink)!important;padding:12px 22px!important;box-shadow:none!important;transition:transform .15s ease,box-shadow .15s ease!important}
+.btn:hover:not([disabled]){transform:translate(-3px,-3px);box-shadow:var(--block)!important}
+.btn.pri,a.btn{background:var(--flame)!important;color:var(--cink)!important}
+.btn.out{background:var(--paper)!important;color:var(--cink)!important}
+.btn[disabled]{opacity:.45}
+.check input,.opts input,.checks input{accent-color:var(--cink)!important}
+.tip{background:var(--chartt)!important;border-radius:0!important;padding:18px 22px!important;color:var(--cink)!important;border:0!important}
+.tip b{color:var(--cink)!important}
+.prompt{background:var(--paper)!important;border:1px solid var(--cink)!important;border-radius:0!important;color:var(--cink)}
+.toast{background:var(--cink)!important;color:var(--paper)!important;font:800 13px var(--sans)!important;letter-spacing:.1em;text-transform:uppercase;border-radius:0!important}
+footer{border:0!important;background:var(--berry)!important;color:var(--paper)!important;padding:56px 0 64px!important;font-size:17px!important;margin-top:24px}
+footer a{color:var(--paper)!important;font-weight:800}
+.lb{background:rgba(22,17,15,.92)!important}
+@media(max-width:900px){.ci-stamp{width:88px;height:88px;top:-40px;right:-8px}.ci-stamp span{font-size:9px}}
+
+.intro{max-width:none!important;text-align:center;padding:8px 0 24px!important;position:relative}
+.intro h1{font-size:clamp(40px,6vw,72px)!important;line-height:.95;text-transform:uppercase;margin-top:14px!important}
+.intro p{margin:22px auto 0!important;font-size:clamp(18px,1.8vw,22px);line-height:1.45;max-width:46ch!important}
+.intro .ci-poster{margin-top:24px}
+.parts{gap:32px!important;padding:40px 0 104px!important}
+.parts .part{border-radius:0!important;box-shadow:none!important;background:var(--paper)!important;border:2px solid var(--cink);padding:0;transition:transform .15s ease,box-shadow .15s ease!important}
+.parts .part:hover{transform:translate(-3px,-3px)!important;box-shadow:var(--block)!important}
+.cover{border-radius:0!important;background:var(--sky)!important;border-bottom:2px solid var(--cink)}
+.parts .part:nth-child(even) .cover{background:var(--blush)!important}
+.parts .body{padding:26px 26px 26px!important}
+.numrow{display:flex;align-items:baseline;gap:14px}
+.parts .num{font:800 64px/.9 var(--sans)!important;color:var(--cink)!important;background:none!important;padding:0!important;border-radius:0!important;width:auto!important;height:auto!important}
+.numrow small{font:800 12px var(--sans);letter-spacing:.14em;text-transform:uppercase;color:var(--cmuted)}
+.parts .body h2{font-size:clamp(26px,2.6vw,34px)!important;line-height:1.05;margin:14px 0 10px!important}
+.learn li::before,.blk li::before{background:var(--flame)!important;border-radius:0!important}
+.parts .meta span{background:var(--chartt)!important}
+</style>
+<!-- Google tag (gtag.js) -->
+<script async src="https://www.googletagmanager.com/gtag/js?id=G-JVTDYG6V1B"></script>
+<script>
+  window.dataLayer = window.dataLayer || [];
+  function gtag(){dataLayer.push(arguments);}
+  gtag('js', new Date());
+  gtag('config', 'G-JVTDYG6V1B');
+</script>
+</head>
+<body>
+<!--series-nav--><style>
+.ham{position:fixed;top:16px;right:16px;z-index:60;width:52px;height:52px;display:grid;place-items:center;background:#16110f;border:2px solid #16110f;border-radius:0;cursor:pointer;padding:0;transition:transform .15s ease,box-shadow .15s ease}
+.ham:hover{transform:translate(-3px,-3px);box-shadow:6px 6px 0 0 #ff4d03}
+.ham:focus-visible,.sclose:focus-visible,.series a:focus-visible{outline:3px solid #991649;outline-offset:3px}
+.ham span,.ham span::before,.ham span::after{display:block;width:24px;height:3px;background:#fffaf2;position:relative}
+.ham span::before,.ham span::after{content:"";position:absolute;left:0}
+.ham span::before{top:-8px}.ham span::after{top:8px}
+.sback{position:fixed;inset:0;z-index:70;background:rgba(22,17,15,.55);opacity:0;visibility:hidden;transition:opacity .3s ease,visibility .3s}
+.series{position:fixed;top:0;right:0;bottom:0;z-index:80;width:min(400px,88vw);background:#fffaf2;color:#16110f;border-left:2px solid #16110f;display:flex;flex-direction:column;padding:22px 26px 28px;overflow-y:auto;transform:translateX(100%);visibility:hidden;transition:transform .35s cubic-bezier(.22,.61,.36,1),visibility .35s;font-family:"MADE Tommy Soft",system-ui,sans-serif}
+body.snav-open .series{transform:none;visibility:visible}
+body.snav-open .sback{opacity:1;visibility:visible}
+body.snav-open{overflow:hidden}
+.shead{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:22px}
+.shead b{font:400 34px/1 "Overshoot",cursive;transform:rotate(-3deg);display:inline-block}
+.sclose{width:44px;height:44px;flex:none;background:#fffaf2;border:2px solid #16110f;cursor:pointer;display:grid;place-items:center;padding:0}
+.sclose svg{width:18px;height:18px;stroke:#16110f;stroke-width:3;stroke-linecap:round;fill:none}
+.sclose:hover{background:#d0cf53}
+.series ul{list-style:none;margin:0;padding:0;display:flex;flex-direction:column}
+.series li{border-top:1px solid #16110f}.series li.sgrp{border:0;padding:22px 0 8px;font:800 11px/1 "MADE Tommy Soft",system-ui,sans-serif;letter-spacing:.16em;text-transform:uppercase;color:#5c514b}.series li.sgrp+li{border-top:1px solid #16110f}.series li:last-child{border-bottom:1px solid #16110f}
+.series a{display:flex;align-items:center;min-height:54px;padding:8px 12px;color:#16110f;text-decoration:none;font:800 14px/1.25 "MADE Tommy Soft",system-ui,sans-serif;letter-spacing:.12em;text-transform:uppercase}
+.series a:hover{background:#ecebbe;color:#16110f}
+.series a[aria-current=page]{background:#ff4d03}
+.series .sfoot{margin-top:auto;padding-top:22px;font:800 11px/1.4 "MADE Tommy Soft",system-ui,sans-serif;letter-spacing:.14em;text-transform:uppercase;color:#5c514b}
+@media(prefers-reduced-motion:reduce){.series,.sback,.ham{transition:none}}
+</style><button class="ham" type="button" aria-label="Open the series menu" aria-expanded="false" aria-controls="snav"><span></span></button><div class="sback" aria-hidden="true"></div><nav class="series" id="snav" aria-label="Create it with Claude series"><div class="shead"><b>create it with claude.</b><button class="sclose" type="button" aria-label="Close the menu"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 4 L16 16M16 4 L4 16"/></svg></button></div><ul><li><a aria-current="page" tabindex="0">All parts</a></li><li class="sgrp">Beginner</li><li><a href="/artifacts/create-it-with-claude/part-1/">Part 1 · Design system</a></li><li><a href="/artifacts/create-it-with-claude/part-2/">Part 2 · First PDF</a></li><li><a href="/artifacts/create-it-with-claude/part-3/">Part 3 · Revise</a></li><li class="sgrp">Intermediate</li><li><a href="/artifacts/create-it-with-claude/part-4/">Part 4 · Interactive kit</a></li><li><a href="/artifacts/create-it-with-claude/part-5/">Part 5 · Publish</a></li><li><a href="/artifacts/create-it-with-claude/13-styles/">Bonus · 13 styles</a></li><li><a href="/artifacts/create-it-with-claude/level-up/">Bonus · Level up</a></li></ul></nav><script>{const b=document.querySelector('.ham'),n=document.getElementById('snav'),c=n.querySelector('.sclose'),bk=document.querySelector('.sback');
+const set=o=>{document.body.classList.toggle('snav-open',o);b.setAttribute('aria-expanded',o);n.inert=!o;if(o)setTimeout(()=>(n.querySelector('[aria-current]')||c).focus(),50);else b.focus()};
+n.inert=true;b.onclick=()=>set(true);c.onclick=()=>set(false);bk.onclick=()=>set(false);
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&document.body.classList.contains('snav-open'))set(false)});
+n.addEventListener('keydown',e=>{if(e.key!=='Tab')return;const f=[...n.querySelectorAll('button,a[href],a[aria-current]')];const a=f[0],z=f[f.length-1];if(e.shiftKey&&document.activeElement===a){e.preventDefault();z.focus()}else if(!e.shiftKey&&document.activeElement===z){e.preventDefault();a.focus()}})}</script><!--/series-nav-->
+
+
+
+
+
+
+<header><div class="wrap"><img class="logo" src="assets/ci-logo.png" alt="Create it with Claude"></div></header>
+
+<main class="wrap">
+  <section class="intro"><div class="ci-poster c" aria-hidden="true"><div class="ci-wall">Your next big idea.</div><div class="ci-sig"><span><svg class="ci-sparks" viewBox="0 0 60 60" aria-hidden="true"><path d="M6 42 L 30 47"/><path d="M14 16 L 34 36"/><path d="M38 4 L 43 32"/></svg>start here.<svg class="ci-bolts" viewBox="0 0 60 60" aria-hidden="true"><path d="M8 6 L 20 22 L 15 23 L 26 36"/><path d="M40 2 L 42 15 L 37 15 L 41 28"/><path d="M2 50 L 18 50 L 14 45 L 30 49"/></svg></span></div><svg class="ci-zig" viewBox="0 0 240 14" preserveAspectRatio="none" aria-hidden="true"><path d="M2 10 L10 3 L18 11 L26 3 L34 11 L42 3 L50 11 L58 3 L66 11 L74 3 L82 11 L90 3 L98 11 L106 3 L114 11 L122 3 L130 11 L138 3 L146 11 L154 3 L162 11 L170 3 L178 11 L186 3 L194 11 L202 3 L210 11 L218 3 L226 11 L238 5"/></svg></div>
+    <div class="eyebrow">Walkthrough series</div>
+    <h1>Create it with Claude</h1>
+    <span class="script">start here.</span>
+    <p>Turn your course, PDF or lead magnet into something that looks on-brand, without getting stuck in the weeds. Each part follows a short video, step by step, with screenshots and prompts you can copy. Start with Part 1 and work your way through.</p>
+  </section>
+
+  
+  
+      <section class="lvl-strip" aria-label="Two levels"><p class="lvl-aside" aria-hidden="true">go as far as you want.</p>
+<div class="lvl-card beg"><div class="eb">Level 1 · Parts 1 to 3</div><h3>Beginner</h3><p>Set up your design system and make <strong>a polished, on-brand PDF</strong>. Stop here and you already have something finished to share.</p><span class="who">You walk away with: a PDF</span></div>
+<div class="lvl-card int"><div class="eb">Level 2 · Parts 4, 5 and both bonuses</div><h3>Intermediate</h3><p>Take that PDF further: <strong>make it interactive, put it online,</strong> try a new style or turn it into a product people can use.</p><span class="who">You walk away with: a live link</span></div></section>
+  <ol class="parts" id="parts"></ol>
+</main>
+
+<footer><div class="wrap">Each part opens in its own page. Your checkmarks are saved separately in each one.</div></footer>
+
+<script>
+{
+const PARTS=[
+{n:"Part 1",t:"Set up your design system in Claude",url:"/artifacts/create-it-with-claude/part-1/",img:"img/part-1.jpg",
+ alt:"A brand board with Playfair Display and Poppins over six color circles",
+ p:"Build a simple brand board in Canva and use it to start a design system in Claude.",
+ learn:["Make a 1920 × 1080 brand board in Canva","Pull a palette from Pinterest with the eyedropper","Choose three free Google Fonts","Upload it to Claude with a starter prompt"],
+ meta:["5 steps","About 6 minutes of video"]},
+{n:"Part 2",t:"From design system to your first PDF",url:"/artifacts/create-it-with-claude/part-2/",img:"img/part-2.jpg",
+ alt:"The cover of the Wine & Marigold design system Claude generated",
+ p:"Check what Claude built, clean it up for print, and turn your outline into a downloadable PDF.",
+ learn:["Review colors, fonts and corners","Remove shadows and add components","Start a new design with your system","Turn a Google Doc outline into an 8.5 × 11 PDF"],
+ meta:["5 steps","About 4 minutes of video"]},
+{n:"Part 3",t:"Revise your first draft",url:"/artifacts/create-it-with-claude/part-3/",img:"img/part-3.jpg",
+ alt:"The revised cover of The AAC Grid Size Starter Kit with a plant photo",
+ p:"Spot what to change, ask for every revision in one plain-language message, and download the fillable PDF.",
+ learn:["List what to fix in the first draft","Add a free cover photo from Unsplash or Pexels","Ask for all your revisions in one message","Download the fillable PDF"],
+ meta:["3 steps","About 2 minutes of video"]},
+{n:"Part 4",t:"Turn your PDF into an interactive kit",url:"/artifacts/create-it-with-claude/part-4/",img:"img/part-4.jpg",
+ alt:"The interactive starter kit: six colored picture buttons filling the screen",
+ p:"Turn your finished PDF into a click-through artifact your audience fills in, then export it as a webpage.",
+ learn:["Ask Claude for an interactive version of your PDF","Click through and check it for accuracy","Fix the layout with one revision","Export it as a standalone webpage"],
+ meta:["4 steps","About 3 minutes of video"]},
+{n:"Part 5",t:"Publish your design to the web",url:"/artifacts/create-it-with-claude/part-5/",img:"img/part-5.jpg",
+ alt:"The static.app home page with a drag-and-drop upload box",
+ p:"Sign up for static.app, upload the standalone HTML file you exported, and get a link anyone can open.",
+ learn:["Export your artifact and zip the HTML file","Create a free static.app account","Upload your ZIP and name your site","Pick a free web address and test it"],
+ meta:["6 steps","About 2 minutes of video"]},
+{n:"Bonus",t:"Expand your design: 13 styles to try",url:"/artifacts/create-it-with-claude/13-styles/",img:"img/part-5b.jpg",
+ alt:"The same sample card shown in Acanthus, Bauhaus, Bento, Boho, Memphis and more",
+ p:"See what makes 13 design styles work, then copy a ready-made prompt to restyle your design in Claude Design.",
+ learn:["Preview each style on the same sample card","Read its palette, fonts, layout and details","See what to borrow and what to avoid","Copy a detailed prompt for Claude Design"],
+ meta:["13 styles","Copy-paste prompts"]},
+{n:"Bonus",t:"Level up your design into something people can use",url:"/artifacts/create-it-with-claude/level-up/",img:"img/part-5c.jpg",
+ alt:"Eight product types to pick from: guide, calculator, quiz, generator, tracker, game, planner and mini course",
+ p:"Turn a PDF, handout or outline into an interactive product. Pick what your audience should do, fill in a few blanks, and copy one prompt.",
+ learn:["Choose from 8 interactive product types","Fill in the blanks to build your prompt","Test, fix, polish and package it","Check it before you sell"],
+ meta:["8 product types","Copy-paste prompts"]}
+];
+const COVERS=["<div class=\"scn f-ch\"><div class=\"pc lift\" style=\"left:7%;top:11%;width:56%;transform:rotate(-3deg)\"><div class=\"sk\">Brand board</div><div class=\"dots6\"><i style=\"background:#5e2b35\"></i><i style=\"background:#b48fc0\"></i><i style=\"background:#e57a6a\"></i><i style=\"background:#e0943f\"></i><i style=\"background:#f0e8da\"></i><i style=\"background:#17575a\"></i></div><div class=\"serif\" style=\"font-size:1.9em;line-height:1\">Aa Playfair</div><div style=\"font-size:.8em;margin-top:.3em\">Poppins for everything else</div></div><svg class=\"doo\" viewBox=\"0 0 200 60\" style=\"left:30%;top:74%;width:22%;height:10%;transform:rotate(-6deg)\"><path d=\"M6 48 C 48 20, 112 8, 186 22\"/><path d=\"M160 6 L 188 22 L 162 38\"/></svg><div class=\"pc\" style=\"right:6%;top:40%;width:34%;transform:rotate(3deg)\"><div class=\"sk\">Claude</div><div class=\"sh\">Design system</div><div class=\"ln\"></div><div class=\"ln s\"></div></div><span class=\"stg\" style=\"right:8%;top:30%;transform:rotate(-6deg)\">Ready</span><svg class=\"doo\" viewBox=\"0 0 60 60\" style=\"left:3%;top:6%;width:7%;transform:scale(-1,1)\"><path d=\"M6 42 L 30 47\"/><path d=\"M14 16 L 34 36\"/><path d=\"M38 4 L 43 32\"/></svg></div>", "<div class=\"scn f-sk\"><div class=\"pc lift\" style=\"left:9%;top:9%;width:38%;height:110%;transform:rotate(-2deg)\"><div class=\"sk\">Free starter kit</div><div class=\"sh\">Grid size, made simple</div><div style=\"display:flex;gap:.3em;margin:.5em 0\"><i style=\"flex:1;height:1.2em;background:#5e2b35;border:.1em solid #16110f\"></i><i style=\"flex:1;height:1.2em;background:#b48fc0;border:.1em solid #16110f\"></i><i style=\"flex:1;height:1.2em;background:#e57a6a;border:.1em solid #16110f\"></i><i style=\"flex:1;height:1.2em;background:#e0943f;border:.1em solid #16110f\"></i></div><div class=\"ln\"></div><div class=\"ln m\"></div><div class=\"ln\"></div><div class=\"ln s\"></div><div class=\"ln m\"></div></div><div class=\"pc\" style=\"right:7%;top:26%;width:38%\"><div class=\"sk\">Your outline, as a</div><div class=\"sh\">8.5 \u00d7 11 PDF</div><span class=\"sb\">Download PDF</span></div><svg class=\"doo\" viewBox=\"0 0 60 60\" style=\"right:4%;top:16%;width:8%\"><path d=\"M6 42 L 30 47\"/><path d=\"M14 16 L 34 36\"/><path d=\"M38 4 L 43 32\"/></svg></div>", "<div class=\"scn f-bl\"><div class=\"pc lift\" style=\"left:7%;top:11%;width:40%;height:105%;transform:rotate(-3deg)\"><div class=\"sk\">First draft</div><div style=\"height:3.4em;background:#cee9f6;border:.12em solid #16110f;margin:.5em 0\"></div><div class=\"ln\"></div><div class=\"ln s\"></div><div class=\"ln m\"></div><div class=\"ln\"></div></div><svg class=\"doo\" viewBox=\"0 0 200 100\" preserveAspectRatio=\"none\" style=\"left:4%;top:22%;width:46%;height:34%;transform:rotate(-3deg)\"><path d=\"M118 10 C 60 4, 8 24, 10 54 C 12 86, 92 98, 150 86 C 196 76, 200 36, 160 18 C 128 4, 70 8, 44 20\"/></svg><div class=\"pc\" style=\"right:6%;top:22%;width:44%\"><div class=\"sk\">One message</div><div style=\"font-size:.78em;line-height:1.5;margin-top:.4em\">1. Add a cover photo<br>2. More space between steps<br>3. Make the boxes fillable</div></div><span class=\"stg\" style=\"right:9%;top:14%;transform:rotate(5deg)\">Version 2</span></div>", "<div class=\"scn f-fl\"><div class=\"pc lift\" style=\"left:9%;right:9%;top:11%\"><div style=\"display:flex;justify-content:space-between;align-items:center\"><div class=\"sh\" style=\"margin:0\">AAC Grid Size Starter Kit</div><span class=\"pill\">2 of 6 done</span></div><div class=\"grid6\"><div style=\"background:#fffaf2\"><i></i>Why grid size matters</div><div style=\"background:#f7b6b5\"><i></i>Observe access</div><div style=\"background:#cee9f6\"><i></i>Visual factors</div><div style=\"background:#d0cf53\"><i></i>Trial and adjust</div><div style=\"background:#ecebbe\"><i></i>Document</div><div style=\"background:#eedde2\"><i></i>Report</div></div><div style=\"display:flex;justify-content:space-between;align-items:center;margin-top:.8em\"><span class=\"sk\">Tap a tile to start</span><span class=\"sb\">Print my plan</span></div></div><svg class=\"doo\" viewBox=\"0 0 60 60\" style=\"right:3%;top:3%;width:8%\"><path d=\"M8 6 L 20 22 L 15 23 L 26 36\"/><path d=\"M40 2 L 42 15 L 37 15 L 41 28\"/><path d=\"M2 50 L 18 50 L 14 45 L 30 49\"/></svg></div>", "<div class=\"scn f-be\"><div class=\"pc lift\" style=\"left:8%;right:8%;top:14%\"><div class=\"bar3\"><i></i><i></i><i></i><span class=\"pill\">your-kit.static.app</span></div><div class=\"drop\"><div class=\"sk\">Drag and drop</div><b>Your ZIP file goes here</b></div><div style=\"display:flex;justify-content:space-between;align-items:center\"><span class=\"sb\">Upload</span><span class=\"sk\">Free web address</span></div></div><span class=\"stg\" style=\"right:5%;top:7%;transform:rotate(6deg)\">Live</span></div>", "<div class=\"scn f-ch\"><div class=\"pc\" style=\"left:4%;top:18%;width:32%;height:74%;background:#16110f;color:#d9c08a;transform:rotate(-8deg);text-align:center\"><div class=\"sk\" style=\"color:#d9c08a\">Starter kit</div><div class=\"serif\" style=\"font-weight:400;font-size:1.4em;margin-top:.6em;color:#fffaf2\">Grid size,<br><i>made simple</i></div></div><div class=\"pc\" style=\"left:36%;top:10%;width:32%;height:80%;overflow:hidden\"><div class=\"sk\">Starter kit</div><div style=\"font-weight:800;font-size:1.3em;line-height:1;margin-top:.4em\">GRID SIZE,<br><span style=\"color:#2347a8\">MADE SIMPLE</span></div><i style=\"position:absolute;right:-1.4em;bottom:-1.4em;width:4.4em;height:4.4em;border-radius:50%;background:#e23a2e\"></i><i style=\"position:absolute;left:1em;bottom:0;width:1.6em;height:3em;background:#2347a8\"></i></div><div class=\"pc lift\" style=\"right:7%;top:18%;width:32%;height:74%;transform:rotate(7deg);background:#fffaf2 radial-gradient(#16110f 12%,transparent 13%) 0 0/1em 1em\"><div style=\"background:#fffaf2;display:inline-block;padding:.2em\"><div class=\"sk\" style=\"background:#7a4fd8;color:#fffaf2;padding:.1em .3em;display:inline-block\">Starter kit</div></div><i style=\"position:absolute;right:.8em;top:2.2em;width:3em;height:3em;border-radius:50%;background:#11a79b;border:.12em solid #16110f\"></i><svg class=\"doo\" viewBox=\"0 0 160 30\" preserveAspectRatio=\"none\" style=\"left:10%;bottom:14%;width:60%;height:14%;stroke:#e5348a\"><path d=\"M4 18 C 14 2, 24 2, 32 16 S 50 30, 60 16 S 78 2, 88 16 S 106 30, 116 16 S 134 2, 156 14\"/></svg></div><span class=\"stg\" style=\"left:5%;top:6%;transform:rotate(-5deg);background:#fffaf2\">13 styles</span></div>", "<div class=\"scn f-sk\"><div class=\"pc mini lift\" style=\"left:6%;top:9%;width:42%\"><div class=\"sk\">Step 2 of 5</div><div class=\"dts\"><i class=\"on\"></i><i class=\"on\"></i><i></i><i></i><i></i></div><div class=\"sh\" style=\"font-size:1.05em\">Hold up two snacks and wait</div></div><div class=\"pc mini\" style=\"right:6%;top:6%;width:40%\"><div class=\"sk\">MLU calculator</div><div class=\"fld\"><span>Morphemes</span><b>148</b></div><div class=\"fld\"><span>Utterances</span><b>50</b></div><div class=\"res\"><span class=\"sk\">MLU</span><b>2.96</b></div></div><div class=\"pc mini\" style=\"left:9%;top:52%;width:40%\"><div class=\"sk\">Question 3 of 6</div><div class=\"opt\">At bath time</div><div class=\"opt on\">In the car</div></div><div class=\"pc mini\" style=\"right:6%;top:58%;width:40%\"><div class=\"sk\">This week</div><div class=\"brs\"><i style=\"height:40%\"></i><i style=\"height:60%\"></i><i style=\"height:50%\"></i><i class=\"hi\" style=\"height:95%\"></i><i style=\"height:30%\"></i></div></div></div>"];
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+document.getElementById("parts").innerHTML=PARTS.map((x,i)=>`<li class="part">
+  <a class="cover" href="${x.url}" tabindex="-1" aria-hidden="true">${COVERS[i]}</a>
+  <div class="body">
+    <div class="numrow"><span class="num">${i<5?"0"+(i+1):"B"+(i-4)}</span><small>${esc(x.n)}</small><span class="lvtag ${i<3?"beg":"int"}">${i<3?"Beginner":"Intermediate"}</span></div>
+    <h2>${esc(x.t)}</h2>
+    <p>${esc(x.p)}</p>
+    <ul class="learn">${x.learn.map(l=>`<li>${esc(l)}</li>`).join("")}</ul>
+    <div class="meta">${x.meta.map(m=>`<span>${esc(m)}</span>`).join("")}</div>
+    <a class="btn" href="${x.url}">Open ${esc(x.n)}</a>
+  </div>
+</li>`).join("");
+}
+</script>
+</body>
+</html>

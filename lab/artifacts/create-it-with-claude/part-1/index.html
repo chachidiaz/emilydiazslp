@@ -1,0 +1,337 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="lab-id" content="ART-002">
+<meta name="lab-published" content="2026-12-09">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Create it with Claude, Part 1: Design system</title>
+<meta name="claude:search" content="A step-by-step walkthrough for setting up a design system in Claude before making a course, PDF or lead magnet. Each of five steps shows screenshots from a recorded video with short instructions: build a simple brand board in Canva with six color circles and three free Google Fonts, download it as a PNG, and upload it to Claude's Design System with a starter prompt. Bold paper, flame and chartreuse poster-style layout with a step list, progress checkmarks, zoomable screenshots and a copyable prompt.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@700&family=Poppins:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: a warm peer walking you through it, one step at a time.
+   IDEA: a recipe card stack: the screenshot is the step, the words sit beside it.
+   PICTURE: the real frame from the video, large, zoomable; the palette board as the finish.
+   COLOUR and TYPE: brand plum + rose on cream, Poppins, one script accent line.
+   LAYOUT: step rail left, screenshot + instructions right; stacks on phones. */
+@font-face{font-family:"OL Script";src:url(script.otf) format("opentype");font-display:swap}
+:root{color-scheme:light dark;
+--bg:light-dark(#FFFBFD,#2A1A23);--card:light-dark(#FFFFFF,#3A2532);--ink:light-dark(#5A4A53,#EEDFE7);
+--head:light-dark(#743E5A,#F6D9E7);--rose:light-dark(#C45B8F,#E99CC2);--tint:light-dark(#F6D9E7,#4A2E3D);
+--line:light-dark(#E7DEE3,#55394A);--muted:light-dark(#8B7C84,#BFA9B5);--plum:#743E5A;
+--shadow:0 6px 24px light-dark(rgba(74,39,57,.10),rgba(0,0,0,.35))}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.75 Poppins,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{color:var(--head);font-weight:700;line-height:1.1;text-wrap:balance;margin:0}
+a{color:var(--rose)}
+.wrap{max-width:1240px;margin:0 auto;padding:0 max(4vw,16px)}
+header.top{padding:28px 0 8px}
+.brandrow{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap}
+.logo{height:46px;width:auto}
+:root[data-theme=dark] .logo{filter:brightness(0) invert(1)}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]) .logo{filter:brightness(0) invert(1)}}
+.part{font-size:13px;font-weight:700;color:var(--rose);background:var(--tint);padding:6px 14px;border-radius:999px}
+.hero{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:32px;align-items:end;padding:28px 0 32px}
+.hero h1{font-size:clamp(32px,4.4vw,50px)}
+.script{font-family:"OL Script",cursive;color:var(--rose);font-size:clamp(40px,5vw,56px);line-height:.95;display:block;margin-top:10px;font-weight:400}
+.hero p{margin:14px 0 0;max-width:60ch}
+.meta{display:flex;gap:10px;flex-wrap:wrap;margin-top:16px;font-size:14px}
+.meta span{background:var(--card);box-shadow:var(--shadow);padding:6px 14px;border-radius:999px}
+.prog{background:var(--card);border-radius:20px;box-shadow:var(--shadow);padding:20px 22px}
+.prog b{color:var(--head)}
+.bar{height:10px;background:var(--tint);border-radius:999px;margin-top:10px;overflow:hidden}
+.bar i{display:block;height:100%;width:0;background:var(--rose);border-radius:999px;transition:width .3s cubic-bezier(.22,.61,.36,1)}
+.main{display:grid;grid-template-columns:280px minmax(0,1fr);gap:28px;padding-bottom:64px;align-items:start}
+nav.rail{position:sticky;top:16px;display:flex;flex-direction:column;gap:6px}
+.sbtn{all:unset;box-sizing:border-box;display:flex;gap:12px;align-items:center;padding:10px 14px;border-radius:14px;cursor:pointer;min-height:44px;font-size:14px;line-height:1.35;color:var(--ink)}
+.sbtn:hover{background:var(--tint)}
+.sbtn:focus-visible{outline:2px solid var(--rose);outline-offset:2px}
+.sbtn[aria-current=step]{background:var(--card);box-shadow:var(--shadow);color:var(--head);font-weight:700}
+.num{flex:none;width:30px;height:30px;border-radius:50%;display:grid;place-items:center;font-size:13px;font-weight:700;background:var(--tint);color:var(--head)}
+.sbtn[aria-current=step] .num{background:var(--plum);color:#fff}
+.sbtn.done .num{background:var(--rose);color:#fff}
+.panel{background:var(--card);border-radius:20px;box-shadow:var(--shadow);overflow:hidden}
+.shot{display:block;width:100%;border:0;padding:0;background:#1d1d1f;cursor:zoom-in;position:relative}
+.shot img{display:block;width:100%;height:auto;max-height:620px;object-fit:contain;margin:0 auto}
+.shot .zoom{position:absolute;right:12px;bottom:12px;background:rgba(46,32,40,.8);color:#fff;font-size:12px;padding:4px 12px;border-radius:999px}
+.thumbs{display:flex;gap:10px;padding:12px 16px 0;overflow-x:auto}
+.thumbs button{all:unset;flex:none;cursor:pointer;border-radius:10px;overflow:hidden;width:120px;outline:2px solid transparent;outline-offset:2px;opacity:.7}
+.thumbs button[aria-pressed=true]{outline-color:var(--rose);opacity:1}
+.thumbs button:focus-visible{outline-color:var(--head)}
+.thumbs img{display:block;width:100%;height:76px;object-fit:cover;object-position:top}
+.thumbs small{display:block;font-size:12px;padding:4px 2px;color:var(--muted);line-height:1.3}
+.body{padding:24px clamp(18px,3vw,36px) 28px}
+.eyebrow{font-size:12px;font-weight:700;color:var(--rose);letter-spacing:.16em;text-transform:uppercase}
+.body h2{font-size:clamp(26px,3vw,34px);margin:6px 0 10px}
+.body p{margin:0 0 14px;max-width:68ch}
+.todo{list-style:none;padding:0;margin:0 0 16px;display:grid;gap:8px}
+.todo li{display:flex;gap:10px;align-items:flex-start}
+.todo li::before{content:"";flex:none;width:8px;height:8px;border-radius:50%;background:var(--rose);margin-top:10px}
+.tip{background:var(--tint);border-radius:14px;padding:14px 18px;font-size:15px;margin:0 0 18px}
+.tip b{color:var(--head)}
+.swatches{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:10px;margin:0 0 18px}
+.sw{all:unset;cursor:pointer;border-radius:14px;overflow:hidden;background:var(--bg);border:1px solid var(--line);font-size:13px}
+.sw:focus-visible{outline:2px solid var(--rose)}
+.sw i{display:block;height:56px}
+.sw span{display:block;padding:6px 10px;white-space:nowrap}
+.fonts{display:grid;gap:8px;margin:0 0 18px}
+.fonts div{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;align-items:baseline;border-bottom:1px solid var(--line);padding:6px 0}
+.fonts em{font-style:normal;font-size:13px;color:var(--muted)}
+.prompt{background:var(--bg);border:1px solid var(--line);border-radius:14px;padding:16px 18px;margin:0 0 12px;font-size:15px}
+.actions{display:flex;gap:10px;flex-wrap:wrap;align-items:center;justify-content:space-between;border-top:1px solid var(--line);padding:16px clamp(18px,3vw,36px)}
+.btn{all:unset;box-sizing:border-box;cursor:pointer;min-height:44px;padding:10px 22px;border-radius:999px;font-weight:700;font-size:15px;display:inline-flex;align-items:center;gap:8px;transition:background .2s}
+.btn:focus-visible{outline:2px solid var(--rose);outline-offset:2px}
+.btn.pri{background:var(--plum);color:#fff}.btn.pri:hover{background:#4A2739}
+.btn.out{border:2px solid var(--head);color:var(--head)}.btn.out:hover{background:var(--tint)}
+.btn[disabled]{opacity:.4;pointer-events:none}
+.check{display:flex;align-items:center;gap:10px;cursor:pointer;font-size:15px;min-height:44px}
+.check input{width:20px;height:20px;accent-color:var(--rose)}
+.nav2{display:flex;gap:10px}
+.lb{position:fixed;inset:0;background:rgba(20,12,16,.88);display:none;place-items:center;padding:16px;z-index:9;cursor:zoom-out}
+.lb.on{display:grid}
+.lb img{max-width:100%;max-height:92vh;border-radius:12px}
+.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--plum);color:#fff;padding:8px 18px;border-radius:999px;font-size:14px;opacity:0;transition:opacity .2s;pointer-events:none}
+.toast.on{opacity:1}
+footer{border-top:1px solid var(--line);padding:24px 0 40px;font-size:14px;color:var(--muted)}
+@media(max-width:900px){.main{grid-template-columns:minmax(0,1fr)}nav.rail{position:static;flex-direction:row;overflow-x:auto;padding-bottom:4px}.sbtn{flex:none}.sbtn .lbl{display:none}.sbtn[aria-current=step] .lbl{display:inline}.hero{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:600px){.thumbs button{width:96px}.actions{flex-direction:column;align-items:stretch}.nav2 .btn{flex:1;justify-content:center}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+<style id="lvcss">.meta span.lvtag,.lvtag{background:#d0cf53!important;border:2px solid #16110f!important;padding:7px 10px!important}.meta span.lvtag.int,.lvtag.int{background:#ff4d03!important}</style>
+<style id="ci">
+@font-face{font-family:"OL Script";src:url(../assets/fonts/Overshoot.otf) format("opentype");font-display:swap}
+@font-face{font-family:"MADE Tommy Soft";src:url(../assets/fonts/MADETommySoft-Thin.otf) format("opentype");font-weight:100;font-display:swap}
+@font-face{font-family:"MADE Tommy Soft";src:url(../assets/fonts/MADETommySoft-Regular.otf) format("opentype");font-weight:400;font-display:swap}
+@font-face{font-family:"MADE Tommy Soft";src:url(../assets/fonts/MADETommySoft-ExtraBold.otf) format("opentype");font-weight:800;font-display:swap}
+@font-face{font-family:"Overshoot";src:url(../assets/fonts/Overshoot.otf) format("opentype");font-weight:400;font-display:swap}
+:root{color-scheme:light;--paper:#fffaf2;--cink:#16110f;--cmuted:#5c514b;--flame:#ff4d03;--chart:#d0cf53;--blush:#f7b6b5;--sky:#cee9f6;
+--berry:#991649;--blusht:#eedde2;--chartt:#ecebbe;--block:8px 8px 0 0 #16110f;--sans:"MADE Tommy Soft",system-ui,sans-serif;--script:"Overshoot",cursive;
+--bg:#fffaf2;--card:#fffaf2;--ink:#16110f;--head:#16110f;--rose:#991649;--tint:#ecebbe;--line:#16110f;--muted:#5c514b;--plum:#991649;--shadow:none}
+body{background:var(--paper);color:var(--cink);font:400 17px/27px var(--sans);font-synthesis:none;-webkit-font-smoothing:antialiased}
+h1,h2,h3{font-family:var(--sans);font-weight:800;color:var(--cink);letter-spacing:-.01em}
+strong,b{font-weight:800}
+a{color:var(--berry);text-underline-offset:3px}a:hover{color:var(--cink)}
+:focus-visible{outline:3px solid var(--berry)!important;outline-offset:3px!important}
+.logo{height:auto!important;width:min(300px,62vw)!important;filter:none!important;display:block}
+header.top,body>header{padding-top:28px}
+.brandrow{align-items:center!important}
+a.part{background:var(--chart)!important;color:var(--cink)!important;font:800 12px/1 var(--sans)!important;letter-spacing:.14em;text-transform:uppercase;padding:9px 12px!important;border-radius:2px!important;text-decoration:none}
+a.part:hover{background:var(--cink)!important;color:var(--paper)!important}
+.ci-poster{position:relative;margin:40px 0 8px;padding:6px 0 26px;text-align:center}
+.ci-wall{margin:0;font:800 clamp(64px,12.5vw,170px)/.86 var(--sans);text-transform:uppercase;letter-spacing:-.02em;color:var(--chartt);text-wrap:balance}
+.ci-poster.b .ci-wall{color:var(--blusht)}
+.ci-sig{position:absolute;left:0;right:0;top:50%;margin:0;transform:translateY(-58%) rotate(-4deg);font:400 clamp(46px,8vw,108px)/1 var(--script);color:var(--cink)}
+.ci-sig span{position:relative;display:inline-block}
+.ci-sparks,.ci-bolts{position:absolute;width:clamp(34px,4.6vw,58px);height:auto;fill:none;stroke:var(--cink);stroke-width:4;stroke-linecap:round;stroke-linejoin:round}
+.ci-sparks{left:-.7em;top:-.35em;transform:rotate(-12deg) scale(-1,1)}
+.ci-bolts{right:-.9em;bottom:-.15em}
+.ci-zig{position:absolute;left:50%;bottom:0;width:min(46%,380px);height:16px;transform:translateX(-50%) rotate(-2deg);fill:none;stroke:var(--cink);stroke-width:4;stroke-linecap:round;stroke-linejoin:round}
+.ci-zig path{vector-effect:non-scaling-stroke}
+.script{display:none!important}
+.hero{gap:56px!important;padding:32px 0 56px!important;align-items:start!important}
+.hero h1{font-size:clamp(34px,4.4vw,56px)!important;line-height:.95!important;text-transform:uppercase;letter-spacing:-.01em}
+.hero p{font-size:clamp(17px,1.6vw,22px);line-height:1.45;margin-top:20px!important}
+.meta{gap:8px!important;margin-top:22px!important}
+.meta span{background:var(--sky)!important;color:var(--cink)!important;box-shadow:none!important;border:0!important;font:800 12px/1 var(--sans)!important;letter-spacing:.12em;text-transform:uppercase;padding:9px 12px!important;border-radius:2px!important}
+.prog,.how{position:relative;background:var(--chart)!important;color:var(--cink)!important;border:2px solid var(--cink)!important;box-shadow:none!important;border-radius:0!important;padding:34px 30px 28px!important;margin-top:8px}
+.prog b,.how>b{font:800 28px/1.05 var(--sans)!important;color:var(--cink)!important;display:block;text-transform:uppercase}
+.prog p{color:var(--cink)}
+.how ol{font-size:16px!important;gap:8px!important;margin-top:14px!important;color:var(--cink)}
+.how ol b{color:var(--cink)!important}
+.bar{height:14px!important;background:var(--paper)!important;border:2px solid var(--cink);border-radius:0!important;margin-top:16px!important}
+.bar i{background:var(--cink)!important;border-radius:0!important}
+.ci-stamp{position:absolute;top:-52px;right:-26px;width:108px;height:108px;display:grid;place-items:center;transform:rotate(-10deg);background:var(--paper);border-radius:50%}
+.ci-stamp svg{position:absolute;inset:0;width:100%;height:100%;fill:none;stroke:var(--cink);stroke-width:4;stroke-linecap:round}
+.ci-stamp span{font:800 11px/1.15 var(--sans);letter-spacing:.14em;text-transform:uppercase;text-align:center;color:var(--cink)}
+.eyebrow{font:800 12px/1.3 var(--sans)!important;color:var(--cmuted)!important;letter-spacing:.14em!important;text-transform:uppercase!important}
+.btn{font:800 12px/1.2 var(--sans)!important;letter-spacing:.14em!important;text-transform:uppercase;min-height:48px!important;border-radius:0!important;border:2px solid var(--cink)!important;padding:12px 22px!important;box-shadow:none!important;transition:transform .15s ease,box-shadow .15s ease!important}
+.btn:hover:not([disabled]){transform:translate(-3px,-3px);box-shadow:var(--block)!important}
+.btn.pri,a.btn{background:var(--flame)!important;color:var(--cink)!important}
+.btn.out{background:var(--paper)!important;color:var(--cink)!important}
+.btn[disabled]{opacity:.45}
+.check input,.opts input,.checks input{accent-color:var(--cink)!important}
+.tip{background:var(--chartt)!important;border-radius:0!important;padding:18px 22px!important;color:var(--cink)!important;border:0!important}
+.tip b{color:var(--cink)!important}
+.prompt{background:var(--paper)!important;border:1px solid var(--cink)!important;border-radius:0!important;color:var(--cink)}
+.toast{background:var(--cink)!important;color:var(--paper)!important;font:800 13px var(--sans)!important;letter-spacing:.1em;text-transform:uppercase;border-radius:0!important}
+footer{border:0!important;background:var(--berry)!important;color:var(--paper)!important;padding:56px 0 64px!important;font-size:17px!important;margin-top:24px}
+footer a{color:var(--paper)!important;font-weight:800}
+.lb{background:rgba(22,17,15,.92)!important}
+@media(max-width:900px){.ci-stamp{width:88px;height:88px;top:-40px;right:-8px}.ci-stamp span{font-size:9px}}
+
+.main{gap:40px!important;padding-bottom:104px!important}
+nav.rail{gap:4px!important}
+.sbtn{font:400 15px/1.35 var(--sans)!important;border-radius:0!important;padding:10px 12px!important;color:var(--cink)!important;border:2px solid transparent}
+.sbtn:hover{background:var(--chartt)!important}
+.sbtn[aria-current=step]{background:var(--paper)!important;border-color:var(--cink)!important;box-shadow:none!important;font-weight:800!important}
+.num{width:38px!important;height:38px!important;border-radius:0!important;font:800 16px/1 var(--sans)!important;background:var(--paper)!important;color:var(--cink)!important;border:2px solid var(--cink)}
+.sbtn[aria-current=step] .num{background:var(--flame)!important;color:var(--cink)!important}
+.sbtn.done .num{background:var(--chart)!important;color:var(--cink)!important}
+.panel{border-radius:0!important;box-shadow:none!important;background:var(--paper)!important;border:2px solid var(--cink)}
+.shot{background:var(--sky)!important;padding:clamp(12px,2.4vw,28px)!important;border-bottom:2px solid var(--cink)!important}
+.shot img{border:2px solid var(--cink);border-radius:0}
+.shot .zoom{background:var(--paper)!important;color:var(--cink)!important;font:800 11px var(--sans)!important;letter-spacing:.14em;text-transform:uppercase;border:2px solid var(--cink);border-radius:0!important;padding:7px 12px!important;right:20px!important;bottom:20px!important}
+.thumbs{padding:16px 20px 0!important}
+.thumbs button{border-radius:0!important;opacity:.7;border:2px solid var(--cink)}
+.thumbs button[aria-pressed=true]{outline:3px solid var(--flame)!important;opacity:1}
+.thumbs small{color:var(--cmuted)!important;font-size:13px!important;padding:5px 6px!important}
+.body{padding:32px clamp(20px,3.4vw,48px) 32px!important}
+.body h2{font-size:clamp(30px,3.6vw,48px)!important;line-height:1.02!important;margin:10px 0 16px!important}
+.todo{gap:10px!important;margin-bottom:22px!important}
+.todo li::before{width:10px!important;height:10px!important;border-radius:0!important;margin-top:9px!important;background:var(--flame)!important}
+.fonts div,.sw{border-color:var(--cink)!important}
+.sw{border-radius:0!important;background:var(--paper)!important}
+.actions{border-top:1px solid var(--cink)!important;padding:20px clamp(20px,3.4vw,48px)!important}
+</style>
+<!-- Google tag (gtag.js) -->
+<script async src="https://www.googletagmanager.com/gtag/js?id=G-JVTDYG6V1B"></script>
+<script>
+  window.dataLayer = window.dataLayer || [];
+  function gtag(){dataLayer.push(arguments);}
+  gtag('js', new Date());
+  gtag('config', 'G-JVTDYG6V1B');
+</script>
+</head>
+<body>
+<!--series-nav--><style>
+.ham{position:fixed;top:16px;right:16px;z-index:60;width:52px;height:52px;display:grid;place-items:center;background:#16110f;border:2px solid #16110f;border-radius:0;cursor:pointer;padding:0;transition:transform .15s ease,box-shadow .15s ease}
+.ham:hover{transform:translate(-3px,-3px);box-shadow:6px 6px 0 0 #ff4d03}
+.ham:focus-visible,.sclose:focus-visible,.series a:focus-visible{outline:3px solid #991649;outline-offset:3px}
+.ham span,.ham span::before,.ham span::after{display:block;width:24px;height:3px;background:#fffaf2;position:relative}
+.ham span::before,.ham span::after{content:"";position:absolute;left:0}
+.ham span::before{top:-8px}.ham span::after{top:8px}
+.sback{position:fixed;inset:0;z-index:70;background:rgba(22,17,15,.55);opacity:0;visibility:hidden;transition:opacity .3s ease,visibility .3s}
+.series{position:fixed;top:0;right:0;bottom:0;z-index:80;width:min(400px,88vw);background:#fffaf2;color:#16110f;border-left:2px solid #16110f;display:flex;flex-direction:column;padding:22px 26px 28px;overflow-y:auto;transform:translateX(100%);visibility:hidden;transition:transform .35s cubic-bezier(.22,.61,.36,1),visibility .35s;font-family:"MADE Tommy Soft",system-ui,sans-serif}
+body.snav-open .series{transform:none;visibility:visible}
+body.snav-open .sback{opacity:1;visibility:visible}
+body.snav-open{overflow:hidden}
+.shead{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:22px}
+.shead b{font:400 34px/1 "Overshoot",cursive;transform:rotate(-3deg);display:inline-block}
+.sclose{width:44px;height:44px;flex:none;background:#fffaf2;border:2px solid #16110f;cursor:pointer;display:grid;place-items:center;padding:0}
+.sclose svg{width:18px;height:18px;stroke:#16110f;stroke-width:3;stroke-linecap:round;fill:none}
+.sclose:hover{background:#d0cf53}
+.series ul{list-style:none;margin:0;padding:0;display:flex;flex-direction:column}
+.series li{border-top:1px solid #16110f}.series li.sgrp{border:0;padding:22px 0 8px;font:800 11px/1 "MADE Tommy Soft",system-ui,sans-serif;letter-spacing:.16em;text-transform:uppercase;color:#5c514b}.series li.sgrp+li{border-top:1px solid #16110f}.series li:last-child{border-bottom:1px solid #16110f}
+.series a{display:flex;align-items:center;min-height:54px;padding:8px 12px;color:#16110f;text-decoration:none;font:800 14px/1.25 "MADE Tommy Soft",system-ui,sans-serif;letter-spacing:.12em;text-transform:uppercase}
+.series a:hover{background:#ecebbe;color:#16110f}
+.series a[aria-current=page]{background:#ff4d03}
+.series .sfoot{margin-top:auto;padding-top:22px;font:800 11px/1.4 "MADE Tommy Soft",system-ui,sans-serif;letter-spacing:.14em;text-transform:uppercase;color:#5c514b}
+@media(prefers-reduced-motion:reduce){.series,.sback,.ham{transition:none}}
+</style><button class="ham" type="button" aria-label="Open the series menu" aria-expanded="false" aria-controls="snav"><span></span></button><div class="sback" aria-hidden="true"></div><nav class="series" id="snav" aria-label="Create it with Claude series"><div class="shead"><b>create it with claude.</b><button class="sclose" type="button" aria-label="Close the menu"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 4 L16 16M16 4 L4 16"/></svg></button></div><ul><li><a href="/artifacts/create-it-with-claude/">All parts</a></li><li class="sgrp">Beginner</li><li><a aria-current="page" tabindex="0">Part 1 · Design system</a></li><li><a href="/artifacts/create-it-with-claude/part-2/">Part 2 · First PDF</a></li><li><a href="/artifacts/create-it-with-claude/part-3/">Part 3 · Revise</a></li><li class="sgrp">Intermediate</li><li><a href="/artifacts/create-it-with-claude/part-4/">Part 4 · Interactive kit</a></li><li><a href="/artifacts/create-it-with-claude/part-5/">Part 5 · Publish</a></li><li><a href="/artifacts/create-it-with-claude/13-styles/">Bonus · 13 styles</a></li><li><a href="/artifacts/create-it-with-claude/level-up/">Bonus · Level up</a></li></ul></nav><script>{const b=document.querySelector('.ham'),n=document.getElementById('snav'),c=n.querySelector('.sclose'),bk=document.querySelector('.sback');
+const set=o=>{document.body.classList.toggle('snav-open',o);b.setAttribute('aria-expanded',o);n.inert=!o;if(o)setTimeout(()=>(n.querySelector('[aria-current]')||c).focus(),50);else b.focus()};
+n.inert=true;b.onclick=()=>set(true);c.onclick=()=>set(false);bk.onclick=()=>set(false);
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&document.body.classList.contains('snav-open'))set(false)});
+n.addEventListener('keydown',e=>{if(e.key!=='Tab')return;const f=[...n.querySelectorAll('button,a[href],a[aria-current]')];const a=f[0],z=f[f.length-1];if(e.shiftKey&&document.activeElement===a){e.preventDefault();z.focus()}else if(!e.shiftKey&&document.activeElement===z){e.preventDefault();a.focus()}})}</script><!--/series-nav-->
+
+
+
+
+
+
+<header class="top"><div class="wrap">
+  <div class="brandrow">
+    <img class="logo" src="../assets/ci-logo.png" alt="Create it with Claude">
+    <a class="part" href="/artifacts/create-it-with-claude/" style="text-decoration:none">Part 1 · see all parts</a>
+  </div>
+  
+  
+  
+  
+  
+  
+  
+  <div class="ci-poster c" aria-hidden="true"><div class="ci-wall">Design system</div><div class="ci-sig"><span><svg class="ci-sparks" viewBox="0 0 60 60" aria-hidden="true"><path d="M6 42 L 30 47"/><path d="M14 16 L 34 36"/><path d="M38 4 L 43 32"/></svg>start with a brand board.<svg class="ci-bolts" viewBox="0 0 60 60" aria-hidden="true"><path d="M8 6 L 20 22 L 15 23 L 26 36"/><path d="M40 2 L 42 15 L 37 15 L 41 28"/><path d="M2 50 L 18 50 L 14 45 L 30 49"/></svg></span></div><svg class="ci-zig" viewBox="0 0 240 14" preserveAspectRatio="none" aria-hidden="true"><path d="M2 10 L10 3 L18 11 L26 3 L34 11 L42 3 L50 11 L58 3 L66 11 L74 3 L82 11 L90 3 L98 11 L106 3 L114 11 L122 3 L130 11 L138 3 L146 11 L154 3 L162 11 L170 3 L178 11 L186 3 L194 11 L202 3 L210 11 L218 3 L226 11 L238 5"/></svg></div>
+  <div class="hero">
+    <div>
+      <h1>Set up your design system in Claude</h1>
+      <span class="script">start with a brand board.</span>
+      <p>Before you hand Claude your course, PDF or lead magnet, give it a design system to work from. Here's how I build a simple brand board in Canva (colors and fonts) and turn it into a design system in Claude, so everything you make after this matches.</p>
+      <div class="meta"><span class="lvtag beg">Beginner</span><span>About 6 minutes of video</span><span>Tools: Claude, Canva, Pinterest, Google Fonts</span></div>
+    </div>
+    <div class="prog" aria-live="polite"><div class="ci-stamp" aria-hidden="true"><svg viewBox="0 0 100 100"><path d="M52 4 C 22 3, 4 26, 5 52 C 6 80, 30 97, 54 95 C 80 93, 97 72, 95 46 C 93 22, 72 5, 44 7"/></svg><span>made<br>with<br>claude</span></div>
+      <b id="progTxt">0 of 5 steps done</b>
+      <div class="bar"><i id="progBar"></i></div>
+      <p style="margin:10px 0 0;font-size:14px">Tick each step off as you go. Use the arrow keys to move between steps, and click any screenshot to see it full size.</p>
+    </div>
+  </div>
+</div></header>
+
+
+<main class="wrap main">
+  <nav class="rail" id="rail" aria-label="Steps"></nav>
+  <section class="panel" id="panel" aria-live="polite"></section>
+</main>
+
+<footer><div class="wrap">Screenshots are from the Part 1 walkthrough video. Next up: <a href="/artifacts/create-it-with-claude/part-2/">Part 2, from design system to your first PDF</a>.</div></footer>
+
+<div class="lb" id="lb" role="dialog" aria-modal="true" aria-label="Screenshot, full size"><img id="lbImg" alt=""></div>
+<div class="toast" id="toast" role="status"></div>
+
+<script>
+{
+const STEPS=[
+{"id":"open-design","t":"Open Design and choose Design System","eye":"Step 1 · Claude","shots":[["img/01-design-tab.jpg","Claude's Design page with the Make something new row"],["img/02-design-system.jpg","A new, empty design system asking what it should be built from"]],"p":"Everything you design in Claude starts in the Design feature: slides, a design (like a website or app), a design system, or a whiteboard. Click Design System. Claude asks what it should build from: GitHub, your connectors, or brand files. It needs a starting point, and that's what we're about to make.","todo":["In Claude, click Design in the left sidebar","Look at the Make something new row: Slides, Design, Design in codebase, Design System, Whiteboard","Click Design System","Leave this tab open; you'll come back to upload your brand board"],"tip":"<b>Already have a brand?</b> If you have logos, fonts and colors ready, upload them here and skip ahead to step 5. Most of us don't, so steps 2 to 4 build one."},
+{"id":"canva","t":"Start a Canva brand board with six circles","eye":"Step 2 · Canva","shots":[["img/03-canva-blank.jpg","A blank 1920 by 1080 presentation in Canva"],["img/04-circles.jpg","Six overlapping grey circles on the Canva page"]],"p":"Open Canva and create a presentation at 1920 × 1080. This one page becomes your brand board. Add your logo if you have one, but you don't need one. Then go to Elements, pick a circle and duplicate it until you have six. Each circle holds one color in your palette.","todo":["Create a new design: Presentation, 1920 × 1080","Add your logo if you have one (optional)","Elements, then Shapes, then the circle","Duplicate it until you have six circles in a row"]},
+{"id":"colors","t":"Pick your colors","eye":"Step 3 · Pinterest + Canva","shots":[["img/05a-pinterest.jpg","A color palette pin on Pinterest"],["img/05b-eyedropper.jpg","The palette image pasted into Canva and the eyedropper tool"],["img/05c-palette.jpg","Six circles filled with the finished palette"]],"p":"Search Pinterest for color palettes or color inspiration and pick one you love. Paste that image into your Canva design, then use the eyedropper to pull each color into a circle. You're just compiling everything in one place so Claude gets a really good starting point.","todo":["Search Pinterest for \"color palette\" or \"color inspiration\"","Paste the palette image into your Canva page","Select a circle, open Color, and use the eyedropper on the palette","Repeat for all six, then delete the pasted image"],"swatches":true},
+{"id":"fonts","t":"Choose three free Google Fonts","eye":"Step 4 · Google Fonts + Canva","shots":[["img/06a-google-fonts.jpg","Browsing fonts on Google Fonts"],["img/06b-three-fonts.jpg","Headline, sub-headline and body text over the palette"],["img/06c-playfair.jpg","Final board with Playfair Display headlines"]],"p":"Use free Google Fonts so your fonts match everywhere: your website, your PDFs, everything. Because they're free on Google, Claude already has them; you don't have to do anything extra. Find one that's on Google Fonts and check that it's also in Canva.","todo":["Pick a headline font","Pick a sub-headline font","Pick a body font","Type a line in each font above your circles, labelled with its role"],"tip":"<b>Easy picks:</b> Poppins is free in Canva and on Google Fonts. Playfair Display is another good one.","fonts":true},
+{"id":"download","t":"Download it and upload it to Claude","eye":"Step 5 · Canva + Claude","shots":[["img/07-download.jpg","The finished board with sample-branding.png in the downloads list"],["img/08-board.jpg","The sample branding board you upload to Claude"]],"p":"In Canva, click Share, then Download, choose PNG, and give it a name you'll find again (mine is Sample Branding). Back in your Design System tab, upload the PNG with a simple prompt. Repeat your fonts in the prompt so there's no guessing. Keep it vague to start; you'll see what Claude makes and decide from there.","todo":["Share, then Download","File type: PNG","Name it (for example, Sample Branding)","Upload your PNG into the Design System chat","Paste the prompt below, swapping in your fonts","Hit enter and let it roll"],"prompt":"Use the following photo as the base for my design system. Use Playfair Display as my main headline, Poppins Bold as my sub-headline, and Poppins Regular as my main body font."}
+];
+const PAL=[["#5D2E38","Berry"],["#BA91BB","Lilac"],["#E47969","Peach"],["#D98C44","Marigold"],["#F1E8D9","Birch"],["#155555","Deep sea"]];
+const FONTS=[["Headline","Playfair Display","'Playfair Display',Georgia,serif",700],["Sub-headline","Poppins Bold","Poppins,sans-serif",700],["Body","Poppins Regular","Poppins,sans-serif",400]];
+const KEY="ds-part1-done";
+let done=new Set();try{done=new Set(JSON.parse(localStorage.getItem(KEY)||"[]"))}catch(e){}
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify([...done]))}catch(e){}};
+const rail=document.getElementById("rail"),panel=document.getElementById("panel");
+let cur=0,shot=0;
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+function renderRail(){
+  rail.innerHTML=STEPS.map((s,i)=>`<button class="sbtn${done.has(s.id)?" done":""}" data-i="${i}" ${i===cur?'aria-current="step"':""}><span class="num">${done.has(s.id)?"✓":i+1}</span><span class="lbl">${esc(s.t)}</span></button>`).join("");
+  const n=STEPS.filter(s=>done.has(s.id)).length;
+  document.getElementById("progTxt").textContent=`${n} of ${STEPS.length} steps done`;
+  document.getElementById("progBar").style.width=(n/STEPS.length*100)+"%";
+}
+function renderPanel(){
+  const s=STEPS[cur],sh=s.shots[shot]||s.shots[0];
+  let x=`<button class="shot" id="shot" aria-label="View screenshot full size"><img src="${sh[0]}" alt="${esc(sh[1])}"><span class="zoom">Click to zoom</span></button>`;
+  if(s.shots.length>1)x+=`<div class="thumbs">${s.shots.map((h,j)=>`<button data-s="${j}" aria-pressed="${j===shot}"><img src="${h[0]}" alt=""><small>${esc(h[1])}</small></button>`).join("")}</div>`;
+  x+=`<div class="body"><div class="eyebrow">${esc(s.eye)}</div><h2>${esc(s.t)}</h2><p>${esc(s.p)}</p><ul class="todo">${s.todo.map(t=>`<li>${esc(t)}</li>`).join("")}</ul>`;
+  if(s.swatches)x+=`<p style="font-size:14px;color:var(--muted);margin-bottom:8px">The palette from the video (approximate, sampled from the screenshots). Click a swatch to copy its hex code.</p><div class="swatches">${PAL.map(([h,n])=>`<button class="sw" data-hex="${h}"><i style="background:${h}"></i><span>${n} · ${h}</span></button>`).join("")}</div>`;
+  if(s.fonts)x+=`<div class="fonts">${FONTS.map(([r,n,f,w])=>`<div><span style="font-family:${f};font-weight:${w};font-size:${r==="Body"?17:r==="Headline"?26:20}px;color:var(--head)">${n}</span><em>${r}</em></div>`).join("")}</div>`;
+  if(s.tip)x+=`<p class="tip">${s.tip}</p>`;
+  if(s.prompt)x+=`<div class="prompt" id="promptTxt">${esc(s.prompt)}</div><p><button class="btn out" id="copyPrompt">Copy the Prompt</button></p>`;
+  x+=`</div><div class="actions"><label class="check"><input type="checkbox" id="doneBox" ${done.has(s.id)?"checked":""}> I did this step</label><div class="nav2"><button class="btn out" id="prev" ${cur===0?"disabled":""}>Back</button><button class="btn pri" id="next">${cur===STEPS.length-1?"Finish":"Next Step"}</button></div></div>`;
+  panel.innerHTML=x;
+}
+function go(i,push=true){
+  cur=Math.max(0,Math.min(STEPS.length-1,i));shot=0;renderRail();renderPanel();
+  if(push&&location.hash!=="#"+STEPS[cur].id)history.replaceState(null,"","#"+STEPS[cur].id);
+}
+const toast=m=>{const t=document.getElementById("toast");t.textContent=m;t.classList.add("on");clearTimeout(toast.h);toast.h=setTimeout(()=>t.classList.remove("on"),1600)};
+async function copy(txt,msg){try{await navigator.clipboard.writeText(txt);toast(msg)}catch(e){toast("Couldn't copy. Select the text instead.")}}
+rail.addEventListener("click",e=>{const b=e.target.closest("[data-i]");if(b)go(+b.dataset.i)});
+panel.addEventListener("click",e=>{
+  const t=e.target;
+  if(t.closest("#shot")){const im=panel.querySelector("#shot img");lbImg.src=im.src;lbImg.alt=im.alt;lb.classList.add("on");return}
+  const th=t.closest("[data-s]");if(th){shot=+th.dataset.s;renderPanel();return}
+  const sw=t.closest("[data-hex]");if(sw){copy(sw.dataset.hex,"Copied "+sw.dataset.hex);return}
+  if(t.closest("#copyPrompt")){copy(STEPS[cur].prompt,"Prompt copied");return}
+  if(t.closest("#prev")){go(cur-1);return}
+  if(t.closest("#next")){done.add(STEPS[cur].id);save();if(cur<STEPS.length-1)go(cur+1);else{renderRail();renderPanel();toast("All done. See you in Part 2.")}return}
+});
+panel.addEventListener("change",e=>{if(e.target.id==="doneBox"){const id=STEPS[cur].id;e.target.checked?done.add(id):done.delete(id);save();renderRail()}});
+const lb=document.getElementById("lb"),lbImg=document.getElementById("lbImg");
+lb.addEventListener("click",()=>lb.classList.remove("on"));
+document.addEventListener("keydown",e=>{
+  if(e.key==="Escape"){lb.classList.remove("on");return}
+  if(lb.classList.contains("on")||/INPUT|TEXTAREA/.test(document.activeElement.tagName))return;
+  if(e.key==="ArrowRight")go(cur+1);if(e.key==="ArrowLeft")go(cur-1);
+});
+const fromHash=()=>{const i=STEPS.findIndex(s=>"#"+s.id===location.hash);go(i<0?0:i,false)};
+addEventListener("hashchange",fromHash);fromHash();
+}
+</script>
+</body>
+</html>

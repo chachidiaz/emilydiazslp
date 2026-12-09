@@ -1,0 +1,749 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="lab-id" content="ART-007">
+<meta name="lab-published" content="2026-12-09">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Create it with Claude, Bonus: Expand your design</title>
+<meta name="claude:search" content="Bonus for the Create it with Claude series: 13 design styles (Acanthus, Anthropomorphic, Bauhaus, Bento grid, Boho, Doodle art, Japandi, Luxury typography, Memphis, Mixed media, Naive, Shabby chic, Type-collage) with a live preview, the design DNA of each (feel, palette, type, layout, components, motion, what to avoid) and a detailed copy-paste prompt that restyles your current design in Claude Design.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;700&family=Cinzel:wght@600&family=Cormorant+Garamond:ital,wght@0,500;0,600;1,500&family=EB+Garamond&family=Fredoka:wght@500;600&family=Nunito:wght@400;700&family=Jost:wght@300;400;600&family=Manrope:wght@400;600;800&family=Fraunces:ital,wght@0,600;1,600&family=Caveat:wght@700&family=Patrick+Hand&family=Bodoni+Moda:ital,wght@0,400;1,400&family=Italiana&family=Archivo+Black&family=Rubik:wght@400;700&family=Anton&family=Libre+Caslon+Text&family=Courier+Prime&family=Shantell+Sans:wght@400;700&family=Pinyon+Script&family=Lora&family=Playfair+Display:ital,wght@1,900&family=Space+Mono&family=Inter:wght@400&display=swap" rel="stylesheet">
+<style>
+/* VOICE: a warm peer handing you a style lookbook.
+   IDEA: one sample card, dressed 13 ways; pick one, read its DNA, copy its prompt.
+   COLOUR and TYPE: brand plum + rose on cream, Poppins, one script accent line; previews use each style's own fonts.
+   LAYOUT: gallery grid of previews, then a detail panel with preview + breakdown + prompt. */
+@font-face{font-family:"OL Script";src:url(script.otf) format("opentype");font-display:swap}
+:root{color-scheme:light dark;
+--bg:light-dark(#FFFBFD,#2A1A23);--card:light-dark(#FFFFFF,#3A2532);--ink:light-dark(#5A4A53,#EEDFE7);
+--head:light-dark(#743E5A,#F6D9E7);--rose:light-dark(#C45B8F,#E99CC2);--tint:light-dark(#F6D9E7,#4A2E3D);
+--line:light-dark(#E7DEE3,#55394A);--muted:light-dark(#8B7C84,#BFA9B5);--plum:#743E5A;
+--shadow:0 6px 24px light-dark(rgba(74,39,57,.10),rgba(0,0,0,.35))}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.75 Poppins,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{color:var(--head);font-weight:700;line-height:1.1;text-wrap:balance;margin:0}
+a{color:var(--rose)}
+.wrap{max-width:1240px;margin:0 auto;padding:0 max(4vw,16px)}
+header.top{padding:28px 0 8px}
+.brandrow{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap}
+.logo{height:46px;width:auto}
+@media(prefers-color-scheme:dark){.logo{filter:brightness(0) invert(1)}}
+.part{font-size:13px;font-weight:700;color:var(--rose);background:var(--tint);padding:6px 14px;border-radius:999px;text-decoration:none}
+.hero{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:32px;align-items:end;padding:28px 0 32px}
+.hero h1{font-size:clamp(32px,4.4vw,50px)}
+.script{font-family:"OL Script",cursive;color:var(--rose);font-size:clamp(40px,5vw,56px);line-height:.95;display:block;margin-top:10px;font-weight:400}
+.hero p{margin:14px 0 0;max-width:60ch}
+.meta{display:flex;gap:10px;flex-wrap:wrap;margin-top:16px;font-size:14px}
+.meta span{background:var(--card);box-shadow:var(--shadow);padding:6px 14px;border-radius:999px}
+.how{background:var(--card);border-radius:20px;box-shadow:var(--shadow);padding:20px 22px}
+.how b{color:var(--head)}
+.how ol{margin:10px 0 0;padding-left:20px;font-size:15px;display:grid;gap:4px}
+.sec{margin:8px 0 18px;display:flex;justify-content:space-between;align-items:baseline;gap:12px;flex-wrap:wrap}
+.sec h2{font-size:clamp(22px,2.4vw,28px)}
+.sec span{font-size:14px;color:var(--muted)}
+.gallery{list-style:none;margin:0 0 40px;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,220px),1fr));gap:16px}
+.tile{all:unset;box-sizing:border-box;display:block;width:100%;cursor:pointer;background:var(--card);border-radius:20px;box-shadow:var(--shadow);overflow:hidden;transition:transform .2s cubic-bezier(.22,.61,.36,1);outline:3px solid transparent;outline-offset:2px}
+.tile:hover{transform:translateY(-3px)}
+.tile:focus-visible{outline-color:var(--rose)}
+.tile[aria-current=true]{outline-color:var(--plum)}
+.tile .cap{display:block;padding:10px 14px 12px;line-height:1.35}
+.tile .cap b{display:block;color:var(--head);font-size:15px}
+.tile .cap small{font-size:12.5px;color:var(--muted)}
+.detail{background:var(--card);border-radius:20px;box-shadow:var(--shadow);overflow:hidden;margin-bottom:64px;scroll-margin-top:16px}
+.dtop{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.05fr);gap:0}
+.dtop .big{background:var(--tint);padding:clamp(14px,2.4vw,28px);display:grid;align-content:center}
+.dtop .big .pv{border-radius:14px;box-shadow:0 10px 30px rgba(46,32,40,.18)}
+.intro{padding:clamp(18px,3vw,36px)}
+.eyebrow{font-size:12px;font-weight:700;color:var(--rose);letter-spacing:.16em;text-transform:uppercase}
+.intro h2{font-size:clamp(28px,3.4vw,40px);margin:6px 0 4px}
+.intro .tagl{font-weight:500;color:var(--head);margin:0 0 12px}
+.intro p{margin:0 0 12px;max-width:62ch}
+.best{display:flex;gap:8px;flex-wrap:wrap;margin-top:6px}
+.best span{font-size:13px;background:var(--tint);color:var(--head);padding:4px 12px;border-radius:999px}
+.dna{padding:8px clamp(18px,3vw,36px) 8px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 36px}
+.blk{padding:18px 0;border-top:1px solid var(--line)}
+.blk.full{grid-column:1/-1}
+.blk h3{font-size:17px;margin:0 0 10px}
+.blk ul{margin:0;padding:0;list-style:none;display:grid;gap:6px;font-size:15px}
+.blk li{display:flex;gap:10px}
+.blk li::before{content:"";flex:none;width:7px;height:7px;border-radius:50%;background:var(--rose);margin-top:10px}
+.swatches{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:10px}
+.sw{all:unset;cursor:pointer;border-radius:14px;overflow:hidden;background:var(--bg);border:1px solid var(--line);font-size:12.5px;line-height:1.35}
+.sw:focus-visible{outline:2px solid var(--rose)}
+.sw i{display:block;height:52px;border-bottom:1px solid var(--line)}
+.sw span{display:block;padding:6px 9px 8px}.sw span b{display:block;font-weight:700;color:var(--head)}.sw span em{display:block;font-style:normal;color:var(--muted)}
+.fonts{display:grid;gap:4px;margin-bottom:10px}
+.fonts div{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;align-items:baseline;border-bottom:1px solid var(--line);padding:4px 0}
+.fonts em{font-style:normal;font-size:13px;color:var(--muted)}
+.fonts span{font-size:24px;color:var(--head);line-height:1.3}
+.note{font-size:14.5px;margin:0}
+.ba{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.ba div{background:var(--bg);border:1px solid var(--line);border-radius:14px;padding:12px 16px;font-size:15px}
+.ba b{display:block;color:var(--head);font-size:13px;letter-spacing:.12em;text-transform:uppercase;margin-bottom:4px}
+.promptwrap{background:var(--tint);padding:clamp(18px,3vw,36px)}
+.promptwrap h3{font-size:22px;margin:0 0 6px}
+.promptwrap p{margin:0 0 12px;max-width:70ch;font-size:15px}
+.prompt{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px 18px;font-size:14px;line-height:1.65;white-space:pre-line;max-height:420px;overflow:auto;margin:0 0 14px}
+.opts{border:0;margin:0 0 14px;padding:14px 16px;background:var(--card);border-radius:14px;display:grid;gap:6px}
+.opts legend{float:left;width:100%;padding:0;margin-bottom:4px;font-weight:700;color:var(--head);font-size:15px}
+.opts label{display:flex;gap:10px;align-items:center;cursor:pointer;min-height:40px;font-size:15px}
+.opts input{flex:none;width:20px;height:20px;accent-color:var(--rose)}
+.opts b{color:var(--head)}
+.opts small{font-size:13px;color:var(--muted)}
+.tip{background:var(--card);border-radius:14px;padding:12px 16px;font-size:14.5px;margin:14px 0 0}
+.tip b{color:var(--head)}
+.tip code{font:inherit;background:var(--tint);padding:1px 6px;border-radius:6px}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center;justify-content:space-between}
+.btn{all:unset;box-sizing:border-box;cursor:pointer;min-height:44px;padding:10px 22px;border-radius:999px;font-weight:700;font-size:15px;display:inline-flex;align-items:center;gap:8px;transition:background .2s}
+.btn:focus-visible{outline:2px solid var(--rose);outline-offset:2px}
+.btn.pri{background:var(--plum);color:#fff}.btn.pri:hover{background:#4A2739}
+.btn.out{border:2px solid var(--head);color:var(--head)}.btn.out:hover{background:var(--card)}
+.pager{display:flex;justify-content:space-between;gap:10px;border-top:1px solid var(--line);padding:16px clamp(18px,3vw,36px);flex-wrap:wrap}
+.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--plum);color:#fff;padding:8px 18px;border-radius:999px;font-size:14px;opacity:0;transition:opacity .2s;pointer-events:none;z-index:9}
+.toast.on{opacity:1}
+footer{border-top:1px solid var(--line);padding:24px 0 40px;font-size:14px;color:var(--muted)}
+@media(max-width:900px){.hero,.dtop{grid-template-columns:minmax(0,1fr)}.dna{grid-template-columns:minmax(0,1fr)}.swatches{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:560px){.gallery{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.tile .cap small{display:none}.tile .cap{padding:8px 10px}.tile .cap b{font-size:13px}.ba{grid-template-columns:1fr}.pager .btn{flex:1;justify-content:center}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+
+/* ===== PREVIEWS: one sample card, 13 styles ===== */
+.pv{position:relative;aspect-ratio:4/3;overflow:hidden;container-type:inline-size;display:block}
+.pv .in{position:relative;z-index:2;height:100%;padding:8cqi 9cqi;display:flex;flex-direction:column;justify-content:center;align-items:flex-start;line-height:1.25}
+.pv .k{font-size:3.2cqi;display:block}
+.pv h4{margin:2.4cqi 0 2cqi;font-size:9cqi;line-height:1;font-weight:400}
+.pv h4 span,.pv h4 em{display:block;font-style:normal}
+.pv p{margin:0;font-size:3.6cqi;line-height:1.4;max-width:60%}
+.pv .cta{display:inline-block;margin-top:4.4cqi;font-size:3.4cqi;padding:2cqi 5cqi;font-weight:400}
+.pv i{position:absolute;z-index:1;display:block}
+/* acanthus */
+.s-acanthus{background:#F5EFE3;box-shadow:inset 0 0 0 3cqi #F5EFE3,inset 0 0 0 3.4cqi #B08D57,inset 0 0 0 4.4cqi #F5EFE3,inset 0 0 0 4.7cqi #B08D57}
+.s-acanthus .in{align-items:center;text-align:center;padding:12cqi 14cqi}
+.s-acanthus .k{font-family:Cinzel,serif;font-weight:600;color:#B08D57;letter-spacing:.2em;text-transform:uppercase}
+.s-acanthus h4{font-family:"Cormorant Garamond",serif;font-weight:600;color:#1F3A2E;font-size:10cqi}
+.s-acanthus h4 em{font-style:italic;font-weight:500;color:#6B2737}
+.s-acanthus p{font-family:"EB Garamond",serif;color:#2B2620;font-size:3.9cqi}
+.s-acanthus .cta{font-family:Cinzel,serif;font-weight:600;letter-spacing:.14em;background:#1F3A2E;color:#F5EFE3;text-transform:uppercase;font-size:2.8cqi}
+.s-acanthus .d1,.s-acanthus .d2,.s-acanthus .d3{width:16cqi;height:16cqi;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100' fill='none' stroke='%23B08D57' stroke-width='2.2' stroke-linecap='round'%3E%3Cpath d='M6 94C14 60 40 30 94 8'/%3E%3Cpath d='M20 70c-8-10-4-24 8-26 10-2 14 8 8 14-5 5-12 1-10-4'/%3E%3Cpath d='M36 50c0-14 12-22 22-18 9 4 7 15-1 16-6 1-8-6-4-9'/%3E%3Cpath d='M56 32c6-12 20-14 26-6 5 7-1 14-8 11'/%3E%3Cpath d='M22 74c-12 2-16 12-10 18M40 54c-14-2-20 6-18 14M60 36c-10-6-20-2-22 8'/%3E%3C/svg%3E") no-repeat center/contain}
+.s-acanthus .d1{left:6cqi;top:6cqi;transform:rotate(-90deg) scaleX(-1)}
+.s-acanthus .d2{right:6cqi;bottom:6cqi;transform:rotate(90deg) scaleX(-1)}
+.s-acanthus .d3{display:none}
+/* anthropomorphic */
+.s-anthropomorphic{background:#CDE7F0}
+.s-anthropomorphic .k{font-family:Fredoka,sans-serif;font-weight:500;color:#2D2A32;background:#fff;border:.5cqi solid #2D2A32;border-radius:99px;padding:.6cqi 2.6cqi}
+.s-anthropomorphic h4{font-family:Fredoka,sans-serif;font-weight:600;color:#2D2A32;font-size:9.4cqi}
+.s-anthropomorphic p{font-family:Nunito,sans-serif;color:#2D2A32;max-width:52%}
+.s-anthropomorphic .cta{font-family:Fredoka,sans-serif;font-weight:600;background:#F2674A;color:#fff;border:.6cqi solid #2D2A32;border-radius:99px;box-shadow:0 1cqi 0 #2D2A32}
+.s-anthropomorphic .d1{right:5cqi;bottom:-6cqi;width:36cqi;height:44cqi;background:#FFC94D;border:.8cqi solid #2D2A32;border-radius:50% 50% 14cqi 14cqi}
+.s-anthropomorphic .d1::before{content:"";position:absolute;left:8cqi;top:12cqi;width:18cqi;height:5cqi;background:radial-gradient(circle at 2.5cqi 2.5cqi,#2D2A32 1.9cqi,transparent 2cqi),radial-gradient(circle at 15.5cqi 2.5cqi,#2D2A32 1.9cqi,transparent 2cqi)}
+.s-anthropomorphic .d1::after{content:"";position:absolute;left:11cqi;top:18cqi;width:12cqi;height:6cqi;border:.8cqi solid #2D2A32;border-top:0;border-radius:0 0 8cqi 8cqi;background:#F2674A}
+.s-anthropomorphic .d2{right:30cqi;top:9cqi;background:#fff;border:.5cqi solid #2D2A32;border-radius:4cqi;padding:1.4cqi 3cqi;font:600 3.2cqi Fredoka,sans-serif;color:#2D2A32;font-style:normal}
+.s-anthropomorphic .d2::after{content:"you got this!"}
+.s-anthropomorphic .d3{right:2cqi;bottom:24cqi;width:9cqi;height:4cqi;background:#FFC94D;border:.8cqi solid #2D2A32;border-radius:4cqi;transform:rotate(-40deg)}
+/* bauhaus */
+.s-bauhaus{background:#F1EDE4}
+.s-bauhaus .k{font-family:Jost,sans-serif;font-weight:600;color:#fff;background:#111;padding:.6cqi 2cqi;letter-spacing:.14em;text-transform:uppercase}
+.s-bauhaus h4{font-family:Jost,sans-serif;font-weight:600;color:#111;text-transform:uppercase;font-size:9cqi;letter-spacing:-.02em}
+.s-bauhaus h4 em{color:#1F4E9C}
+.s-bauhaus p{font-family:Jost,sans-serif;color:#111;max-width:52%}
+.s-bauhaus .cta{font-family:Jost,sans-serif;font-weight:600;background:#D7262E;color:#fff;text-transform:uppercase;letter-spacing:.1em}
+.s-bauhaus .d1{right:-6cqi;top:-8cqi;width:42cqi;height:42cqi;border-radius:50%;background:#D7262E}
+.s-bauhaus .d2{right:10cqi;bottom:0;width:24cqi;height:34cqi;background:#1F4E9C}
+.s-bauhaus .d3{right:30cqi;bottom:0;width:18cqi;height:18cqi;background:#F2C12E;border-radius:100% 0 0 0}
+/* bento */
+.s-bento{background:#E9E9E4}
+.s-bento .in{position:absolute;left:4cqi;top:4cqi;bottom:4cqi;width:58%;height:auto;background:#fff;border-radius:5cqi;padding:6cqi}
+.s-bento .k{font-family:Manrope,sans-serif;font-weight:600;color:#6B7280}
+.s-bento h4{font-family:Manrope,sans-serif;font-weight:800;color:#161616;font-size:8cqi;letter-spacing:-.03em}
+.s-bento p{font-family:Manrope,sans-serif;color:#6B7280;max-width:100%;font-size:3.4cqi}
+.s-bento .cta{font-family:Manrope,sans-serif;font-weight:600;background:#161616;color:#fff;border-radius:99px}
+.s-bento .d1,.s-bento .d2,.s-bento .d3{right:4cqi;width:calc(42% - 10cqi);border-radius:5cqi;padding:4cqi;font:800 8cqi/1 Manrope,sans-serif;font-style:normal;letter-spacing:-.03em}
+.s-bento .d1{top:4cqi;height:32cqi;background:#C8F169;color:#161616}
+.s-bento .d1::after{content:"5";display:block}.s-bento .d1::before{content:"steps";position:absolute;bottom:4cqi;font:600 3.2cqi Manrope,sans-serif}
+.s-bento .d2{top:38cqi;height:17cqi;background:#161616;color:#fff;font-size:3.4cqi;font-weight:600}
+.s-bento .d2::after{content:"4 to 28 buttons"}
+.s-bento .d3{display:none}
+/* boho */
+.s-boho{background:#F7F0E6}
+.s-boho .k{font-family:Jost,sans-serif;color:#7A4A2E;letter-spacing:.22em;text-transform:uppercase;font-size:2.8cqi}
+.s-boho h4{font-family:Fraunces,serif;font-weight:600;color:#7A4A2E;font-size:9cqi}
+.s-boho h4 em{font-style:italic;color:#C2693E}
+.s-boho p{font-family:Jost,sans-serif;color:#7A4A2E;max-width:50%}
+.s-boho .cta{font-family:Jost,sans-serif;background:#C2693E;color:#F7F0E6;border-radius:99px;letter-spacing:.06em}
+.s-boho .d1{right:-4cqi;bottom:-24cqi;width:52cqi;height:52cqi;border-radius:50%;background:radial-gradient(circle,#F7F0E6 0 30%,#9CA986 30% 47%,#D9A441 47% 64%,#C2693E 64% 81%,transparent 81%)}
+.s-boho .d2{right:12cqi;top:9cqi;width:13cqi;height:13cqi;border-radius:50%;background:#D9A441}
+.s-boho .d3{right:4cqi;top:30cqi;width:20cqi;height:.5cqi;background:#9CA986;box-shadow:0 2.4cqi 0 #9CA986,4cqi 4.8cqi 0 #9CA986}
+/* doodle */
+.s-doodle{background:#FFFDF7 repeating-linear-gradient(#FFFDF7 0 5.6cqi,#DCE6F7 5.6cqi 5.9cqi)}
+.s-doodle .k{font-family:"Patrick Hand",cursive;color:#2F5BEA;font-size:4cqi;transform:rotate(-3deg)}
+.s-doodle h4{font-family:Caveat,cursive;font-weight:700;color:#1E1E1E;font-size:12cqi;line-height:.95}
+.s-doodle h4 span{background:linear-gradient(transparent 55%,#FFE45C 55% 90%,transparent 90%);display:inline}
+.s-doodle p{font-family:Nunito,sans-serif;color:#1E1E1E}
+.s-doodle .cta{font-family:"Patrick Hand",cursive;font-size:4.2cqi;background:#fff;color:#1E1E1E;border:.5cqi solid #1E1E1E;border-radius:6cqi 1cqi 5cqi 1cqi/1cqi 5cqi 1cqi 6cqi;padding:1.4cqi 5cqi}
+.s-doodle .d1{right:8cqi;top:12cqi;width:26cqi;height:26cqi;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100' fill='none' stroke='%232F5BEA' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M50 8l10 26 28 2-22 17 8 27-24-16-24 16 8-27L12 36l28-2z'/%3E%3Cpath d='M46 14l8 22 24 3-19 14 7 22'/%3E%3C/svg%3E") no-repeat center/contain}
+.s-doodle .d2{right:22cqi;bottom:8cqi;width:30cqi;height:20cqi;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 120 80' fill='none' stroke='%231E1E1E' stroke-width='3' stroke-linecap='round'%3E%3Cpath d='M114 10C90 60 50 70 10 58'/%3E%3Cpath d='M22 46L8 58l16 8'/%3E%3C/svg%3E") no-repeat center/contain}
+.s-doodle .d3{right:6cqi;bottom:6cqi;width:20cqi;height:20cqi;background:#FF8FB1;opacity:.85;transform:rotate(6deg);box-shadow:0 1cqi 2cqi rgba(0,0,0,.15)}
+.s-doodle .d3::after{content:"try it!";position:absolute;inset:0;display:grid;place-items:center;font:4.4cqi "Patrick Hand",cursive;font-style:normal;color:#1E1E1E}
+/* japandi */
+.s-japandi{background:#F3EEE6}
+.s-japandi .k{font-family:Jost,sans-serif;font-weight:400;color:#6E7458;letter-spacing:.34em;text-transform:uppercase;font-size:2.6cqi}
+.s-japandi h4{font-family:"Cormorant Garamond",serif;font-weight:500;color:#2E2B28;font-size:9cqi}
+.s-japandi p{font-family:Jost,sans-serif;font-weight:300;color:#2E2B28;max-width:46%}
+.s-japandi .cta{font-family:Jost,sans-serif;color:#F3EEE6;background:#6E7458;border-radius:.6cqi;letter-spacing:.2em;text-transform:uppercase;font-size:2.6cqi}
+.s-japandi .d1{right:8cqi;top:10cqi;bottom:10cqi;width:30cqi;background:#E4DACB}
+.s-japandi .d2{right:17cqi;top:22cqi;width:12cqi;height:12cqi;border-radius:50%;background:#B79E83}
+.s-japandi .d3{right:42cqi;top:10cqi;bottom:10cqi;width:.3cqi;background:#2E2B28;opacity:.5}
+/* luxury */
+.s-luxury{background:#0E0E0E}
+.s-luxury .in{align-items:center;text-align:center}
+.s-luxury .k{font-family:Italiana,serif;color:#C9B37E;letter-spacing:.42em;text-transform:uppercase;font-size:3cqi}
+.s-luxury h4{font-family:"Bodoni Moda",serif;color:#F6F1E9;font-size:11cqi;line-height:.95}
+.s-luxury h4 em{font-style:italic;color:#C9B37E}
+.s-luxury p{font-family:Jost,sans-serif;font-weight:300;color:#F6F1E9;opacity:.85;letter-spacing:.04em}
+.s-luxury .cta{font-family:Jost,sans-serif;color:#C9B37E;border:.3cqi solid #C9B37E;letter-spacing:.34em;text-transform:uppercase;font-size:2.6cqi}
+.s-luxury .d1{left:9cqi;right:9cqi;top:7cqi;height:.25cqi;background:#C9B37E}
+.s-luxury .d2{left:9cqi;right:9cqi;bottom:7cqi;height:.25cqi;background:#C9B37E}
+/* memphis */
+.s-memphis{background:#fff}.s-memphis::before{content:"";position:absolute;right:0;top:0;bottom:0;width:42%;background:radial-gradient(#111 .5cqi,transparent .6cqi) 0 0/5cqi 5cqi;opacity:.5}
+.s-memphis .in{background:transparent}
+.s-memphis .k{font-family:Rubik,sans-serif;font-weight:700;background:#6B4EFF;color:#fff;padding:.6cqi 2.4cqi;text-transform:uppercase;transform:rotate(-3deg)}
+.s-memphis h4{font-family:"Archivo Black",sans-serif;color:#111;font-size:9cqi;text-shadow:.8cqi .8cqi 0 #FF4F9A}
+.s-memphis h4 span{background:#fff;display:inline}
+.s-memphis p{font-family:Rubik,sans-serif;color:#111;background:#fff;max-width:52%}
+.s-memphis .cta{font-family:Rubik,sans-serif;font-weight:700;background:#FFD23F;color:#111;border:.6cqi solid #111;box-shadow:1.2cqi 1.2cqi 0 #111}
+.s-memphis .d1{right:6cqi;top:8cqi;width:28cqi;height:28cqi;border-radius:50%;background:#00B3A6;border:.7cqi solid #111}
+.s-memphis .d2{right:26cqi;bottom:8cqi;width:0;height:0;border-left:9cqi solid transparent;border-right:9cqi solid transparent;border-bottom:15cqi solid #FFD23F;filter:drop-shadow(.7cqi .7cqi 0 #111);transform:rotate(14deg)}
+.s-memphis .d3{right:3cqi;bottom:12cqi;width:22cqi;height:10cqi;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 110 40' fill='none' stroke='%23FF4F9A' stroke-width='7' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 30L20 10l14 20 14-20 14 20 14-20 14 20 14-20'/%3E%3C/svg%3E") no-repeat center/contain}
+/* mixed media */
+.s-mixed-media{background:#D8C3A5}
+.s-mixed-media .in{position:absolute;left:6cqi;top:8cqi;width:60%;height:auto;bottom:8cqi;background:#EDE7DB;transform:rotate(-2deg);box-shadow:0 1.4cqi 3cqi rgba(0,0,0,.22);padding:6cqi;clip-path:polygon(0 1%,8% 0,20% 1.2%,34% 0,50% 1%,66% 0,80% 1.4%,100% 0,99% 30%,100% 60%,99% 100%,70% 99%,40% 100%,15% 99%,0 100%,1% 50%)}
+.s-mixed-media .k{font-family:"Courier Prime",monospace;background:#111;color:#EDE7DB;padding:.4cqi 1.8cqi}
+.s-mixed-media h4{font-family:Anton,sans-serif;color:#111;text-transform:uppercase;font-size:9.5cqi;line-height:1}
+.s-mixed-media h4 em{font-family:"Libre Caslon Text",serif;font-style:italic;text-transform:none;color:#D7352D;font-size:7.6cqi}
+.s-mixed-media p{font-family:"Libre Caslon Text",serif;color:#111;max-width:100%;font-size:3.2cqi}
+.s-mixed-media .cta{font-family:"Courier Prime",monospace;font-weight:700;background:#D7352D;color:#fff;transform:rotate(-1.5deg)}
+.s-mixed-media .d1{left:24cqi;top:5cqi;width:20cqi;height:5cqi;background:rgba(243,231,177,.85);transform:rotate(-6deg);z-index:3}
+.s-mixed-media .d2{right:5cqi;top:12cqi;width:30cqi;height:38cqi;background:linear-gradient(160deg,#9AA4A6,#59656A);border:1.6cqi solid #fff;transform:rotate(5deg);box-shadow:0 1.4cqi 3cqi rgba(0,0,0,.25)}
+.s-mixed-media .d2::after{content:"";position:absolute;left:5cqi;bottom:0;width:17cqi;height:22cqi;background:#3D474B;border-radius:50% 50% 0 0}
+.s-mixed-media .d3{right:22cqi;bottom:3cqi;width:22cqi;height:22cqi;border-radius:50%;background:radial-gradient(#D7352D 32%,transparent 34%) 0 0/2.4cqi 2.4cqi;opacity:.9}
+/* naive */
+.s-naive{background:#FFF9EE}
+.s-naive .k{font-family:"Shantell Sans",sans-serif;color:#2B2B2B;transform:rotate(-2deg)}
+.s-naive h4{font-family:"Shantell Sans",sans-serif;font-weight:700;color:#2B2B2B;font-size:9.4cqi;transform:rotate(-1.5deg)}
+.s-naive p{font-family:Nunito,sans-serif;color:#2B2B2B;max-width:50%}
+.s-naive .cta{font-family:"Shantell Sans",sans-serif;font-weight:700;background:#F25C54;color:#fff;border:.6cqi solid #2B2B2B;border-radius:48% 52% 44% 56%/60% 46% 54% 40%;transform:rotate(2deg)}
+.s-naive h4{max-width:62%}.s-naive .d1{right:6cqi;top:6cqi;width:30cqi;height:28cqi;background:#FFD93D;border:.7cqi solid #2B2B2B;border-radius:47% 53% 42% 58%/55% 44% 56% 45%}
+.s-naive .d1::before{content:"";position:absolute;left:8cqi;top:9cqi;width:13cqi;height:4cqi;background:radial-gradient(circle at 1.6cqi 2cqi,#2B2B2B 1.3cqi,transparent 1.4cqi),radial-gradient(circle at 11cqi 1.6cqi,#2B2B2B 1.3cqi,transparent 1.4cqi)}
+.s-naive .d1::after{content:"";position:absolute;left:8cqi;top:14cqi;width:12cqi;height:5cqi;border:.7cqi solid #2B2B2B;border-top:0;border-radius:0 0 50% 60%;transform:rotate(-4deg)}
+.s-naive .d2{right:-4cqi;bottom:-8cqi;width:62cqi;height:22cqi;background:#7BC67E;border:.7cqi solid #2B2B2B;border-radius:50% 46% 0 0/80% 70% 0 0}
+.s-naive .d3{right:44cqi;top:6cqi;width:7cqi;height:7cqi;background:#7CC6FE;border:.6cqi solid #2B2B2B;border-radius:40% 60% 50% 50%}
+/* shabby chic */
+.s-shabby-chic{background:#F6EFE6 repeating-linear-gradient(90deg,rgba(140,123,112,.04) 0 .3cqi,transparent .3cqi 1.2cqi)}
+.s-shabby-chic .in{align-items:center;text-align:center}
+.s-shabby-chic .k{font-family:"Pinyon Script",cursive;color:#C48E8E;font-size:6cqi}
+.s-shabby-chic h4{font-family:"Cormorant Garamond",serif;font-weight:600;color:#8C7B70;font-size:9.4cqi;margin-top:0}
+.s-shabby-chic p{font-family:Lora,serif;color:#7A6A60;font-size:3.4cqi}
+.s-shabby-chic .cta{font-family:"Cormorant Garamond",serif;font-weight:600;background:#D8A7A7;color:#fff;border-radius:1.4cqi;letter-spacing:.16em;text-transform:uppercase;font-size:3cqi}
+.s-shabby-chic .d1{inset:4cqi;border:.5cqi dotted #D8A7A7;border-radius:3cqi}
+.s-shabby-chic .d2,.s-shabby-chic .d3{width:30cqi;height:30cqi;background:radial-gradient(circle at 40% 40%,#E7BDBD 0 18%,transparent 19%),radial-gradient(circle at 64% 58%,#D8A7A7 0 15%,transparent 16%),radial-gradient(circle at 30% 70%,#B5BFA1 0 12%,transparent 13%),radial-gradient(circle at 72% 28%,#B7D3CF 0 10%,transparent 11%),radial-gradient(circle at 55% 82%,#E7BDBD 0 9%,transparent 10%);filter:blur(.2cqi);opacity:.9}
+.s-shabby-chic .d2{left:-6cqi;top:-6cqi}.s-shabby-chic .d3{right:-6cqi;bottom:-6cqi;transform:rotate(180deg)}
+/* type collage */
+.s-type-collage{background:#EFEBE3}
+.s-type-collage .k{font-family:"Space Mono",monospace;color:#111;background:#FF4A1C;padding:.4cqi 1.6cqi;font-size:2.8cqi}
+.s-type-collage h4{font-family:Anton,sans-serif;color:#111;text-transform:uppercase;font-size:15cqi;line-height:.86;letter-spacing:-.01em}
+.s-type-collage h4 em{font-family:"Playfair Display",serif;font-weight:900;font-style:italic;text-transform:none;color:#2B3BFF;font-size:10cqi;margin:-3cqi 0 0 10cqi;transform:rotate(-4deg)}
+.s-type-collage p{font-family:"Space Mono",monospace;color:#111;font-size:3cqi;max-width:50%}
+.s-type-collage .cta{font-family:Anton,sans-serif;background:#111;color:#FF4A1C;text-transform:uppercase;letter-spacing:.06em;font-size:4cqi;padding:1.4cqi 4cqi}
+.s-type-collage .d1{right:-4cqi;top:-6cqi;font:30cqi/1 Anton,sans-serif;font-style:normal;color:transparent;-webkit-text-stroke:.4cqi #BDB6A9}
+.s-type-collage .d1::after{content:"AAC"}
+.s-type-collage .d2{right:0;left:0;bottom:6cqi;height:6cqi;background:#2B3BFF;transform:rotate(-4deg) translateX(30%);font:3cqi/6cqi "Space Mono",monospace;font-style:normal;color:#fff;white-space:nowrap;overflow:hidden}
+.s-type-collage .d2::after{content:"grid / size / grid / size / grid / size / grid / size"}
+</style>
+<style id="lvcss">.meta span.lvtag,.lvtag{background:#d0cf53!important;border:2px solid #16110f!important;padding:7px 10px!important}.meta span.lvtag.int,.lvtag.int{background:#ff4d03!important}</style>
+<style id="ci">
+@font-face{font-family:"OL Script";src:url(../assets/fonts/Overshoot.otf) format("opentype");font-display:swap}
+@font-face{font-family:"MADE Tommy Soft";src:url(../assets/fonts/MADETommySoft-Thin.otf) format("opentype");font-weight:100;font-display:swap}
+@font-face{font-family:"MADE Tommy Soft";src:url(../assets/fonts/MADETommySoft-Regular.otf) format("opentype");font-weight:400;font-display:swap}
+@font-face{font-family:"MADE Tommy Soft";src:url(../assets/fonts/MADETommySoft-ExtraBold.otf) format("opentype");font-weight:800;font-display:swap}
+@font-face{font-family:"Overshoot";src:url(../assets/fonts/Overshoot.otf) format("opentype");font-weight:400;font-display:swap}
+:root{color-scheme:light;--paper:#fffaf2;--cink:#16110f;--cmuted:#5c514b;--flame:#ff4d03;--chart:#d0cf53;--blush:#f7b6b5;--sky:#cee9f6;
+--berry:#991649;--blusht:#eedde2;--chartt:#ecebbe;--block:8px 8px 0 0 #16110f;--sans:"MADE Tommy Soft",system-ui,sans-serif;--script:"Overshoot",cursive;
+--bg:#fffaf2;--card:#fffaf2;--ink:#16110f;--head:#16110f;--rose:#991649;--tint:#ecebbe;--line:#16110f;--muted:#5c514b;--plum:#991649;--shadow:none}
+body{background:var(--paper);color:var(--cink);font:400 17px/27px var(--sans);font-synthesis:none;-webkit-font-smoothing:antialiased}
+h1,h2,h3{font-family:var(--sans);font-weight:800;color:var(--cink);letter-spacing:-.01em}
+strong,b{font-weight:800}
+a{color:var(--berry);text-underline-offset:3px}a:hover{color:var(--cink)}
+:focus-visible{outline:3px solid var(--berry)!important;outline-offset:3px!important}
+.logo{height:auto!important;width:min(300px,62vw)!important;filter:none!important;display:block}
+header.top,body>header{padding-top:28px}
+.brandrow{align-items:center!important}
+a.part{background:var(--chart)!important;color:var(--cink)!important;font:800 12px/1 var(--sans)!important;letter-spacing:.14em;text-transform:uppercase;padding:9px 12px!important;border-radius:2px!important;text-decoration:none}
+a.part:hover{background:var(--cink)!important;color:var(--paper)!important}
+.ci-poster{position:relative;margin:40px 0 8px;padding:6px 0 26px;text-align:center}
+.ci-wall{margin:0;font:800 clamp(64px,12.5vw,170px)/.86 var(--sans);text-transform:uppercase;letter-spacing:-.02em;color:var(--chartt);text-wrap:balance}
+.ci-poster.b .ci-wall{color:var(--blusht)}
+.ci-sig{position:absolute;left:0;right:0;top:50%;margin:0;transform:translateY(-58%) rotate(-4deg);font:400 clamp(46px,8vw,108px)/1 var(--script);color:var(--cink)}
+.ci-sig span{position:relative;display:inline-block}
+.ci-sparks,.ci-bolts{position:absolute;width:clamp(34px,4.6vw,58px);height:auto;fill:none;stroke:var(--cink);stroke-width:4;stroke-linecap:round;stroke-linejoin:round}
+.ci-sparks{left:-.7em;top:-.35em;transform:rotate(-12deg) scale(-1,1)}
+.ci-bolts{right:-.9em;bottom:-.15em}
+.ci-zig{position:absolute;left:50%;bottom:0;width:min(46%,380px);height:16px;transform:translateX(-50%) rotate(-2deg);fill:none;stroke:var(--cink);stroke-width:4;stroke-linecap:round;stroke-linejoin:round}
+.ci-zig path{vector-effect:non-scaling-stroke}
+.script{display:none!important}
+.hero{gap:56px!important;padding:32px 0 56px!important;align-items:start!important}
+.hero h1{font-size:clamp(34px,4.4vw,56px)!important;line-height:.95!important;text-transform:uppercase;letter-spacing:-.01em}
+.hero p{font-size:clamp(17px,1.6vw,22px);line-height:1.45;margin-top:20px!important}
+.meta{gap:8px!important;margin-top:22px!important}
+.meta span{background:var(--sky)!important;color:var(--cink)!important;box-shadow:none!important;border:0!important;font:800 12px/1 var(--sans)!important;letter-spacing:.12em;text-transform:uppercase;padding:9px 12px!important;border-radius:2px!important}
+.prog,.how{position:relative;background:var(--chart)!important;color:var(--cink)!important;border:2px solid var(--cink)!important;box-shadow:none!important;border-radius:0!important;padding:34px 30px 28px!important;margin-top:8px}
+.prog b,.how>b{font:800 28px/1.05 var(--sans)!important;color:var(--cink)!important;display:block;text-transform:uppercase}
+.prog p{color:var(--cink)}
+.how ol{font-size:16px!important;gap:8px!important;margin-top:14px!important;color:var(--cink)}
+.how ol b{color:var(--cink)!important}
+.bar{height:14px!important;background:var(--paper)!important;border:2px solid var(--cink);border-radius:0!important;margin-top:16px!important}
+.bar i{background:var(--cink)!important;border-radius:0!important}
+.ci-stamp{position:absolute;top:-52px;right:-26px;width:108px;height:108px;display:grid;place-items:center;transform:rotate(-10deg);background:var(--paper);border-radius:50%}
+.ci-stamp svg{position:absolute;inset:0;width:100%;height:100%;fill:none;stroke:var(--cink);stroke-width:4;stroke-linecap:round}
+.ci-stamp span{font:800 11px/1.15 var(--sans);letter-spacing:.14em;text-transform:uppercase;text-align:center;color:var(--cink)}
+.eyebrow{font:800 12px/1.3 var(--sans)!important;color:var(--cmuted)!important;letter-spacing:.14em!important;text-transform:uppercase!important}
+.btn{font:800 12px/1.2 var(--sans)!important;letter-spacing:.14em!important;text-transform:uppercase;min-height:48px!important;border-radius:0!important;border:2px solid var(--cink)!important;padding:12px 22px!important;box-shadow:none!important;transition:transform .15s ease,box-shadow .15s ease!important}
+.btn:hover:not([disabled]){transform:translate(-3px,-3px);box-shadow:var(--block)!important}
+.btn.pri,a.btn{background:var(--flame)!important;color:var(--cink)!important}
+.btn.out{background:var(--paper)!important;color:var(--cink)!important}
+.btn[disabled]{opacity:.45}
+.check input,.opts input,.checks input{accent-color:var(--cink)!important}
+.tip{background:var(--chartt)!important;border-radius:0!important;padding:18px 22px!important;color:var(--cink)!important;border:0!important}
+.tip b{color:var(--cink)!important}
+.prompt{background:var(--paper)!important;border:1px solid var(--cink)!important;border-radius:0!important;color:var(--cink)}
+.toast{background:var(--cink)!important;color:var(--paper)!important;font:800 13px var(--sans)!important;letter-spacing:.1em;text-transform:uppercase;border-radius:0!important}
+footer{border:0!important;background:var(--berry)!important;color:var(--paper)!important;padding:56px 0 64px!important;font-size:17px!important;margin-top:24px}
+footer a{color:var(--paper)!important;font-weight:800}
+.lb{background:rgba(22,17,15,.92)!important}
+@media(max-width:900px){.ci-stamp{width:88px;height:88px;top:-40px;right:-8px}.ci-stamp span{font-size:9px}}
+
+.sec h2{font-size:clamp(32px,4vw,48px)!important;line-height:1}
+.sec span{color:var(--cmuted)!important}
+.tile{border-radius:0!important;box-shadow:none!important;background:var(--paper)!important;border:2px solid var(--cink)!important;transition:transform .15s ease,box-shadow .15s ease}
+.tile:hover{transform:translate(-3px,-3px);box-shadow:var(--block)!important}
+.tile[aria-current=true]{outline:3px solid var(--flame)!important;outline-offset:3px}
+.tile .cap{border-top:2px solid var(--cink)}
+.tile .cap b{font:800 15px/1.15 var(--sans)!important;color:var(--cink)!important;text-transform:uppercase;letter-spacing:.06em}
+.detail{border-radius:0!important;box-shadow:none!important;border:2px solid var(--cink)!important;background:var(--paper)!important}
+.dtop .big{background:var(--blusht)!important}
+.intro h2{font-size:clamp(38px,4.6vw,64px)!important;text-transform:uppercase;line-height:.95}
+.intro .tagl{color:var(--cink)!important;font-size:19px}
+.best span{background:var(--chart)!important;color:var(--cink)!important;font-weight:800;border-radius:2px!important;text-transform:uppercase;font-size:12px;letter-spacing:.1em}
+.blk{border-color:var(--cink)!important;border-radius:0!important}
+.blk h3{font-size:26px!important}
+.ba div{background:var(--paper)!important;border:1px solid var(--cink);border-radius:0!important}
+.ba b{color:var(--cink)!important}
+.promptwrap{background:var(--sky)!important;border-radius:0!important}
+.promptwrap h3{font-size:clamp(30px,3.4vw,44px)!important}
+.opts{background:var(--paper)!important;border-radius:0!important;border:2px solid var(--cink)}
+.opts b,.opts legend{color:var(--cink)!important}
+.pager{border-color:var(--cink)!important}
+.tip{background:var(--paper)!important}
+</style>
+<!-- Google tag (gtag.js) -->
+<script async src="https://www.googletagmanager.com/gtag/js?id=G-JVTDYG6V1B"></script>
+<script>
+  window.dataLayer = window.dataLayer || [];
+  function gtag(){dataLayer.push(arguments);}
+  gtag('js', new Date());
+  gtag('config', 'G-JVTDYG6V1B');
+</script>
+</head>
+<body>
+<!--series-nav--><style>
+.ham{position:fixed;top:16px;right:16px;z-index:60;width:52px;height:52px;display:grid;place-items:center;background:#16110f;border:2px solid #16110f;border-radius:0;cursor:pointer;padding:0;transition:transform .15s ease,box-shadow .15s ease}
+.ham:hover{transform:translate(-3px,-3px);box-shadow:6px 6px 0 0 #ff4d03}
+.ham:focus-visible,.sclose:focus-visible,.series a:focus-visible{outline:3px solid #991649;outline-offset:3px}
+.ham span,.ham span::before,.ham span::after{display:block;width:24px;height:3px;background:#fffaf2;position:relative}
+.ham span::before,.ham span::after{content:"";position:absolute;left:0}
+.ham span::before{top:-8px}.ham span::after{top:8px}
+.sback{position:fixed;inset:0;z-index:70;background:rgba(22,17,15,.55);opacity:0;visibility:hidden;transition:opacity .3s ease,visibility .3s}
+.series{position:fixed;top:0;right:0;bottom:0;z-index:80;width:min(400px,88vw);background:#fffaf2;color:#16110f;border-left:2px solid #16110f;display:flex;flex-direction:column;padding:22px 26px 28px;overflow-y:auto;transform:translateX(100%);visibility:hidden;transition:transform .35s cubic-bezier(.22,.61,.36,1),visibility .35s;font-family:"MADE Tommy Soft",system-ui,sans-serif}
+body.snav-open .series{transform:none;visibility:visible}
+body.snav-open .sback{opacity:1;visibility:visible}
+body.snav-open{overflow:hidden}
+.shead{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:22px}
+.shead b{font:400 34px/1 "Overshoot",cursive;transform:rotate(-3deg);display:inline-block}
+.sclose{width:44px;height:44px;flex:none;background:#fffaf2;border:2px solid #16110f;cursor:pointer;display:grid;place-items:center;padding:0}
+.sclose svg{width:18px;height:18px;stroke:#16110f;stroke-width:3;stroke-linecap:round;fill:none}
+.sclose:hover{background:#d0cf53}
+.series ul{list-style:none;margin:0;padding:0;display:flex;flex-direction:column}
+.series li{border-top:1px solid #16110f}.series li.sgrp{border:0;padding:22px 0 8px;font:800 11px/1 "MADE Tommy Soft",system-ui,sans-serif;letter-spacing:.16em;text-transform:uppercase;color:#5c514b}.series li.sgrp+li{border-top:1px solid #16110f}.series li:last-child{border-bottom:1px solid #16110f}
+.series a{display:flex;align-items:center;min-height:54px;padding:8px 12px;color:#16110f;text-decoration:none;font:800 14px/1.25 "MADE Tommy Soft",system-ui,sans-serif;letter-spacing:.12em;text-transform:uppercase}
+.series a:hover{background:#ecebbe;color:#16110f}
+.series a[aria-current=page]{background:#ff4d03}
+.series .sfoot{margin-top:auto;padding-top:22px;font:800 11px/1.4 "MADE Tommy Soft",system-ui,sans-serif;letter-spacing:.14em;text-transform:uppercase;color:#5c514b}
+@media(prefers-reduced-motion:reduce){.series,.sback,.ham{transition:none}}
+</style><button class="ham" type="button" aria-label="Open the series menu" aria-expanded="false" aria-controls="snav"><span></span></button><div class="sback" aria-hidden="true"></div><nav class="series" id="snav" aria-label="Create it with Claude series"><div class="shead"><b>create it with claude.</b><button class="sclose" type="button" aria-label="Close the menu"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 4 L16 16M16 4 L4 16"/></svg></button></div><ul><li><a href="/artifacts/create-it-with-claude/">All parts</a></li><li class="sgrp">Beginner</li><li><a href="/artifacts/create-it-with-claude/part-1/">Part 1 · Design system</a></li><li><a href="/artifacts/create-it-with-claude/part-2/">Part 2 · First PDF</a></li><li><a href="/artifacts/create-it-with-claude/part-3/">Part 3 · Revise</a></li><li class="sgrp">Intermediate</li><li><a href="/artifacts/create-it-with-claude/part-4/">Part 4 · Interactive kit</a></li><li><a href="/artifacts/create-it-with-claude/part-5/">Part 5 · Publish</a></li><li><a aria-current="page" tabindex="0">Bonus · 13 styles</a></li><li><a href="/artifacts/create-it-with-claude/level-up/">Bonus · Level up</a></li></ul></nav><script>{const b=document.querySelector('.ham'),n=document.getElementById('snav'),c=n.querySelector('.sclose'),bk=document.querySelector('.sback');
+const set=o=>{document.body.classList.toggle('snav-open',o);b.setAttribute('aria-expanded',o);n.inert=!o;if(o)setTimeout(()=>(n.querySelector('[aria-current]')||c).focus(),50);else b.focus()};
+n.inert=true;b.onclick=()=>set(true);c.onclick=()=>set(false);bk.onclick=()=>set(false);
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&document.body.classList.contains('snav-open'))set(false)});
+n.addEventListener('keydown',e=>{if(e.key!=='Tab')return;const f=[...n.querySelectorAll('button,a[href],a[aria-current]')];const a=f[0],z=f[f.length-1];if(e.shiftKey&&document.activeElement===a){e.preventDefault();z.focus()}else if(!e.shiftKey&&document.activeElement===z){e.preventDefault();a.focus()}})}</script><!--/series-nav-->
+
+
+
+
+
+
+<header class="top"><div class="wrap">
+  <div class="brandrow">
+    <img class="logo" src="../assets/ci-logo.png" alt="Create it with Claude">
+    <a class="part" href="/artifacts/create-it-with-claude/">Bonus · see all parts</a>
+  </div>
+  
+  
+  
+  
+  
+  
+  
+  <div class="ci-poster b" aria-hidden="true"><div class="ci-wall">13 styles</div><div class="ci-sig"><span><svg class="ci-sparks" viewBox="0 0 60 60" aria-hidden="true"><path d="M6 42 L 30 47"/><path d="M14 16 L 34 36"/><path d="M38 4 L 43 32"/></svg>try on a new look.<svg class="ci-bolts" viewBox="0 0 60 60" aria-hidden="true"><path d="M8 6 L 20 22 L 15 23 L 26 36"/><path d="M40 2 L 42 15 L 37 15 L 41 28"/><path d="M2 50 L 18 50 L 14 45 L 30 49"/></svg></span></div><svg class="ci-zig" viewBox="0 0 240 14" preserveAspectRatio="none" aria-hidden="true"><path d="M2 10 L10 3 L18 11 L26 3 L34 11 L42 3 L50 11 L58 3 L66 11 L74 3 L82 11 L90 3 L98 11 L106 3 L114 11 L122 3 L130 11 L138 3 L146 11 L154 3 L162 11 L170 3 L178 11 L186 3 L194 11 L202 3 L210 11 L218 3 L226 11 L238 5"/></svg></div>
+  <div class="hero">
+    <div>
+      <h1>Expand your design: 13 styles to try</h1>
+      <span class="script">try on a new look.</span>
+      <p>You've got a design that works. Now play with it. Pick a style below, see what makes it tick, then copy its prompt into Claude Design to restyle your page. Your words and features stay put; only the look changes.</p>
+      <div class="meta"><span class="lvtag int">Intermediate</span><span>13 styles</span><span>Tools: Claude Design</span><span>Bonus</span></div>
+    </div>
+    <div class="how"><div class="ci-stamp" aria-hidden="true"><svg viewBox="0 0 100 100"><path d="M52 4 C 22 3, 4 26, 5 52 C 6 80, 30 97, 54 95 C 80 93, 97 72, 95 46 C 93 22, 72 5, 44 7"/></svg><span>made<br>with<br>claude</span></div>
+      <b>How to use this</b>
+      <ol>
+        <li>Make a copy of your design so the original stays safe, then pick a style and read its breakdown.</li>
+        <li>Click <b>Copy the Prompt</b>, paste it into Claude Design and send.</li>
+        <li>Review it, then ask for small fixes in plain words.</li>
+      </ol>
+    </div>
+  </div>
+</div></header>
+
+
+<main class="wrap">
+  <div class="sec"><h2>Pick a style</h2><span>The same sample card, dressed 13 ways</span></div>
+  <ul class="gallery" id="gallery"></ul>
+  <section class="detail" id="detail" aria-live="polite"></section>
+</main>
+
+<footer><div class="wrap">Style names and short histories are based on Kittl's <a href="https://www.kittl.com/blogs/design-styles-name-stl/">guide to design styles</a>. The previews, breakdowns and prompts are original. Want to put your restyled page online? <a href="/artifacts/create-it-with-claude/part-5/">See Part 5</a>.</div></footer>
+<div class="toast" id="toast" role="status"></div>
+
+<script>
+{
+const STYLES=[
+{id:"acanthus",n:"Acanthus",tag:"Classical leaf ornament around a calm, clean page",
+ origin:"Named for the deeply cut acanthus leaf carved into Greek and Roman column tops, this ornament has meant craft and ceremony for over two thousand years.",
+ feel:"Timeless, refined and a little ceremonial, like an engraved invitation or a museum label.",
+ why:"Fine gold line ornament, a mirrored layout and high-contrast serif capitals read as heirloom quality. The trick is restraint: the leaves frame the page, and the content in the middle stays plain and easy to read.",
+ pal:[["#F5EFE3","Parchment","page background"],["#1F3A2E","Forest","headings, primary buttons"],["#B08D57","Antique gold","ornament, rules, borders"],["#2B2620","Ink","body text"],["#6B2737","Oxblood","one accent: links, highlights"],["#E9DFCC","Vellum","cards and panels"]],
+ type:{h:["Cormorant Garamond","'Cormorant Garamond',serif",600],b:["EB Garamond","'EB Garamond',serif",400],a:["Cinzel","Cinzel,serif",600],
+  notes:"Headings in Cormorant Garamond 600, large (44 to 64px), tight line height 1.1. Body in EB Garamond 400 at 18px, line height 1.65. Small labels and buttons in Cinzel, all caps, letter spacing 0.12em."},
+ layout:["Center-aligned, symmetrical sections; a narrow reading column around 680px wide","Generous margins: 96px or more between sections on desktop","Each section opens with a small Cinzel label, then a centered heading, then a short gold leaf divider"],
+ shapes:["Square or barely rounded corners (0 to 4px)","Thin double-line frames in antique gold around the hero and key cards","No heavy shadows; depth comes from fine lines and a slightly darker vellum panel"],
+ deco:["Acanthus leaf flourishes drawn as thin gold line art in the corners of the hero and as section dividers","Ornament is mirrored left to right and never crosses text","A faint engraved texture or fine crosshatch is fine on the hero only"],
+ comps:["Buttons: forest fill with parchment Cinzel text, square corners, thin gold outline on hover","Cards: vellum background, 1px gold border, small corner flourish in one corner","Hero: centered crest-like layout with the title framed by a gold double rule","Inputs: parchment fill, 1px ink underline, Cinzel labels"],
+ motion:["Slow, quiet fades (300 to 400ms); ornament can draw in once on load, then stay still","No bouncing or sliding"],
+ avoid:["Covering every edge with leaves: ornament on the hero, dividers and one corner of cards only","Script fonts for body text","Bright gold gradients or glitter effects; keep the gold flat and muted"],
+ borrow:"The idea of a frame: ornament that guards a calm center, plus symmetry and serif capitals for authority.",
+ adapt:"Draw your own simple leaf flourish in one color instead of copying a historic carving, and use it in three places only so it becomes your signature.",
+ best:["Certificates and completion pages","Parent welcome packets","A premium course or membership landing page"]},
+{id:"anthropomorphic",n:"Anthropomorphic",tag:"Friendly characters with faces that guide the way",
+ origin:"Giving animals and objects human faces goes back to ancient myth, and cartoons and brand mascots made it mainstream in the 20th century because people remember characters.",
+ feel:"Warm, playful and reassuring, like a friendly guide walking beside you.",
+ why:"A face with expressive eyes grabs attention before any words, and a character that reacts (cheers, points, waves) makes instructions feel like encouragement. Rounded shapes and chunky outlines keep it approachable.",
+ pal:[["#FFF8EC","Cream","page background"],["#2D2A32","Ink","outlines and text"],["#FFC94D","Sunshine","main character color"],["#F2674A","Tomato","primary buttons"],["#5DAA68","Leaf","success states, checkmarks"],["#CDE7F0","Sky","section backgrounds"]],
+ type:{h:["Fredoka","Fredoka,sans-serif",600],b:["Nunito","Nunito,sans-serif",400],a:["Fredoka","Fredoka,sans-serif",500],
+  notes:"Headings in Fredoka 600 (rounded, friendly), 40 to 56px. Body in Nunito 400 at 17 to 18px, line height 1.65. Speech-bubble text in Fredoka 500."},
+ layout:["Text on one side, a character on the other; the character looks toward the content","Sections alternate between cream and sky backgrounds with soft wavy edges","Plenty of room around the character so it doesn't crowd text"],
+ shapes:["Big rounded corners (20 to 28px) and pill buttons","2 to 3px ink outlines on characters, cards and buttons","Chunky offset shadow: 0 4px 0 ink, no blur"],
+ deco:["One simple mascot built from your subject (a talking speech bubble, a smiling book, a friendly tablet) with two dot eyes and a smile","Use the same character throughout, with a few poses: waving, pointing, cheering","Speech bubbles for tips and instructions"],
+ comps:["Buttons: tomato pill, white text, ink outline, chunky offset shadow; press moves down 2px","Cards: white, ink outline, 24px corners, a small character peeking over the top edge of the featured card","Hero: big headline, the character waving beside it, a speech bubble saying the main promise","Progress: the character's expression changes as progress grows"],
+ motion:["Gentle bounce on load (one time) and a small wiggle when a step is completed","Buttons press down on click","Respect reduced-motion settings"],
+ avoid:["Licensed or famous characters, or anything that looks like an existing mascot","More than one or two characters; it gets noisy fast","Characters overlapping text or form fields"],
+ borrow:"A face makes instructions feel friendly, and a reacting character turns progress into encouragement.",
+ adapt:"Make your mascot out of something from your own world (a speech bubble, an AAC button, a book) so it could only belong to you.",
+ best:["Kid-facing activities and home practice pages","Lead magnets for parents","Onboarding or progress trackers"]},
+{id:"bauhaus",n:"Bauhaus",tag:"Bold geometry, primary colors and nothing extra",
+ origin:"From the German art school active from 1919 to 1933, Bauhaus stripped design to function: basic shapes, primary colors and clear type. It shaped almost all modern design since.",
+ feel:"Confident, clear and modern, with a bit of art-gallery energy.",
+ why:"Circles, squares and triangles in pure red, blue and yellow create strong focal points, and a strict grid with sans-serif type says 'this is organized'. Asymmetry keeps it lively.",
+ pal:[["#F1EDE4","Off-white","page background"],["#111111","Black","text, rules"],["#D7262E","Red","primary buttons, key shape"],["#1F4E9C","Blue","secondary shapes, links"],["#F2C12E","Yellow","highlights, accents"],["#FFFFFF","White","cards"]],
+ type:{h:["Jost","Jost,sans-serif",600],b:["Jost","Jost,sans-serif",400],a:["Jost","Jost,sans-serif",500],
+  keep:"Lean on one of my fonts for almost everything. Headings in its boldest weight, often uppercase, 48 to 72px, with tight letter spacing. Body at 17px, line height 1.6. Labels uppercase with letter spacing 0.1em.",
+  notes:"One geometric sans (Jost) for everything. Headings 600 weight, often uppercase, 48 to 72px, tight letter spacing. Body 400 at 17px, line height 1.6. Labels uppercase, letter spacing 0.1em."},
+ layout:["A visible 12-column grid with strong left alignment","Asymmetric sections: text in 7 columns, a geometric composition in 5","Thick black rules (4 to 6px) to separate sections"],
+ shapes:["Perfect circles, squares and half circles; no rounded rectangles","Square corners everywhere (0px)","Flat color, no shadows, no gradients"],
+ deco:["Each section gets one simple shape composition (a red circle over a blue square, a yellow quarter circle)","Shapes can be cropped by the page edge","Numbers set very large as graphic elements"],
+ comps:["Buttons: red rectangle, white uppercase text, square corners; hover turns black","Cards: white with a 3px black border and a colored square in the top corner","Hero: oversized uppercase headline left, a circle-square-triangle composition right","Inputs: 2px black border, square, uppercase labels"],
+ motion:["Shapes slide or rotate into place once on load (400ms, ease-out)","Snappy hovers, no fades longer than 200ms"],
+ avoid:["Rounded friendly corners and soft shadows","More than three accent colors","Decoration without a purpose; every shape should point to or frame something"],
+ borrow:"Strong hierarchy from scale and color, and the discipline of using only what's needed.",
+ adapt:"Build your shapes from your own content (a grid of squares can echo an AAC board) instead of copying classic Bauhaus posters.",
+ best:["Workshop or webinar pages","Data-heavy explainers","A bold course sales page"]},
+{id:"bento",n:"Bento grid",tag:"Neat tiles of different sizes, each with one job",
+ origin:"Named after the compartments of a Japanese bento box, this layout went mainstream in late-2010s web and app design as a tidy way to show lots of features at once.",
+ feel:"Organized, modern and easy to scan, like a well-designed app dashboard.",
+ why:"Each idea lives in its own rounded tile, so the eye can jump around without getting lost. Mixing tile sizes creates hierarchy: the big tile is the main point, small tiles are supporting facts.",
+ pal:[["#F4F4F1","Canvas","page background"],["#FFFFFF","Tile","most tiles"],["#161616","Ink","text and one dark tile"],["#C8F169","Lime","one accent tile, highlights"],["#6B7280","Gray","secondary text"],["#E6E6E1","Line","tile borders"]],
+ type:{h:["Manrope","Manrope,sans-serif",800],b:["Manrope","Manrope,sans-serif",400],a:["Manrope","Manrope,sans-serif",600],
+  notes:"Manrope throughout. Tile headings 800 weight, 24 to 40px; big numbers up to 72px. Body 400 at 16 to 17px, line height 1.55. Tiny labels 600, 13px."},
+ layout:["A grid of tiles with 16px gaps: 4 columns on desktop, 2 on tablet, 1 on phone","Mix sizes: one 2x2 hero tile, a few 2x1 and 1x1 tiles","Each tile holds one idea: a stat, a feature, a quote or a picture"],
+ shapes:["Large corner radius on every tile (24px)","1px light border or a very soft shadow, never both","Consistent inner padding: 24 to 32px"],
+ deco:["Big numbers, small icons and cropped screenshots inside tiles","One dark tile and one lime tile for contrast; the rest white","No decoration outside the tiles"],
+ comps:["Buttons: black pill with white text; secondary is a white pill with a border","Cards: the tiles themselves; hover lifts a tile 2px","Hero: the headline in the large tile, supporting tiles around it","Forms: placed inside a single tile"],
+ motion:["Tiles fade and rise in with a short stagger (60ms between tiles)","Hover lift on clickable tiles"],
+ avoid:["Tiles that are all the same size (that's just a table)","Cramming several ideas into one tile","Different corner radii from tile to tile"],
+ borrow:"One idea per box, and size equals importance.",
+ adapt:"Let your tile sizes follow your own priorities, for example a big tile for your main offer and small tiles for proof points.",
+ best:["Service overview or 'start here' pages","Resource hubs","Showing many features at once"]},
+{id:"boho",n:"Bohemian (boho)",tag:"Earthy, sunny and free-spirited",
+ origin:"Boho grew out of 19th-century artist communities and went mainstream with the 1960s and 70s: layered textures, global influences and warm earth tones.",
+ feel:"Relaxed, warm and handmade, like sunlight in a plant-filled studio.",
+ why:"Sun-baked earth colors, arches and soft hand-drawn shapes feel calm and welcoming, and a retro serif adds personality without being loud.",
+ pal:[["#F7F0E6","Cream","page background"],["#C2693E","Terracotta","primary buttons, key shapes"],["#D9A441","Mustard","sun, highlights"],["#9CA986","Sage","secondary backgrounds"],["#7A4A2E","Clay brown","headings and text"],["#EADBC8","Sand","cards"]],
+ type:{h:["Fraunces","Fraunces,serif",600],b:["Jost","Jost,sans-serif",400],a:["Fraunces","Fraunces,serif",400],
+  notes:"Headings in Fraunces 600 (soft retro serif), 40 to 60px, an italic word for emphasis. Body in Jost 400 at 17px, line height 1.7. Small labels in Jost, uppercase, letter spacing 0.18em."},
+ layout:["Soft, flowing sections with arch-shaped image frames","Centered headings with lots of breathing room","Content blocks alternate cream and sand"],
+ shapes:["Arches (half-circle tops) for images and featured cards","Rounded pills for buttons","Organic blobs behind images; no hard boxes"],
+ deco:["Simple suns, rainbows made of 3 earth-tone arcs, leaves and dried-grass line art","Light paper or linen texture in backgrounds","Thin hand-drawn underlines under key words"],
+ comps:["Buttons: terracotta pill, cream text; hover deepens to clay brown","Cards: sand background, arch-top image, 20px corners","Hero: headline left, a big rainbow-and-sun arch shape right","Inputs: cream with a soft clay-brown underline"],
+ motion:["Slow fades and gentle floating (4 to 6px) on decorative shapes","Nothing fast or snappy"],
+ avoid:["Sacred or culturally specific symbols used as decoration","Too many patterns at once; one texture per section","Low-contrast brown on terracotta text"],
+ borrow:"Warm earth colors and soft arches create calm without feeling cold.",
+ adapt:"Pick decorations from your own world (a plant on a therapy room shelf, a sunny window) instead of generic dreamcatchers.",
+ best:["Parent coaching or wellness pages","Welcome guides","Instagram-style lead magnets"]},
+{id:"doodle",n:"Conceptual sketch (doodle art)",tag:"Hand-drawn notes, arrows and highlighter",
+ origin:"Sketching is as old as art, but doodle-led design took off online in the 2000s, and now shows up in creative agencies, youth brands and editorials that want an unpolished, thinking-out-loud feel.",
+ feel:"Fun, human and in-progress, like a page from your best notebook.",
+ why:"Hand-drawn arrows, circles and underlines point exactly where to look, so the page explains itself. Imperfect lines lower the pressure and invite people in.",
+ pal:[["#FFFDF7","Paper","page background"],["#1E1E1E","Pen black","text and doodles"],["#FFE45C","Highlighter","highlights behind key words"],["#2F5BEA","Blue pen","arrows, links"],["#FF8FB1","Pink marker","second accent"],["#DCE6F7","Notebook line","ruled lines, borders"]],
+ type:{h:["Caveat","Caveat,cursive",700],b:["Nunito","Nunito,sans-serif",400],a:["Patrick Hand","'Patrick Hand',cursive",400],
+  notes:"Headings in Caveat 700 (handwriting), 48 to 72px. Body in a clean sans, Nunito 400 at 17px, so it stays easy to read. Notes and button labels in Patrick Hand."},
+ layout:["A notebook page: faint ruled or dot-grid background","Content is mostly aligned, with doodles breaking the edges","Annotations sit in the margins, pointing in with arrows"],
+ shapes:["Hand-drawn wobbly borders (uneven border radius) on cards and buttons","2px black 'pen' outlines","No shadows except a sticky-note shadow on callouts"],
+ deco:["Arrows, stars, circles around key words, squiggly underlines","Yellow highlighter swipes behind important phrases","Sticky notes for tips"],
+ comps:["Buttons: white with a wobbly 2px pen outline and Patrick Hand label; hover fills with highlighter yellow","Cards: paper white, wobbly outline, a doodled icon in the corner","Hero: handwritten headline with a highlighter swipe and an arrow pointing to the button","Inputs: drawn underline instead of a box"],
+ motion:["Doodles draw themselves in once (stroke animation, 600ms)","Small wiggle on hover"],
+ avoid:["Handwriting fonts for long paragraphs","Doodles over body text","So many doodles that nothing stands out; 2 or 3 per section"],
+ borrow:"Arrows and circles that literally point to what matters.",
+ adapt:"Draw a few doodles yourself (snap a photo and ask Claude to trace them) so the page has your own handwriting.",
+ best:["Freebies, worksheets and checklists","Workshop notes","Social graphics and carousels"]},
+{id:"japandi",n:"Japandi",tag:"Japanese calm meets Scandinavian warmth",
+ origin:"Japandi blends Japanese minimalism with Scandinavian coziness. It rose with late-2010s interior trends and now shows up in calm websites and lifestyle brands.",
+ feel:"Quiet, grounded and spa-like. Nothing shouts.",
+ why:"Muted natural colors, lots of empty space and thin lines slow the eye down. Few elements, each placed carefully, feel considered and trustworthy.",
+ pal:[["#F3EEE6","Rice paper","page background"],["#E4DACB","Oat","panels and cards"],["#B79E83","Clay","accents, small shapes"],["#2E2B28","Charcoal","headings and text"],["#6E7458","Moss","buttons, links"],["#D9D1C4","Stone","thin lines"]],
+ type:{h:["Cormorant Garamond","'Cormorant Garamond',serif",500],b:["Jost","Jost,sans-serif",300],a:["Jost","Jost,sans-serif",400],
+  notes:"Headings in Cormorant Garamond 500, 40 to 56px, sentence case. Body in Jost 300 at 17px with line height 1.8 (make sure it stays dark enough to read). Labels in Jost 400, uppercase, letter spacing 0.3em, 12px."},
+ layout:["Very generous whitespace: 120px or more between sections","Asymmetric balance: text in one area, a single object or image in another","Thin vertical or horizontal lines to divide space"],
+ shapes:["Small corner radius (2 to 6px)","Hairline 1px borders in stone","No shadows, no gradients"],
+ deco:["One small clay circle (a sun or stone) per section at most","Natural textures, like linen or paper, at very low opacity","Photos in muted tones with lots of empty space around them"],
+ comps:["Buttons: moss fill or charcoal 1px outline, small radius, uppercase spaced label","Cards: oat background, no border, plenty of padding","Hero: short headline, one line of text, one quiet image or shape","Inputs: a thin underline only"],
+ motion:["Slow fades (500ms+), no movement beyond 8px","Hover changes color only"],
+ avoid:["Too many elements; if in doubt, remove it","Pure white or pure black","Japanese characters or symbols used as decoration"],
+ borrow:"Space as a design element, and a palette pulled from natural materials.",
+ adapt:"Choose your quiet colors from your actual therapy room or materials (wood, linen, clay) so the calm feels like yours.",
+ best:["About pages and calm landing pages","Parent resources about regulation or routines","Premium consultation offers"]},
+{id:"luxury",n:"Luxury typography",tag:"Elegant serifs doing all the talking",
+ origin:"Luxury typography comes from classical calligraphy and fine type craft, and fashion houses made it famous in the 20th century. Today it's the look of premium packaging and magazine covers.",
+ feel:"Sophisticated, confident and expensive, like a fashion magazine cover.",
+ why:"High-contrast serifs at large sizes, wide letter spacing, and very little else on the page signal control. When type is the only decoration, it reads as premium.",
+ pal:[["#0E0E0E","Noir","page background (or use as text on ivory)"],["#F6F1E9","Ivory","text on dark, or the page background"],["#C9B37E","Champagne","fine rules, small accents"],["#8A8378","Taupe","secondary text"],["#1C1C1C","Graphite","cards on dark"],["#E8E0D2","Pearl","cards on light"]],
+ type:{h:["Bodoni Moda","'Bodoni Moda',serif",400],b:["Jost","Jost,sans-serif",300],a:["Italiana","Italiana,serif",400],
+  notes:"Headings in Bodoni Moda, very large (56 to 96px), mixing regular and italic in the same line. Body in Jost 300 at 16 to 17px, line height 1.8. Labels in Italiana or Jost, uppercase, letter spacing 0.35em, 12 to 13px."},
+ layout:["Centered, editorial layouts with one idea per screen","Huge headlines with tiny supporting text for contrast","Lots of empty space; long thin rules between sections"],
+ shapes:["No rounded corners (0px)","Hairline champagne rules and outlines","No shadows"],
+ deco:["Type is the decoration: an oversized italic word, a single initial letter, ligatures","Thin champagne lines framing the hero","At most one photo per section, cropped tall and narrow"],
+ comps:["Buttons: transparent with a 1px champagne border, uppercase spaced label; hover fills champagne with noir text","Cards: graphite on dark, 1px champagne top rule","Hero: a single huge headline, an italic second line, one small CTA","Inputs: a hairline underline, uppercase spaced labels"],
+ motion:["Slow fades and letter-spacing that settles in (600ms)","No bouncing"],
+ avoid:["Logos or wordmarks that look like real fashion brands","Shiny gold gradients","Thin light text that fails contrast; check every size"],
+ borrow:"Scale contrast and restraint: big confident type, tiny details, lots of space.",
+ adapt:"Use your own name or offer title as the hero type moment instead of a fashion-brand look-alike.",
+ best:["Premium offers and high-ticket coaching","Event and conference pages","Speaker or about pages"]},
+{id:"memphis",n:"Memphis",tag:"Loud 80s shapes, squiggles and confetti",
+ origin:"The Memphis Group of designers made this look famous in the early 1980s: clashing colors, squiggles and playful geometric patterns that broke the rules on purpose.",
+ feel:"Energetic, fun and a little rebellious.",
+ why:"Bright clashing colors and scattered shapes make the page feel like a party, while thick black outlines and offset shadows keep it graphic and bold.",
+ pal:[["#FFFFFF","White","page background"],["#111111","Black","outlines, text"],["#FF4F9A","Hot pink","primary accent"],["#00B3A6","Teal","secondary accent"],["#FFD23F","Yellow","buttons, highlights"],["#6B4EFF","Purple","third accent"]],
+ type:{h:["Archivo Black","'Archivo Black',sans-serif",400],b:["Rubik","Rubik,sans-serif",400],a:["Rubik","Rubik,sans-serif",700],
+  notes:"Headings in Archivo Black, 48 to 80px, with a colored offset shadow. Body in Rubik 400 at 17px, line height 1.6. Labels in Rubik 700 uppercase."},
+ layout:["Content in clear, solid white cards so text stays readable","Shapes and patterns live around and behind the cards","Slightly tilted elements (2 to 4 degrees) for energy"],
+ shapes:["Thick 3px black outlines","Hard offset shadows: 6px 6px 0 black","Mix of circles, triangles, squiggles and zigzags"],
+ deco:["Confetti dots, squiggly lines and zigzags scattered in margins","Grid and dot patterns inside shapes","Color-block section backgrounds"],
+ comps:["Buttons: yellow fill, black 3px outline, offset black shadow; press removes the shadow","Cards: white, black outline, offset shadow in pink or teal","Hero: huge headline with pink shadow, shapes flying around the edges","Inputs: white, 3px black outline, square corners"],
+ motion:["Shapes float and spin slowly","Buttons press in; cards tilt slightly on hover","Respect reduced-motion settings"],
+ avoid:["Patterns behind body text","More than 5 colors","Every element tilted; tilt 1 or 2 things per section"],
+ borrow:"Energy from color and shape, held together by thick outlines and solid content cards.",
+ adapt:"Make your scattered shapes from your own icons (speech bubbles, buttons, stars) instead of generic 80s clip art.",
+ best:["Summer camps and social groups","Kid or teen-facing promos","Fun announcements and giveaways"]},
+{id:"mixed-media",n:"Mixed media",tag:"Paper, tape, photos and type layered together",
+ origin:"Artists have mixed paint, photos and scraps for centuries, and the look surged in the late 20th century. Today it's all over magazine spreads, album covers and ads.",
+ feel:"Creative, tactile and editorial, like a scrapbook made by an art director.",
+ why:"Layers of torn paper, tape, cut-out photos and different fonts make each section feel crafted and real. The unexpected combinations hold attention.",
+ pal:[["#EDE7DB","Newsprint","main background"],["#D8C3A5","Kraft","second paper layer"],["#111111","Black","type, labels"],["#D7352D","Stamp red","accent, buttons"],["#F3E7B1","Tape","tape strips, highlights"],["#7D8B8F","Photo gray","black-and-white photo tones"]],
+ type:{h:["Anton","Anton,sans-serif",400],b:["Libre Caslon Text","'Libre Caslon Text',serif",400],a:["Courier Prime","'Courier Prime',monospace",400],
+  notes:"Headings in Anton (tall condensed), uppercase, 48 to 80px. Body in Libre Caslon Text 400 at 17px, line height 1.65. Labels and captions in Courier Prime, like a typewriter or label maker."},
+ layout:["Content sits on 'paper' cards that are slightly rotated (1 to 3 degrees)","Layers overlap by design, but text is never covered","A structured column underneath keeps reading order clear"],
+ shapes:["Torn or deckled paper edges on key cards","Tape strips holding cards on","Soft paper shadows (0 6px 14px rgba(0,0,0,.18))"],
+ deco:["Black-and-white cut-out photos with a white sticker border","Halftone dots, stamps and hand-cut labels","Small paint or marker strokes"],
+ comps:["Buttons: stamp red with white Courier text, slightly rough edge; hover rotates 1 degree","Cards: newsprint paper with a tape strip at the top","Hero: big Anton headline on layered paper with a cut-out photo","Inputs: lined paper look, Courier labels"],
+ motion:["Cards drop in and settle like paper (slight rotation)","Hover lifts paper with a bigger shadow"],
+ avoid:["Using photos or artwork you don't have rights to","Layers covering text","Messy reading order on phones; stack simply on small screens"],
+ borrow:"Layering and texture make a digital page feel made by hand.",
+ adapt:"Use your own photos (therapy materials, your desk, your handwriting) as the collage pieces.",
+ best:["Newsletters and blog posts","About me / origin story pages","Social media carousels"]},
+{id:"naive",n:"Naive",tag:"Childlike, wobbly and openly human",
+ origin:"One of the most popular looks right now, naive design leans into childlike drawing and visible imperfection. It's not design done badly; it's design done honestly.",
+ feel:"Joyful, sincere and disarming, like a drawing on the fridge.",
+ why:"Wobbly lines, uneven shapes and smiley faces lower people's guard. Big flat colors and simple drawings feel honest, which builds trust.",
+ pal:[["#FFF9EE","Paper","page background"],["#2B2B2B","Crayon black","outlines, text"],["#F25C54","Crayon red","buttons"],["#FFD93D","Sunny yellow","highlights, sun"],["#7BC67E","Grass","success"],["#7CC6FE","Sky","sections, links"]],
+ type:{h:["Shantell Sans","'Shantell Sans',sans-serif",700],b:["Nunito","Nunito,sans-serif",400],a:["Shantell Sans","'Shantell Sans',sans-serif",400],
+  notes:"Headings in Shantell Sans 700 (a bouncy hand-drawn sans), 44 to 64px. Body in Nunito 400 at 17 to 18px for easy reading. Small notes in Shantell Sans 400."},
+ layout:["Simple stacked sections with a lot of room","Slight tilts on a few elements (1 to 2 degrees)","Big drawings beside short text"],
+ shapes:["Wobbly, uneven corners (different radius on each corner)","2 to 3px dark outlines that look drawn","Flat fills, no gradients, no realistic shadows"],
+ deco:["Simple drawings: a smiling sun, flowers, hearts, a house, stick-figure hands","Uneven crayon-like fills that don't quite reach the line","Hand-drawn stars and underlines"],
+ comps:["Buttons: crayon red, wobbly outline, white label; hover wiggles","Cards: paper white, wobbly dark outline, a tiny drawing in one corner","Hero: big friendly headline with a smiling sun drawing","Inputs: wobbly outline, generous padding"],
+ motion:["Gentle wobble (a 1-degree back and forth) on drawings","Buttons squish slightly on press"],
+ avoid:["Making text itself messy or hard to read","Childish tone for adult-only topics; keep the words professional","Stock clip art; keep drawings simple and consistent"],
+ borrow:"Imperfection as warmth: drawings that look made by a person.",
+ adapt:"Ask kids (with permission) or yourself to draw the doodles, then have Claude trace them.",
+ best:["Home practice activities","Kid-facing printables","Friendly parent newsletters"]},
+{id:"shabby-chic",n:"Shabby chic",tag:"Faded florals, soft pastels and vintage charm",
+ origin:"Shabby chic rose in late-1980s and 90s interior design, with distressed furniture and faded florals. It's still loved for wedding invitations and cozy brands.",
+ feel:"Soft, romantic and cozy, like a vintage tea set.",
+ why:"Faded pastels, soft textures and delicate script make the page feel gentle and sentimental. Slight distressing adds a lived-in charm.",
+ pal:[["#F6EFE6","Cream","page background"],["#D8A7A7","Dusty rose","buttons, florals"],["#B7D3CF","Duck egg","sections"],["#B5BFA1","Faded sage","leaves, accents"],["#8C7B70","Mushroom","headings and text"],["#E9DFD3","Linen","cards"]],
+ type:{h:["Cormorant Garamond","'Cormorant Garamond',serif",600],b:["Lora","Lora,serif",400],a:["Pinyon Script","'Pinyon Script',cursive",400],
+  notes:"Headings in Cormorant Garamond 600, 40 to 56px. Body in Lora 400 at 17px, line height 1.7. One accent word per section in Pinyon Script (large, 1.4x the heading)."},
+ layout:["Centered, gentle layouts with framed sections","Lace-like dotted or scalloped borders around featured areas","Generous padding inside soft cards"],
+ shapes:["Soft rounded corners (8 to 12px) and scalloped edges","Dotted or lace-like borders in dusty rose","Very soft shadows (0 8px 24px rgba(140,123,112,.15))"],
+ deco:["Watercolor-style faded roses and leaves in corners","Subtle linen or paper texture","A small ribbon or bow detail on the featured card"],
+ comps:["Buttons: dusty rose fill, cream text, 8px corners; hover darkens slightly","Cards: linen with a dotted rose border","Hero: centered headline with one script word, florals in two corners","Inputs: cream with a soft rose border"],
+ motion:["Soft fades and petals drifting slightly","Nothing fast"],
+ avoid:["Script fonts for whole sentences","Low contrast: mushroom text must stay dark enough on cream","Heavy distressing that makes the page look broken"],
+ borrow:"Softness and sentiment from faded color and delicate detail.",
+ adapt:"Use flowers or details that mean something to you instead of generic vintage clip art.",
+ best:["Thank-you and welcome pages","Gift guides and seasonal freebies","Mom-focused resources"]},
+{id:"type-collage",n:"Type-collage",tag:"Letters as the artwork",
+ origin:"Type collage makes typography the main picture: mixed fonts, weights and sizes layered into one composition. It's common in posters, editorials and bold brand graphics.",
+ feel:"Expressive, loud and editorial, like a gig poster or magazine cover.",
+ why:"Huge scale jumps and clashing fonts create energy, and the words become the image. Repeating and overlapping words builds rhythm while a hidden grid keeps it organized.",
+ pal:[["#EFEBE3","Bone","page background"],["#111111","Black","main type"],["#FF4A1C","Signal orange","accent type, buttons"],["#2B3BFF","Cobalt","second accent type"],["#FFFFFF","White","cards"],["#BDB6A9","Concrete","outlined and background type"]],
+ type:{h:["Anton","Anton,sans-serif",400],b:["Inter","Inter,sans-serif",400],a:["Playfair Display","'Playfair Display',serif",900],
+  keep:"Build the collage from my own fonts by mixing weights, sizes, italics and capitals: my heading font in uppercase and huge, a heavy or italic style of another of my fonts for contrast words, and small spaced-out capitals for labels. Body in my body font at 17px so paragraphs stay calm. Hero words can go to 120px or more.",
+  notes:"Mix at least three: Anton (condensed, uppercase, huge), Playfair Display 900 italic for contrast words, and Space Mono for small labels. Body in Inter 400 at 17px so paragraphs stay calm. Hero words can go to 120px or more."},
+ layout:["Big type compositions in the hero and section openers; calm text blocks in between","Hard-left alignment with intentional breaks: a word offset, a word rotated 90 degrees","Overlap and crop words at the edges"],
+ shapes:["Square corners","Solid color blocks and strips behind words","No shadows"],
+ deco:["Outlined (stroked) giant letters behind content","Repeated words in a strip, like a ticker","Grain or halftone texture on the hero only"],
+ comps:["Buttons: black rectangle with orange uppercase label; hover flips colors","Cards: white with a giant number or letter cropped in the corner","Hero: a stacked type collage of the main promise, three fonts, two colors","Inputs: thick black underline, Space Mono labels"],
+ motion:["Words slide in from different directions once","A slow scrolling ticker strip","Respect reduced-motion settings"],
+ avoid:["Collage treatment on paragraphs; keep it for short words","More than 4 fonts","Overlaps that make the key message unreadable"],
+ borrow:"Making the words themselves the visual, with dramatic size contrast.",
+ adapt:"Collage your own key phrases (your offer, your client's words) rather than generic poster slogans.",
+ best:["Event and launch promos","Bold headlines for social posts","Workshop or conference pages"]}
+];
+
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const card=id=>`<div class="pv s-${id}" aria-hidden="true"><div class="in"><span class="k">Starter kit</span><h4><span>Grid size,</span> <em>made simple</em></h4><p>Five steps to the right AAC grid.</p><b class="cta">start here</b></div><i class="d1"></i><i class="d2"></i><i class="d3"></i></div>`;
+const L=a=>a.map(x=>"- "+x).join("\n");
+function fontList(s){const n=[...new Set([s.type.h[0],s.type.b[0],s.type.a[0]])];return n.length>1?n.slice(0,-1).join(", ")+" and "+n[n.length-1]:n[0]}
+function keepNotes(s){if(s.type.keep)return s.type.keep;let t=s.type.notes;const seen=new Set();
+  [[s.type.h[0],"my heading font"],[s.type.b[0],"my body font"],[s.type.a[0],"my accent font"]].forEach(([f,l])=>{if(seen.has(f))return;seen.add(f);t=t.split(f).join(l)});
+  return t.replace(/\(Google Fonts?\)/g,"")}
+function prompt(s){return `Restyle my current design in the ${s.n} style. Keep all of my content exactly as it is: every word, section, link, button, form and interactive feature stays, in the same order. Keep my logo as it is. Only change how it looks.
+
+THE FEEL
+${s.feel} ${s.why}
+
+${opt.colors?`COLORS (replace my current colors with this palette)
+${s.pal.map(p=>`- ${p[1]} ${p[0]}: ${p[2]}`).join("\n")}`:`COLORS (keep mine)
+Do not replace my colors. Keep every color I already use, exactly as it is, and don't add this style's palette. Apply the ${s.n} look with my own colors by giving them these roles:
+${s.pal.map(p=>`- ${p[2]}`).join("\n")}
+If the style needs another neutral (a background, panel or line color), use a lighter or darker tint of one of my colors, not a new color. Wherever this prompt names a color (like black outlines, a yellow button or a palette name), use the closest of my colors for that job instead.`}
+
+${opt.fonts?`TYPE (replace my current fonts with these Google Fonts)
+${s.type.notes}`:`TYPE (keep mine)
+Do not replace my fonts. Keep every font I already use. The ${s.n} style usually uses ${fontList(s)}${s.id==="type-collage"?" (plus Space Mono)":""}. Don't add ${fontList(s).includes(" and ")?"those":"it"}. Only borrow its type treatment (sizes, weights, capitals, letter spacing and line height) and apply it to my own fonts: ${keepNotes(s)}`}
+
+LAYOUT AND SPACING
+${L(s.layout)}
+
+SHAPES, BORDERS AND DEPTH
+${L(s.shapes)}
+
+DECORATION AND IMAGERY
+${L(s.deco)}
+
+COMPONENTS
+${L(s.comps)}
+
+MOTION
+${L(s.motion)}
+
+AVOID
+${L(s.avoid)}
+- Copying any existing brand, logo, character or artwork. Make every decoration original.
+
+KEEP IT EASY TO USE
+- Body text at least 16px with comfortable line height.
+- Text and buttons meet WCAG AA contrast (4.5:1 for body text).
+- Buttons and tap targets at least 44px tall, with visible focus states for keyboard users.
+- It still works on a phone: one column under 700px, with smaller or fewer decorations.
+- Decoration never sits behind body text or covers content.
+
+When you're done, list what you changed in a few short bullet points.`}
+const gal=document.getElementById("gallery"),det=document.getElementById("detail");
+let cur=-1;const opt={colors:false,fonts:false};
+gal.innerHTML=STYLES.map((s,i)=>`<li><button class="tile" data-i="${i}">${card(s.id)}<span class="cap"><b>${esc(s.n)}</b><small>${esc(s.tag)}</small></span></button></li>`).join("");
+function show(i,scroll){
+  cur=(i+STYLES.length)%STYLES.length;const s=STYLES[cur];
+  gal.querySelectorAll(".tile").forEach((b,j)=>b.setAttribute("aria-current",j===cur));
+  const F=[["Headings",s.type.h],["Body",s.type.b],["Accent",s.type.a]];
+  det.innerHTML=`<div class="dtop"><div class="big">${card(s.id)}</div><div class="intro">
+   <div class="eyebrow">Style ${cur+1} of ${STYLES.length}</div><h2>${esc(s.n)}</h2><p class="tagl">${esc(s.tag)}</p>
+   <p>${esc(s.origin)}</p><p><b style="color:var(--head)">The feel.</b> ${esc(s.feel)}</p><p><b style="color:var(--head)">Why it works.</b> ${esc(s.why)}</p>
+   <div class="best">${s.best.map(b=>`<span>${esc(b)}</span>`).join("")}</div></div></div>
+  <div class="dna">
+   <div class="blk full"><h3>Color palette</h3><div class="swatches">${s.pal.map(([h,n,r])=>`<button class="sw" data-hex="${h}" aria-label="Copy ${n} ${h}"><i style="background:${h}"></i><span><b>${esc(n)}</b>${h}<em>${esc(r)}</em></span></button>`).join("")}</div></div>
+   <div class="blk"><h3>Type pairing</h3><div class="fonts">${F.map(([r,[n,f,w]])=>`<div><span style="font-family:${f};font-weight:${w}">${esc(n)}</span><em>${r}</em></div>`).join("")}</div><p class="note">${esc(s.type.notes)}</p></div>
+   <div class="blk"><h3>Layout and spacing</h3><ul>${s.layout.map(x=>`<li>${esc(x)}</li>`).join("")}</ul></div>
+   <div class="blk"><h3>Shapes, borders and depth</h3><ul>${s.shapes.map(x=>`<li>${esc(x)}</li>`).join("")}</ul></div>
+   <div class="blk"><h3>Decoration and imagery</h3><ul>${s.deco.map(x=>`<li>${esc(x)}</li>`).join("")}</ul></div>
+   <div class="blk"><h3>Components</h3><ul>${s.comps.map(x=>`<li>${esc(x)}</li>`).join("")}</ul></div>
+   <div class="blk"><h3>Motion</h3><ul>${s.motion.map(x=>`<li>${esc(x)}</li>`).join("")}</ul><h3 style="margin-top:16px">Watch out for</h3><ul>${s.avoid.map(x=>`<li>${esc(x)}</li>`).join("")}</ul></div>
+   <div class="blk full"><h3>Make it yours, not a copy</h3><div class="ba"><div><b>Borrow</b>${esc(s.borrow)}</div><div><b>Make it yours</b>${esc(s.adapt)}</div></div></div>
+  </div>
+  <div class="promptwrap"><h3>Your prompt for Claude Design</h3><p>Open your design in Claude Design, paste this in and send. It keeps your content and changes only the look. By default it also keeps your colors and fonts.</p>
+   <fieldset class="opts"><legend>Change my colors and fonts too?</legend>
+    <label><input type="checkbox" id="optColors" ${opt.colors?"checked":""}> <span><b>Replace my colors</b> with the ${esc(s.n)} palette</span></label>
+    <label><input type="checkbox" id="optFonts" ${opt.fonts?"checked":""}> <span><b>Replace my fonts</b> with the ${esc(s.n)} fonts</span></label>
+    <small>Leave these unticked to keep the colors and fonts you already chose. The prompt updates as you tick.</small></fieldset>
+   <div class="prompt" id="promptTxt" tabindex="0">${esc(prompt(s))}</div>
+   <div class="row"><button class="btn pri" id="copyPrompt">Copy the Prompt</button></div>
+</div>
+  <div class="pager"><button class="btn out" id="prev">Back: ${esc(STYLES[(cur-1+STYLES.length)%STYLES.length].n)}</button><button class="btn pri" id="next">Next: ${esc(STYLES[(cur+1)%STYLES.length].n)}</button></div>`;
+  if(location.hash!=="#"+s.id)history.replaceState(null,"","#"+s.id);
+  if(scroll)det.scrollIntoView({behavior:matchMedia("(prefers-reduced-motion: reduce)").matches?"auto":"smooth"});
+}
+const toast=m=>{const t=document.getElementById("toast");t.textContent=m;t.classList.add("on");clearTimeout(toast.h);toast.h=setTimeout(()=>t.classList.remove("on"),1600)};
+async function copy(txt,msg){try{await navigator.clipboard.writeText(txt);toast(msg)}catch(e){toast("Couldn't copy. Select the text instead.")}}
+gal.addEventListener("click",e=>{const b=e.target.closest("[data-i]");if(b)show(+b.dataset.i,true)});
+det.addEventListener("click",e=>{
+  const sw=e.target.closest("[data-hex]");if(sw){copy(sw.dataset.hex,"Copied "+sw.dataset.hex);return}
+  if(e.target.closest("#copyPrompt")){copy(prompt(STYLES[cur]),"Prompt copied");return}
+  if(e.target.closest("#prev")){show(cur-1,true);return}
+  if(e.target.closest("#next")){show(cur+1,true);return}
+});
+det.addEventListener("change",e=>{
+  if(e.target.id==="optColors")opt.colors=e.target.checked;else if(e.target.id==="optFonts")opt.fonts=e.target.checked;else return;
+  document.getElementById("promptTxt").textContent=prompt(STYLES[cur]);
+});
+const h=STYLES.findIndex(s=>"#"+s.id===location.hash);
+show(h<0?0:h,false);
+}
+</script>
+</body>
+</html>
