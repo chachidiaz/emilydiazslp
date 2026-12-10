@@ -3,3 +3,6 @@ dist/
 .astro/
 .DS_Store
 lab/apps/deadlines/lib/recovery-email.php
+
+# Written on the server by the Links app (lab/apps/links); a local preview makes one too.
+lab/.htaccess

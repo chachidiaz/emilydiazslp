@@ -25,4 +25,6 @@ designing or writing copy.
 - Give every new page in `lab/` the Google Analytics tag (`G-JVTDYG6V1B`): run
   `.github/scripts/add-ga-tag.sh <page.html>`, which puts it just before `</head>`. Older pages only
   have it where the user asked (LP-001, LP-006, LP-007, LP-008); don't add it to the rest unless asked.
+- Redirects and short links are managed in the Links app (`lab/apps/links/`, at `/apps/links/`), stored on the
+  server. Don't hand-write redirect rules in `lab/.htaccess`; the app owns the `# BEGIN Lab links` block there.
 - This repo is public: anything committed is visible on GitHub even before it is published.

@@ -20,6 +20,7 @@ const LAB_APPS = [
     'surveys' => ['Surveys', 'Results from the surveys on your pages: tallies, written answers and a spreadsheet download.', 'clipboard'],
     'client-tracker' => ['Client tracker', 'Plan your week in 15-minute blocks and see billing by week, month and year.', 'calendar'],
     'content-studio' => ['Content studio', 'Ideas, reports and draft posts from the bots, ready for you to approve, revise or sign off.', 'message'],
+    'links' => ['Links', 'Short links and redirects, e.g. send an old page to a new address, with click counts.', 'link'],
     'carousel-maker' => ['Carousel designer', 'Design Six Figure SLP carousels for Instagram and download the slides.', 'images'],
 ];
 
@@ -95,6 +96,7 @@ function icon(string $name, int $size = 20): string
         'artifacts' => '<path d="M9.9 2.6 8 8l-5.4 1.9a.5.5 0 0 0 0 .9L8 12.7l1.9 5.4a.5.5 0 0 0 .9 0l1.9-5.4 5.4-1.9a.5.5 0 0 0 0-.9L12.7 8l-1.9-5.4a.5.5 0 0 0-.9 0z"/><path d="M20 3v4M22 5h-4"/>',
         'timer' => '<path d="M10 2h4M12 14l3-3"/><circle cx="12" cy="14" r="8"/>',
         'palette' => '<circle cx="13.5" cy="6.5" r=".5" fill="currentColor"/><circle cx="17.5" cy="10.5" r=".5" fill="currentColor"/><circle cx="8.5" cy="7.5" r=".5" fill="currentColor"/><circle cx="6.5" cy="12.5" r=".5" fill="currentColor"/><path d="M12 2a10 10 0 1 0 0 20 1.7 1.7 0 0 0 1.7-1.7c0-.4-.2-.8-.4-1.1-.3-.3-.4-.7-.4-1.1a1.7 1.7 0 0 1 1.7-1.7h2a5.6 5.6 0 0 0 5.6-5.6C22 6 17.5 2 12 2z"/>',
+        'link' => '<path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/>',
         'external' => '<path d="M15 3h6v6M10 14 21 3M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/>',
         'logout' => '<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/>',
         'search' => '<circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/>',

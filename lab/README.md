@@ -12,7 +12,8 @@ lab/
 │                       shell.php, ui.css and ui.js are the admin frame (header, sidebar, phone menu)
 │                       shared with the apps; admin.css and admin.js are dashboard-only
 ├── brand/            ← brand design system: colors, fonts, logo, components (/brand/)
-├── apps/             ← small PHP apps, e.g. apps/deadlines/ (countdown timers)
+├── apps/             ← small PHP apps, e.g. apps/deadlines/ (countdown timers),
+│                       apps/links/ (redirects and short links)
 ├── artifacts/        ← Claude artifacts (one folder per artifact)
 ├── docs/             ← docs and guides
 └── landing-pages/    ← landing pages
@@ -36,6 +37,12 @@ is served at `/docs/intake-guide/`.
 4. Add a link to it in `lab/index.html`. (The dashboard at `/admin/` finds new pages on its own.)
 5. Add the Google Analytics tag (`G-JVTDYG6V1B`):
    `.github/scripts/add-ga-tag.sh lab/landing-pages/fall-workshop/index.html`.
+
+## Redirects and short links
+
+Add them at `/apps/links/` (lab login). A link can be a new short address (`/go/cohort`) or an
+existing page's address, which it then replaces. They're stored on the server, not in this repo, and
+written into a marked block at the top of `lab/.htaccess`. Details: `apps/links/README.md`.
 
 ## Publishing
 
