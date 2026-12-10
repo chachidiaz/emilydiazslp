@@ -20,7 +20,7 @@ Short links and redirects for lab.emilydiazslp.com, with click counts. Add, edit
    `RewriteRule ^path/?$ /apps/links/go.php?lk=<id> [L,QSA]`.
 3. `go.php` counts the click (skipping bots and link previews) and redirects.
 4. After each deploy, the workflow calls `sync.php`, which rewrites the block in case an upload replaced
-   `lab/.htaccess`. On its very first run it also adds the starting links in `LK_SEED` (`lib/core.php`).
+   `lab/.htaccess`. On its very first run it also adds any starting links in `LK_SEED` (`lib/core.php`; empty now).
    If the screen ever says the rules are out of date, press **Fix it**.
 
 ## Files

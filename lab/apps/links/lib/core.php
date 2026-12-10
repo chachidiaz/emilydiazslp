@@ -14,11 +14,9 @@ const LK_BLOCK_END = '# END Lab links';
 // First segments a link can't use, so a link can never hide the admin, the apps or the brand files.
 const LK_RESERVED = ['admin', 'apps', 'brand'];
 
-// Added the first time the app runs (when data/links.json doesn't exist yet).
-const LK_SEED = [
-    ['path' => 'landing-pages/aac-cohort-call-1', 'to' => 'https://emilydiazslp.com/cohort-live', 'code' => 302,
-     'note' => 'AAC Assessment Hub live cohort, call 1'],
-];
+// Added the first time the app runs (when data/links.json doesn't exist yet). Format:
+// ['path' => 'go/cohort', 'to' => 'https://…', 'code' => 302, 'note' => '…']
+const LK_SEED = [];
 
 function lk_root(): string
 {
