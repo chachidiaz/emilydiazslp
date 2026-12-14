@@ -53,3 +53,10 @@ jobs:
             **/.git*
             **/.git*/**
             README.md
+
+      # Short links live on the server (apps/links/data/links.json, never uploaded). This rewrites their
+      # block in lab/.htaccess, in case an upload replaced that file, and adds the starting links on first run.
+      - name: Refresh short links
+        run: |
+          curl -fsS --retry 3 --retry-delay 5 https://lab.emilydiazslp.com/apps/links/sync.php \
+            || echo "::warning::Couldn't refresh the short links. Open /apps/links/ and press Fix it if it shows a warning."

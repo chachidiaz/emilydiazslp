@@ -1,0 +1,13 @@
+/* Links screen: only what /admin/ui.css doesn't have. */
+.lk-tbl td { vertical-align: top; }
+.lk-from { font-weight: 600; color: inherit; overflow-wrap: anywhere; }
+.lk-to { color: inherit; overflow-wrap: anywhere; }
+.lk-note { display: block; margin-top: 2px; }
+.lk-tags { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+.lk-warn { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 20px; padding: 16px 20px; }
+.lk-warn p { margin: 0; }
+.lk-path { display: flex; align-items: center; gap: 2px; }
+.lk-path .muted { white-space: nowrap; }
+.lk-path input { min-width: 0; flex: 1; }
+.lk-code { border: 0; padding: 0; margin: 0; display: grid; gap: 8px; }
+.lk-code label { display: flex; gap: 8px; align-items: baseline; flex-wrap: wrap; }

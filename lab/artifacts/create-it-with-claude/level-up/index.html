@@ -1,0 +1,508 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="lab-id" content="ART-008">
+<meta name="lab-published" content="2026-12-09">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Create it with Claude, Bonus: Level up your design</title>
+<meta name="claude:search" content="Bonus for the Create it with Claude series: level up a PDF, handout or document into an interactive digital product. Pick what your audience should be able to do (step-by-step guide, calculator, quiz, generator, tracker, practice game, planner, mini course), fill in the blanks, and copy a ready-made Claude prompt that plans, builds and checks it. Includes prompts to test, fix, polish and package the product, and a before-you-sell checklist for therapists.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: a warm peer saying "you already have the hard part; here's the next step".
+   IDEA: a menu of upgrades: pick what your audience should DO, fill in a few blanks, copy one prompt.
+   COLOUR and TYPE: brand plum + rose on cream, Poppins, one script accent line.
+   LAYOUT: picker grid of 8 product types, a builder panel (info + form + live prompt), finishing prompts as tabs, a checklist. */
+@font-face{font-family:"OL Script";src:url(script.otf) format("opentype");font-display:swap}
+:root{color-scheme:light dark;
+--bg:light-dark(#FFFBFD,#2A1A23);--card:light-dark(#FFFFFF,#3A2532);--ink:light-dark(#5A4A53,#EEDFE7);
+--head:light-dark(#743E5A,#F6D9E7);--rose:light-dark(#C45B8F,#E99CC2);--tint:light-dark(#F6D9E7,#4A2E3D);
+--line:light-dark(#E7DEE3,#55394A);--muted:light-dark(#8B7C84,#BFA9B5);--plum:#743E5A;
+--shadow:0 6px 24px light-dark(rgba(74,39,57,.10),rgba(0,0,0,.35))}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.75 Poppins,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{color:var(--head);font-weight:700;line-height:1.15;text-wrap:balance;margin:0}
+a{color:var(--rose)}
+.wrap{max-width:1240px;margin:0 auto;padding:0 max(4vw,16px)}
+header.top{padding:28px 0 8px}
+.brandrow{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap}
+.logo{height:46px;width:auto}
+@media(prefers-color-scheme:dark){.logo{filter:brightness(0) invert(1)}}
+.part{font-size:13px;font-weight:700;color:var(--rose);background:var(--tint);padding:6px 14px;border-radius:999px;text-decoration:none}
+.hero{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:32px;align-items:end;padding:28px 0 36px}
+.hero h1{font-size:clamp(32px,4.4vw,50px)}
+.script{font-family:"OL Script",cursive;color:var(--rose);font-size:clamp(40px,5vw,56px);line-height:.95;display:block;margin-top:10px;font-weight:400}
+.hero p{margin:14px 0 0;max-width:60ch}
+.meta{display:flex;gap:10px;flex-wrap:wrap;margin-top:16px;font-size:14px}
+.meta span{background:var(--card);box-shadow:var(--shadow);padding:6px 14px;border-radius:999px}
+.how{background:var(--card);border-radius:20px;box-shadow:var(--shadow);padding:20px 22px}
+.how b{color:var(--head)}
+.how ol{margin:10px 0 0;padding-left:20px;font-size:15px;display:grid;gap:6px}
+.sec{margin:12px 0 18px}.band .sec{margin:0}
+.sec .num{display:inline-grid;place-items:center;width:32px;height:32px;border-radius:50%;background:var(--plum);color:#fff;font-weight:700;font-size:15px;margin-right:10px;vertical-align:2px}
+.sec h2{font-size:clamp(22px,2.6vw,30px);display:inline}
+.sec p{margin:8px 0 0;max-width:70ch}
+.band{margin:0 calc(50% - 50vw) 0;padding:40px max(4vw,16px) 48px;background:linear-gradient(180deg,#2A1A23,#3E2433);color:#EEDFE7}
+.band .in{max-width:1240px;margin:0 auto}
+.band .sec h2{color:#fff}.band .sec .num{background:#C45B8F}.band .sec p{color:#D9C3CF}
+.picker{list-style:none;margin:20px 0 0;padding:0;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:18px}
+.pick{all:unset;box-sizing:border-box;cursor:pointer;display:flex;flex-direction:column;width:100%;height:100%;background:#3A2532;border-radius:16px;overflow:hidden;box-shadow:0 10px 28px rgba(0,0,0,.35);outline:3px solid transparent;outline-offset:3px;transition:transform .25s cubic-bezier(.22,.61,.36,1),box-shadow .25s,outline-color .2s;position:relative}
+.pick:hover{transform:scale(1.04);box-shadow:0 18px 40px rgba(0,0,0,.5);z-index:2}
+.pick:focus-visible{outline-color:#E99CC2}
+.pick[aria-pressed=true]{outline-color:#E99CC2}
+.pick .meta2{padding:12px 14px 14px;display:flex;flex-direction:column;gap:3px}
+.pick .w{font-size:13px;line-height:1.4;color:#D9C3CF}
+.pick b{color:#fff;font-size:16px;line-height:1.3}
+.pick .go{font-size:12.5px;font-weight:700;color:#E99CC2;margin-top:4px}
+.pick[aria-pressed=true] .go::before{content:"";display:inline-block;width:7px;height:7px;border-radius:50%;background:#E99CC2;margin-right:6px;vertical-align:1px}
+.pick .badge{position:absolute;top:10px;left:10px;z-index:2;box-shadow:0 2px 8px rgba(0,0,0,.25)}
+.thumb{display:block;position:relative;aspect-ratio:16/10;overflow:hidden;container-type:inline-size}
+.thumb::after{content:"";position:absolute;inset:auto 0 0;height:16%;background:linear-gradient(transparent,#3A2532)}
+.info .thumb::after{display:none}
+.smp{display:block;position:absolute;inset:0;padding:12% 0 0;font:500 5cqw/1.35 Poppins,sans-serif;transition:transform .35s cubic-bezier(.22,.61,.36,1)}
+.pick:hover .smp{transform:translateY(-4%)}
+.ui{background:#ffffff;color:#24101a;border-radius:.9em;padding:.8em .95em;box-shadow:0 .7em 1.8em rgba(40,15,30,.35);margin:0 auto}
+.w80{width:84%}.w86{width:90%}
+.ui .k{font-size:.62em;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:#ff4d03}
+.ui .h{font-weight:700;color:#942949;font-size:.98em;line-height:1.25;margin:.2em 0 .35em}
+.ui .t{margin:0 0 .5em;font-size:.74em;line-height:1.4}
+.ui .row{display:flex;gap:.4em;align-items:center;margin-top:.4em}.ui .row.end{justify-content:flex-end}.ui .row.sp{justify-content:space-between;margin:0}.ui .row.mid{justify-content:center}
+.ui .b{background:#942949;color:#fff;border-radius:99em;padding:.3em .9em;font-size:.7em;font-weight:700}
+.ui .o{border:1.5px solid #ead9cf;border-radius:99em;padding:.25em .8em;font-size:.72em;color:#24101a}
+.ui .o.blk{display:block;margin:.35em 0 0}.ui .o.on{border-color:#ff4d03;background:#ffe3d4;color:#942949;font-weight:700}
+.ui .dots{display:flex;gap:.3em;margin:.3em 0}.ui .dots i{flex:1;height:.3em;border-radius:99em;background:#f3b9b6}.ui .dots i.on{background:#ff4d03}
+.ui .fld{display:flex;justify-content:space-between;align-items:center;font-size:.74em;margin:.4em 0;gap:.5em}.ui .fld b{border:1.5px solid #ead9cf;border-radius:.5em;padding:.1em .6em;min-width:4em;text-align:right;color:#942949}
+.ui .res{display:flex;justify-content:space-between;align-items:baseline;background:#f3b9b6;border-radius:.6em;padding:.35em .7em;margin-top:.5em}.ui .res span{font-size:.75em;font-weight:700;color:#942949}.ui .res strong{font-size:1.6em;color:#ff4d03;line-height:1}
+.ui .chipx{background:#f3b9b6;color:#942949;border-radius:99em;padding:.2em .7em;font-size:.66em;font-weight:700}
+.ui .out{border-left:.25em solid #ff4d03;background:#fdf8f2;border-radius:.3em;padding:.4em .6em;margin-top:.5em;font-size:.72em;line-height:1.45}.ui .out b{color:#942949}
+.ui .bars{display:flex;align-items:flex-end;gap:.35em;height:3.2em;margin-top:.3em}.ui .bars i{flex:1;background:#f3b9b6;border-radius:.25em .25em 0 0}.ui .bars i.hi{background:#ff4d03}
+.ui .days{display:flex;gap:.35em;font-size:.58em;color:#6b4f58;margin-top:.2em}.ui .days span{flex:1;text-align:center}
+.deck{position:relative;width:62%;margin:0 auto}.deck .back{position:absolute;inset:0;transform:rotate(-7deg) translate(-6%,2%);background:#f3b9b6}.deck .front{position:relative;transform:rotate(2deg);text-align:center}
+.sun{width:2.6em;height:2.6em;margin:.3em auto 0;display:block;fill:#F2C14E;stroke:#E0A526;stroke-width:2.4;stroke-linecap:round}
+.word{font-size:1.5em;font-weight:700;color:#942949;line-height:1.1}
+.wk{display:grid;grid-template-columns:repeat(5,1fr);gap:.3em;margin-top:.4em}.wk div{display:flex;flex-direction:column;gap:.25em;background:#fdf8f2;border-radius:.4em;padding:.3em .25em;min-height:4.6em}.wk span{font-size:.58em;font-weight:700;color:#942949;text-align:center}
+.wk i{font-style:normal;font-size:.56em;font-weight:700;border-radius:.4em;padding:.15em .2em;text-align:center}.wk .c1{background:#ff4d03;color:#fff}.wk .c2{background:#f3b9b6;color:#942949}.wk .c3{background:#942949;color:#fff}
+.pbar{height:.35em;background:#f3b9b6;border-radius:99em;margin:.1em 0 .5em;overflow:hidden}.pbar i{display:block;height:100%;background:#ff4d03}
+.dl{display:flex;align-items:center;gap:.45em;font-size:.68em;padding:.2em 0;color:#6b4f58}.dl i{width:1em;height:1em;border-radius:50%;border:1.5px solid #ead9cf;flex:none}
+.dl.done{color:#24101a}.dl.done i{background:#ff4d03;border-color:#ff4d03;box-shadow:inset 0 0 0 .2em #fff}.dl.now{color:#942949;font-weight:700}.dl.now i{border-color:#ff4d03}
+@media(max-width:1000px){.picker{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:640px){.picker{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;gap:14px;margin:20px calc(-1 * max(4vw,16px)) 0;padding:6px max(4vw,16px) 12px;scrollbar-width:none}.picker li{flex:0 0 74%;scroll-snap-align:center}.pick:hover{transform:none}}
+.badge{align-self:flex-start;font-size:12px;font-weight:700;background:var(--rose);color:#fff;border-radius:999px;padding:2px 10px}
+.panel{background:var(--card);border-radius:20px;box-shadow:var(--shadow);overflow:hidden;margin-bottom:56px;scroll-margin-top:16px}
+.ptop{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:0}
+.info{padding:clamp(18px,3vw,36px);background:var(--tint)}
+.info .thumb{font-size:16px;border-radius:16px;margin-bottom:16px;box-shadow:var(--shadow);max-width:460px}
+.eyebrow{font-size:12px;font-weight:700;color:var(--rose);letter-spacing:.16em;text-transform:uppercase}
+.info h3{font-size:clamp(24px,2.8vw,32px);margin:4px 0 10px}
+.info p{margin:0 0 12px}
+.info dl{margin:0;display:grid;gap:10px}
+.info dt{font-weight:700;color:var(--head);font-size:14px}
+.info dd{margin:0;font-size:15px}
+.flow{list-style:none;padding:0;margin:14px 0 0;display:grid;gap:8px;font-size:14.5px}
+.flow li{background:var(--card);border-radius:12px;padding:8px 12px;display:flex;gap:10px}
+.flow b{color:var(--head);flex:none}
+.form{padding:clamp(18px,3vw,36px)}
+.form h4{margin:0 0 4px;color:var(--head);font-size:18px}
+.form .sub{margin:0 0 14px;font-size:14.5px;color:var(--muted)}
+.field{display:grid;gap:4px;margin-bottom:12px}
+.field label{font-weight:500;font-size:14.5px;color:var(--head)}
+.field input,.field textarea{font:inherit;font-size:15px;color:var(--ink);background:var(--bg);border:1.5px solid var(--line);border-radius:12px;padding:9px 12px;width:100%}
+.field textarea{min-height:76px;resize:vertical;line-height:1.5}
+.field input:focus,.field textarea:focus{outline:none;border-color:var(--rose);box-shadow:0 0 0 3px light-dark(rgba(196,91,143,.18),rgba(233,156,194,.25))}
+.chip{all:unset;cursor:pointer;justify-self:start;font-size:13px;font-weight:700;color:var(--rose);border:1.5px solid var(--rose);border-radius:999px;padding:2px 12px;margin-top:2px}
+.chip:focus-visible{outline:2px solid var(--head);outline-offset:2px}
+details.ex{margin:4px 0 14px;font-size:14.5px}
+details.ex summary{cursor:pointer;color:var(--rose);font-weight:700}
+details.ex pre{white-space:pre-wrap;background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:12px 14px;font:13.5px/1.6 Poppins,sans-serif;margin:8px 0 0}
+.promptwrap{border-top:1px solid var(--line);padding:clamp(18px,3vw,36px)}
+.promptwrap h4{margin:0 0 4px;color:var(--head);font-size:20px}
+.left{font-size:14px;color:var(--muted);margin:0 0 10px}
+.prompt{background:var(--bg);border:1px solid var(--line);border-radius:14px;padding:16px 18px;font-size:14px;line-height:1.65;white-space:pre-wrap;max-height:440px;overflow:auto;margin:0 0 14px}
+.prompt mark{background:light-dark(#FCE7F1,#5A3448);color:var(--rose);font-weight:700;border-radius:4px;padding:0 2px}
+.prompt .fill{color:var(--head);font-weight:700;background:light-dark(#EFE3EA,#4A2E3D);border-radius:4px;padding:0 2px}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.btn{all:unset;box-sizing:border-box;cursor:pointer;min-height:44px;padding:10px 22px;border-radius:999px;font-weight:700;font-size:15px;display:inline-flex;align-items:center;gap:8px;transition:background .2s}
+.btn:focus-visible{outline:2px solid var(--rose);outline-offset:2px}
+.btn.pri{background:var(--plum);color:#fff}.btn.pri:hover{background:#4A2739}
+.btn.out{border:2px solid var(--head);color:var(--head)}.btn.out:hover{background:var(--tint)}
+.tip{background:var(--tint);border-radius:14px;padding:12px 16px;font-size:14.5px;margin:14px 0 0}
+.tip b{color:var(--head)}
+.tabs{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 14px}
+.tab{all:unset;cursor:pointer;font-size:14.5px;font-weight:500;padding:8px 16px;border-radius:999px;background:var(--card);box-shadow:var(--shadow);color:var(--ink);min-height:28px}
+.tab[aria-selected=true]{background:var(--plum);color:#fff;font-weight:700}
+.tab:focus-visible{outline:2px solid var(--rose);outline-offset:2px}
+.fintop{padding:clamp(18px,3vw,36px) clamp(18px,3vw,36px) 0}
+.fintop p{margin:0 0 6px}
+.checks{background:var(--card);border-radius:20px;box-shadow:var(--shadow);padding:clamp(18px,3vw,32px);margin-bottom:64px}
+.checks p{margin:0 0 12px}
+.checks b.count{color:var(--head)}
+.bar{height:10px;background:var(--tint);border-radius:999px;overflow:hidden;margin:0 0 14px}
+.bar i{display:block;height:100%;width:0;background:var(--rose);transition:width .3s}
+.checks label{display:flex;gap:12px;align-items:flex-start;padding:8px 0;border-bottom:1px solid var(--line);cursor:pointer}
+.checks input{flex:none;width:20px;height:20px;margin-top:4px;accent-color:var(--rose)}
+.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--plum);color:#fff;padding:8px 18px;border-radius:999px;font-size:14px;opacity:0;transition:opacity .2s;pointer-events:none;z-index:9}
+.toast.on{opacity:1}
+footer{border-top:1px solid var(--line);padding:24px 0 40px;font-size:14px;color:var(--muted)}
+@media(max-width:900px){.hero,.ptop{grid-template-columns:minmax(0,1fr)}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+<style id="lvcss">.meta span.lvtag,.lvtag{background:#d0cf53!important;border:2px solid #16110f!important;padding:7px 10px!important}.meta span.lvtag.int,.lvtag.int{background:#ff4d03!important}</style>
+<style id="ci">
+@font-face{font-family:"OL Script";src:url(../assets/fonts/Overshoot.otf) format("opentype");font-display:swap}
+@font-face{font-family:"MADE Tommy Soft";src:url(../assets/fonts/MADETommySoft-Thin.otf) format("opentype");font-weight:100;font-display:swap}
+@font-face{font-family:"MADE Tommy Soft";src:url(../assets/fonts/MADETommySoft-Regular.otf) format("opentype");font-weight:400;font-display:swap}
+@font-face{font-family:"MADE Tommy Soft";src:url(../assets/fonts/MADETommySoft-ExtraBold.otf) format("opentype");font-weight:800;font-display:swap}
+@font-face{font-family:"Overshoot";src:url(../assets/fonts/Overshoot.otf) format("opentype");font-weight:400;font-display:swap}
+:root{color-scheme:light;--paper:#fffaf2;--cink:#16110f;--cmuted:#5c514b;--flame:#ff4d03;--chart:#d0cf53;--blush:#f7b6b5;--sky:#cee9f6;
+--berry:#991649;--blusht:#eedde2;--chartt:#ecebbe;--block:8px 8px 0 0 #16110f;--sans:"MADE Tommy Soft",system-ui,sans-serif;--script:"Overshoot",cursive;
+--bg:#fffaf2;--card:#fffaf2;--ink:#16110f;--head:#16110f;--rose:#991649;--tint:#ecebbe;--line:#16110f;--muted:#5c514b;--plum:#991649;--shadow:none}
+body{background:var(--paper);color:var(--cink);font:400 17px/27px var(--sans);font-synthesis:none;-webkit-font-smoothing:antialiased}
+h1,h2,h3{font-family:var(--sans);font-weight:800;color:var(--cink);letter-spacing:-.01em}
+strong,b{font-weight:800}
+a{color:var(--berry);text-underline-offset:3px}a:hover{color:var(--cink)}
+:focus-visible{outline:3px solid var(--berry)!important;outline-offset:3px!important}
+.logo{height:auto!important;width:min(300px,62vw)!important;filter:none!important;display:block}
+header.top,body>header{padding-top:28px}
+.brandrow{align-items:center!important}
+a.part{background:var(--chart)!important;color:var(--cink)!important;font:800 12px/1 var(--sans)!important;letter-spacing:.14em;text-transform:uppercase;padding:9px 12px!important;border-radius:2px!important;text-decoration:none}
+a.part:hover{background:var(--cink)!important;color:var(--paper)!important}
+.ci-poster{position:relative;margin:40px 0 8px;padding:6px 0 26px;text-align:center}
+.ci-wall{margin:0;font:800 clamp(64px,12.5vw,170px)/.86 var(--sans);text-transform:uppercase;letter-spacing:-.02em;color:var(--chartt);text-wrap:balance}
+.ci-poster.b .ci-wall{color:var(--blusht)}
+.ci-sig{position:absolute;left:0;right:0;top:50%;margin:0;transform:translateY(-58%) rotate(-4deg);font:400 clamp(46px,8vw,108px)/1 var(--script);color:var(--cink)}
+.ci-sig span{position:relative;display:inline-block}
+.ci-sparks,.ci-bolts{position:absolute;width:clamp(34px,4.6vw,58px);height:auto;fill:none;stroke:var(--cink);stroke-width:4;stroke-linecap:round;stroke-linejoin:round}
+.ci-sparks{left:-.7em;top:-.35em;transform:rotate(-12deg) scale(-1,1)}
+.ci-bolts{right:-.9em;bottom:-.15em}
+.ci-zig{position:absolute;left:50%;bottom:0;width:min(46%,380px);height:16px;transform:translateX(-50%) rotate(-2deg);fill:none;stroke:var(--cink);stroke-width:4;stroke-linecap:round;stroke-linejoin:round}
+.ci-zig path{vector-effect:non-scaling-stroke}
+.script{display:none!important}
+.hero{gap:56px!important;padding:32px 0 56px!important;align-items:start!important}
+.hero h1{font-size:clamp(34px,4.4vw,56px)!important;line-height:.95!important;text-transform:uppercase;letter-spacing:-.01em}
+.hero p{font-size:clamp(17px,1.6vw,22px);line-height:1.45;margin-top:20px!important}
+.meta{gap:8px!important;margin-top:22px!important}
+.meta span{background:var(--sky)!important;color:var(--cink)!important;box-shadow:none!important;border:0!important;font:800 12px/1 var(--sans)!important;letter-spacing:.12em;text-transform:uppercase;padding:9px 12px!important;border-radius:2px!important}
+.prog,.how{position:relative;background:var(--chart)!important;color:var(--cink)!important;border:2px solid var(--cink)!important;box-shadow:none!important;border-radius:0!important;padding:34px 30px 28px!important;margin-top:8px}
+.prog b,.how>b{font:800 28px/1.05 var(--sans)!important;color:var(--cink)!important;display:block;text-transform:uppercase}
+.prog p{color:var(--cink)}
+.how ol{font-size:16px!important;gap:8px!important;margin-top:14px!important;color:var(--cink)}
+.how ol b{color:var(--cink)!important}
+.bar{height:14px!important;background:var(--paper)!important;border:2px solid var(--cink);border-radius:0!important;margin-top:16px!important}
+.bar i{background:var(--cink)!important;border-radius:0!important}
+.ci-stamp{position:absolute;top:-52px;right:-26px;width:108px;height:108px;display:grid;place-items:center;transform:rotate(-10deg);background:var(--paper);border-radius:50%}
+.ci-stamp svg{position:absolute;inset:0;width:100%;height:100%;fill:none;stroke:var(--cink);stroke-width:4;stroke-linecap:round}
+.ci-stamp span{font:800 11px/1.15 var(--sans);letter-spacing:.14em;text-transform:uppercase;text-align:center;color:var(--cink)}
+.eyebrow{font:800 12px/1.3 var(--sans)!important;color:var(--cmuted)!important;letter-spacing:.14em!important;text-transform:uppercase!important}
+.btn{font:800 12px/1.2 var(--sans)!important;letter-spacing:.14em!important;text-transform:uppercase;min-height:48px!important;border-radius:0!important;border:2px solid var(--cink)!important;padding:12px 22px!important;box-shadow:none!important;transition:transform .15s ease,box-shadow .15s ease!important}
+.btn:hover:not([disabled]){transform:translate(-3px,-3px);box-shadow:var(--block)!important}
+.btn.pri,a.btn{background:var(--flame)!important;color:var(--cink)!important}
+.btn.out{background:var(--paper)!important;color:var(--cink)!important}
+.btn[disabled]{opacity:.45}
+.check input,.opts input,.checks input{accent-color:var(--cink)!important}
+.tip{background:var(--chartt)!important;border-radius:0!important;padding:18px 22px!important;color:var(--cink)!important;border:0!important}
+.tip b{color:var(--cink)!important}
+.prompt{background:var(--paper)!important;border:1px solid var(--cink)!important;border-radius:0!important;color:var(--cink)}
+.toast{background:var(--cink)!important;color:var(--paper)!important;font:800 13px var(--sans)!important;letter-spacing:.1em;text-transform:uppercase;border-radius:0!important}
+footer{border:0!important;background:var(--berry)!important;color:var(--paper)!important;padding:56px 0 64px!important;font-size:17px!important;margin-top:24px}
+footer a{color:var(--paper)!important;font-weight:800}
+.lb{background:rgba(22,17,15,.92)!important}
+@media(max-width:900px){.ci-stamp{width:88px;height:88px;top:-40px;right:-8px}.ci-stamp span{font-size:9px}}
+
+.band{background:var(--berry)!important;color:var(--paper)!important;padding:72px max(4vw,16px) 80px!important}
+.band .sec h2{color:var(--paper)!important;font-size:clamp(34px,4.6vw,60px)!important;text-transform:uppercase;line-height:.95}
+.band .sec p{color:var(--paper)!important;font-size:19px}
+.sec .num{all:unset;display:block!important;background:none!important;width:auto!important;height:auto!important;border-radius:0!important;font:100 14px/1 var(--sans)!important;letter-spacing:.06em;margin-bottom:12px!important;color:inherit}
+.sec h2{font-size:clamp(32px,4vw,48px)!important;display:block!important;line-height:1}
+.pick{background:var(--paper)!important;border-radius:0!important;border:2px solid var(--cink)!important;box-shadow:none!important;transition:transform .15s ease,box-shadow .15s ease!important}
+.pick:hover{transform:translate(-3px,-3px)!important;box-shadow:var(--block)!important}
+.pick[aria-pressed=true],.pick:focus-visible{outline:3px solid var(--paper)!important;outline-offset:4px!important}
+.thumb{border-bottom:2px solid var(--cink)}
+.thumb::after{display:none!important}
+.info .thumb{border-radius:0!important;border:2px solid var(--cink)!important;box-shadow:none!important}
+.smp{font-family:var(--sans)!important}
+.ui{background:var(--paper)!important;color:var(--cink)!important;border-radius:0!important;border:.14em solid var(--cink);box-shadow:.4em .4em 0 0 var(--cink)!important}
+.ui .k{color:var(--cmuted)!important;font-weight:800!important}
+.ui .h{color:var(--cink)!important;font-weight:800!important}
+.pick .w{color:var(--cmuted)!important}
+.pick b{color:var(--cink)!important;font:800 20px/1.05 var(--sans)!important;text-transform:uppercase}
+.pick .go{color:var(--cink)!important;font:800 11px var(--sans)!important;letter-spacing:.14em;text-transform:uppercase}
+.pick[aria-pressed=true] .go::before{background:var(--flame)!important}
+.badge{background:var(--chart)!important;color:var(--cink)!important;font:800 11px var(--sans)!important;letter-spacing:.12em;text-transform:uppercase;border-radius:2px!important;padding:6px 10px!important}
+.panel{border-radius:0!important;box-shadow:none!important;border:2px solid var(--cink);background:var(--paper)!important;margin-top:56px}
+#finish.panel{margin-top:0}
+.info{background:var(--blush)!important}
+.info h3{font-size:clamp(32px,3.6vw,48px)!important;text-transform:uppercase;line-height:.95}
+.info dt{color:var(--cink)!important}
+.flow li{border-radius:0!important;background:var(--paper)!important;border:1px solid var(--cink)}
+.flow b{color:var(--cink)!important}
+.form h4,.promptwrap h4{font:800 26px/1.1 var(--sans)!important;color:var(--cink)!important;text-transform:uppercase}
+.form .sub,.left{color:var(--cmuted)!important}
+.field label{color:var(--cink)!important;font-weight:800!important;font-size:12px!important;letter-spacing:.14em;text-transform:uppercase}
+.field input,.field textarea{font-family:var(--sans)!important;background:var(--paper)!important;border:2px solid var(--cink)!important;border-radius:0!important;color:var(--cink)!important}
+.field input:focus,.field textarea:focus{box-shadow:none!important;outline:3px solid var(--berry)!important;outline-offset:3px}
+.chip{color:var(--cink)!important;border:0!important;background:var(--sky)!important;border-radius:2px!important;padding:5px 12px!important;font-weight:800!important}
+details.ex summary{color:var(--berry)!important;font-weight:800!important}
+details.ex pre{font-family:var(--sans)!important;background:var(--paper)!important;border:1px solid var(--cink);border-radius:0!important}
+.prompt mark{background:var(--chart)!important;color:var(--cink)!important}
+.prompt .fill{background:var(--sky)!important;color:var(--cink)!important}
+.tabs{gap:8px!important}
+.tab{font:800 12px var(--sans)!important;letter-spacing:.14em;text-transform:uppercase;border:2px solid var(--cink)!important;border-radius:0!important;box-shadow:none!important;background:var(--paper)!important;color:var(--cink)!important;padding:12px 18px!important}
+.tab[aria-selected=true]{background:var(--flame)!important}
+.checks{border-radius:0!important;box-shadow:none!important;border:2px solid var(--cink);background:var(--paper)!important}
+.checks b.count{font:800 28px var(--sans)!important;color:var(--cink)!important;text-transform:uppercase}
+.checks label{border-color:var(--cink)!important;border-radius:0!important}
+.how{margin-top:20px}
+</style>
+<!-- Google tag (gtag.js) -->
+<script async src="https://www.googletagmanager.com/gtag/js?id=G-JVTDYG6V1B"></script>
+<script>
+  window.dataLayer = window.dataLayer || [];
+  function gtag(){dataLayer.push(arguments);}
+  gtag('js', new Date());
+  gtag('config', 'G-JVTDYG6V1B');
+</script>
+</head>
+<body>
+<!--series-nav--><style>
+.ham{position:fixed;top:16px;right:16px;z-index:60;width:52px;height:52px;display:grid;place-items:center;background:#16110f;border:2px solid #16110f;border-radius:0;cursor:pointer;padding:0;transition:transform .15s ease,box-shadow .15s ease}
+.ham:hover{transform:translate(-3px,-3px);box-shadow:6px 6px 0 0 #ff4d03}
+.ham:focus-visible,.sclose:focus-visible,.series a:focus-visible{outline:3px solid #991649;outline-offset:3px}
+.ham span,.ham span::before,.ham span::after{display:block;width:24px;height:3px;background:#fffaf2;position:relative}
+.ham span::before,.ham span::after{content:"";position:absolute;left:0}
+.ham span::before{top:-8px}.ham span::after{top:8px}
+.sback{position:fixed;inset:0;z-index:70;background:rgba(22,17,15,.55);opacity:0;visibility:hidden;transition:opacity .3s ease,visibility .3s}
+.series{position:fixed;top:0;right:0;bottom:0;z-index:80;width:min(400px,88vw);background:#fffaf2;color:#16110f;border-left:2px solid #16110f;display:flex;flex-direction:column;padding:22px 26px 28px;overflow-y:auto;transform:translateX(100%);visibility:hidden;transition:transform .35s cubic-bezier(.22,.61,.36,1),visibility .35s;font-family:"MADE Tommy Soft",system-ui,sans-serif}
+body.snav-open .series{transform:none;visibility:visible}
+body.snav-open .sback{opacity:1;visibility:visible}
+body.snav-open{overflow:hidden}
+.shead{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:22px}
+.shead b{font:400 34px/1 "Overshoot",cursive;transform:rotate(-3deg);display:inline-block}
+.sclose{width:44px;height:44px;flex:none;background:#fffaf2;border:2px solid #16110f;cursor:pointer;display:grid;place-items:center;padding:0}
+.sclose svg{width:18px;height:18px;stroke:#16110f;stroke-width:3;stroke-linecap:round;fill:none}
+.sclose:hover{background:#d0cf53}
+.series ul{list-style:none;margin:0;padding:0;display:flex;flex-direction:column}
+.series li{border-top:1px solid #16110f}.series li.sgrp{border:0;padding:22px 0 8px;font:800 11px/1 "MADE Tommy Soft",system-ui,sans-serif;letter-spacing:.16em;text-transform:uppercase;color:#5c514b}.series li.sgrp+li{border-top:1px solid #16110f}.series li:last-child{border-bottom:1px solid #16110f}
+.series a{display:flex;align-items:center;min-height:54px;padding:8px 12px;color:#16110f;text-decoration:none;font:800 14px/1.25 "MADE Tommy Soft",system-ui,sans-serif;letter-spacing:.12em;text-transform:uppercase}
+.series a:hover{background:#ecebbe;color:#16110f}
+.series a[aria-current=page]{background:#ff4d03}
+.series .sfoot{margin-top:auto;padding-top:22px;font:800 11px/1.4 "MADE Tommy Soft",system-ui,sans-serif;letter-spacing:.14em;text-transform:uppercase;color:#5c514b}
+@media(prefers-reduced-motion:reduce){.series,.sback,.ham{transition:none}}
+</style><button class="ham" type="button" aria-label="Open the series menu" aria-expanded="false" aria-controls="snav"><span></span></button><div class="sback" aria-hidden="true"></div><nav class="series" id="snav" aria-label="Create it with Claude series"><div class="shead"><b>create it with claude.</b><button class="sclose" type="button" aria-label="Close the menu"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 4 L16 16M16 4 L4 16"/></svg></button></div><ul><li><a href="/artifacts/create-it-with-claude/">All parts</a></li><li class="sgrp">Beginner</li><li><a href="/artifacts/create-it-with-claude/part-1/">Part 1 · Design system</a></li><li><a href="/artifacts/create-it-with-claude/part-2/">Part 2 · First PDF</a></li><li><a href="/artifacts/create-it-with-claude/part-3/">Part 3 · Revise</a></li><li class="sgrp">Intermediate</li><li><a href="/artifacts/create-it-with-claude/part-4/">Part 4 · Interactive kit</a></li><li><a href="/artifacts/create-it-with-claude/part-5/">Part 5 · Publish</a></li><li><a href="/artifacts/create-it-with-claude/13-styles/">Bonus · 13 styles</a></li><li><a aria-current="page" tabindex="0">Bonus · Level up</a></li></ul></nav><script>{const b=document.querySelector('.ham'),n=document.getElementById('snav'),c=n.querySelector('.sclose'),bk=document.querySelector('.sback');
+const set=o=>{document.body.classList.toggle('snav-open',o);b.setAttribute('aria-expanded',o);n.inert=!o;if(o)setTimeout(()=>(n.querySelector('[aria-current]')||c).focus(),50);else b.focus()};
+n.inert=true;b.onclick=()=>set(true);c.onclick=()=>set(false);bk.onclick=()=>set(false);
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&document.body.classList.contains('snav-open'))set(false)});
+n.addEventListener('keydown',e=>{if(e.key!=='Tab')return;const f=[...n.querySelectorAll('button,a[href],a[aria-current]')];const a=f[0],z=f[f.length-1];if(e.shiftKey&&document.activeElement===a){e.preventDefault();z.focus()}else if(!e.shiftKey&&document.activeElement===z){e.preventDefault();a.focus()}})}</script><!--/series-nav-->
+
+
+
+
+
+
+<header class="top"><div class="wrap">
+  <div class="brandrow">
+    <img class="logo" src="../assets/ci-logo.png" alt="Create it with Claude">
+    <a class="part" href="/artifacts/create-it-with-claude/">Bonus · see all parts</a>
+  </div>
+  
+  
+  
+  
+  
+  
+  
+  <div class="ci-poster b" aria-hidden="true"><div class="ci-wall">Level up</div><div class="ci-sig"><span><svg class="ci-sparks" viewBox="0 0 60 60" aria-hidden="true"><path d="M6 42 L 30 47"/><path d="M14 16 L 34 36"/><path d="M38 4 L 43 32"/></svg>make it clickable.<svg class="ci-bolts" viewBox="0 0 60 60" aria-hidden="true"><path d="M8 6 L 20 22 L 15 23 L 26 36"/><path d="M40 2 L 42 15 L 37 15 L 41 28"/><path d="M2 50 L 18 50 L 14 45 L 30 49"/></svg></span></div><svg class="ci-zig" viewBox="0 0 240 14" preserveAspectRatio="none" aria-hidden="true"><path d="M2 10 L10 3 L18 11 L26 3 L34 11 L42 3 L50 11 L58 3 L66 11 L74 3 L82 11 L90 3 L98 11 L106 3 L114 11 L122 3 L130 11 L138 3 L146 11 L154 3 L162 11 L170 3 L178 11 L186 3 L194 11 L202 3 L210 11 L218 3 L226 11 L238 5"/></svg></div>
+  <div class="hero">
+    <div>
+      <h1>Level up your design into something people can use</h1>
+      <span class="script">make it clickable.</span>
+      <p>You already have the hard part: a PDF, handout, outline or slide deck full of your expertise. Pick what you want your audience to be able to do, fill in a few blanks, and copy one prompt. Claude plans it with you, builds it, then checks its own work. No coding needed.</p>
+      <div class="meta"><span class="lvtag int">Intermediate</span><span>8 product types</span><span>4 finishing prompts</span><span>Tools: Claude</span></div>
+    </div>
+    <div class="how"><div class="ci-stamp" aria-hidden="true"><svg viewBox="0 0 100 100"><path d="M52 4 C 22 3, 4 26, 5 52 C 6 80, 30 97, 54 95 C 80 93, 97 72, 95 46 C 93 22, 72 5, 44 7"/></svg><span>made<br>with<br>claude</span></div>
+      <b>How it works</b>
+      <ol>
+        <li><b>Gather your material and pick a product.</b> A one-page outline is enough. Remove all client names and details first, then fill in the blanks below.</li>
+        <li><b>Start a new Claude chat,</b> attach your document and paste the prompt. Answer Claude's questions and approve the plan; every prompt pauses before it builds.</li>
+        <li><b>Finish</b> with the test, fix, polish and package prompts.</li>
+      </ol>
+    </div>
+  </div>
+</div></header>
+
+
+<main class="wrap">
+  <div class="band"><div class="in">
+  <div class="sec"><span class="num">001.</span><h2>What should your audience be able to do?</h2><p>Pick the one that fits your material best. Not sure? Start with the step-by-step guide.</p></div>
+  <ul class="picker" id="picker"></ul>
+  </div></div>
+  <section class="panel" id="build" aria-live="polite"></section>
+
+  <div class="sec"><span class="num">002.</span><h2>Finish your product</h2><p>Use these in the same chat where you built it. If you start a new chat, attach the latest version and your original material.</p></div>
+  <section class="panel" id="finish"></section>
+
+  <div class="sec"><span class="num">003.</span><h2>Before you sell</h2><p>Claude can make mistakes, and your name is on the product. Do these checks yourself.</p></div>
+  <section class="checks" id="checks"></section>
+</main>
+
+<footer><div class="wrap">Your answers stay in this browser only, so you can come back and copy a prompt again. Want a new look first? <a href="/artifacts/create-it-with-claude/13-styles/">Try the 13 design styles</a>. Ready to put it online? <a href="/artifacts/create-it-with-claude/part-5/">See Part 5</a>.</div></footer>
+<div class="toast" id="toast" role="status"></div>
+
+<script>
+{
+const BUILDS=[
+{id:"guide",n:"Interactive step-by-step guide",want:"Walk your audience through a process, one click at a time",badge:"Easiest first build",
+ what:"A click-through walkthrough: one step per screen, a checkbox for each action, a progress bar and a printable recap. It's what we built in Part 4.",
+ material:"A how-to handout, a checklist, a short process or a simple outline.",
+ example:"\"Set up a homework space that works for your child,\" in six clickable steps.",
+ icon:'<rect x="8" y="10" width="48" height="44" rx="6"/><path d="M16 22h4l3 3 6-6M34 22h14M16 34h4l3 3 6-6M34 34h14M16 46h4M34 46h14"/>'},
+{id:"calculator",n:"Calculator or scoring tool",want:"Help your audience calculate or score something",
+ what:"People type in numbers or pick answers, and get a clear result with the math shown.",
+ material:"A formula, a scoring guide you created, or a worksheet with totals.",
+ example:"A language sample calculator that totals MLU.",
+ icon:'<rect x="14" y="6" width="36" height="52" rx="6"/><rect x="20" y="12" width="24" height="10" rx="2"/><path d="M22 32h2M31 32h2M40 32h2M22 41h2M31 41h2M40 41h2M22 50h2M31 50h2M40 50h2"/>'},
+{id:"quiz",n:"Quiz or decision tree",want:"Help your audience make a decision",
+ what:"A few questions, one per screen, that lead each person to a recommendation and next steps.",
+ material:"A \"which one is right for you\" guide, a comparison chart or a list of if-then advice.",
+ example:"\"Which home practice routine fits our family best?\"",
+ icon:'<rect x="24" y="6" width="16" height="12" rx="3"/><path d="M32 18v8M16 26h32M16 26v8M48 26v8"/><rect x="8" y="34" width="16" height="12" rx="3"/><rect x="40" y="34" width="16" height="12" rx="3"/><path d="M16 46v6M48 46v6"/><circle cx="16" cy="56" r="3"/><circle cx="48" cy="56" r="3"/>'},
+{id:"generator",n:"Fill-in-the-blank generator",want:"Help your audience write something faster",
+ what:"People pick a few options and get finished wording to copy and edit, like a goal or a parent letter.",
+ material:"A template, a phrase bank, sample goals or scripts you've written.",
+ example:"A goal bank that builds a measurable goal from dropdown choices.",
+ icon:'<rect x="8" y="10" width="48" height="12" rx="3"/><path d="M44 14l3 3 3-3"/><rect x="8" y="28" width="48" height="26" rx="4"/><path d="M15 36h26M15 42h34M15 48h18"/><path d="M50 4l1.5 3 3 1.5-3 1.5-1.5 3-1.5-3-3-1.5 3-1.5z"/>'},
+{id:"tracker",n:"Tracker or dashboard",want:"Help your audience track progress or patterns",
+ what:"A quick way to log something every day and see the patterns in simple charts.",
+ material:"A log sheet, a habit chart, a data sheet or a checklist people repeat.",
+ example:"A sensory diet tracker that shows patterns by time of day.",
+ icon:'<path d="M8 8v48h48"/><rect x="16" y="36" width="7" height="16" rx="2"/><rect x="28" y="26" width="7" height="26" rx="2"/><rect x="40" y="16" width="7" height="36" rx="2"/><path d="M14 30l12-10 12 6 14-14"/>'},
+{id:"game",n:"Practice game or digital card deck",want:"Help your audience practice a skill",
+ what:"Shuffled practice cards or a simple game, with levels, encouraging feedback and an end screen.",
+ material:"Word lists, flashcards, practice questions, scenarios or activity cards.",
+ example:"An articulation game sorted by sound and word position.",
+ icon:'<rect x="6" y="14" width="26" height="36" rx="4" transform="rotate(-10 19 32)"/><rect x="28" y="12" width="26" height="36" rx="4" transform="rotate(8 41 30)"/><path d="M38 26l3 6 6 1-4.5 4 1 6-5.5-3-5.5 3 1-6-4.5-4 6-1z"/>'},
+{id:"planner",n:"Planner",want:"Help your audience make a plan",
+ what:"A few setup questions, then suggested activities to add, swap and reorder into a printable plan.",
+ material:"A planning worksheet, a list of activities, sample schedules or a weekly routine.",
+ example:"A session planner that filters activities by skill, age and materials.",
+ icon:'<rect x="8" y="12" width="48" height="44" rx="6"/><path d="M8 24h48M20 6v12M44 6v12"/><rect x="15" y="31" width="9" height="7" rx="1.5"/><rect x="28" y="31" width="9" height="7" rx="1.5"/><rect x="41" y="31" width="9" height="7" rx="1.5"/><rect x="15" y="43" width="9" height="7" rx="1.5"/><path d="M30 46l3 3 5-6"/>'},
+{id:"course",n:"Challenge or mini course",want:"Guide your audience step by step over several days",
+ what:"A short challenge or course people actually finish: one idea and one action per day, plus a checklist.",
+ material:"A how-to guide, a step-by-step process, a workshop outline or a presentation.",
+ example:"\"10 days of language at bath time\" for parents.",
+ icon:'<rect x="8" y="8" width="40" height="30" rx="5"/><path d="M24 17l10 6-10 6z"/><path d="M14 46h36M14 54h28"/><circle cx="52" cy="46" r="2"/><circle cx="46" cy="54" r="2"/>'}
+];
+const FINISH=[
+{id:"test",n:"Test it like a buyer",what:"Claude checks your product the way a skeptical first-time buyer would, then gives you a fix list and a 10-minute checklist."},
+{id:"fix",n:"Fix or change one thing",what:"Describe one problem. Claude finds the cause, makes the smallest fix and leaves everything else alone."},
+{id:"polish",n:"Polish the design",what:"Claude suggests two design directions, then improves the look without touching your content."},
+{id:"package",n:"Package it for buyers",what:"A delivery plan, quick-start guide, confirmation email, FAQ, draft terms and a product description."}
+];
+const CHECKS=["I checked every clinical statement, formula and result.","I own the content or have permission to use it commercially.","It contains no client information and doesn't ask buyers to enter any.","It doesn't copy a published test, its scoring or its norms.","It doesn't diagnose, replace individual care or promise results.","I checked my employer's policies and my profession's licensing and ethics rules.","I opened it on a phone and a computer that I didn't build it on.","Someone in my target audience used it without my help.","I opened the buyer's copy exactly as a buyer will receive it."];
+const SAMPLES={
+guide:{bg:"#ff4d03",h:`<div class="ui w80"><div class="k">Step 2 of 5</div><div class="dots"><i class="on"></i><i class="on"></i><i></i><i></i><i></i></div><div class="h">Hold up two snacks and wait</div><p class="t">Count to five in your head before you help.</p><div class="row end"><span class="o">back</span><span class="b">next</span></div></div>`},
+calculator:{bg:"#cee9f6",h:`<div class="ui w80"><div class="k">MLU calculator</div><div class="fld"><span>Morphemes</span><b>148</b></div><div class="fld"><span>Utterances</span><b>50</b></div><div class="res"><span>MLU</span><strong>2.96</strong></div></div>`},
+quiz:{bg:"#991649",h:`<div class="ui w80"><div class="k">Question 3 of 6</div><div class="h">When does your child talk the most?</div><div class="o blk">At bath time</div><div class="o blk on">In the car</div><div class="o blk">At meals</div></div>`},
+generator:{bg:"#d0cf53",h:`<div class="ui w80"><div class="k">Parent note generator</div><div class="row"><span class="chipx">Child: Mia</span><span class="chipx">Goal: /s/</span></div><div class="out">This week Mia practiced /s/ at the start of words. Try <b>sun</b> and <b>soap</b> at bath time.</div><div class="row end"><span class="b">copy</span></div></div>`},
+tracker:{bg:"#f7b6b5",h:`<div class="ui w80"><div class="k">This week</div><div class="h">12-day practice streak</div><div class="bars"><i style="height:45%"></i><i style="height:70%"></i><i style="height:55%"></i><i style="height:90%"></i><i style="height:65%"></i><i class="hi" style="height:100%"></i><i style="height:30%"></i></div><div class="days"><span>M</span><span>T</span><span>W</span><span>T</span><span>F</span><span>S</span><span>S</span></div></div>`},
+game:{bg:"#cee9f6",h:`<div class="deck"><div class="ui back"></div><div class="ui front"><div class="row sp"><span class="k">Find the sound</span><span class="k">8 / 10</span></div><svg viewBox="0 0 40 40" class="sun" aria-hidden="true"><circle cx="20" cy="20" r="8"/><path d="M20 4v5M20 31v5M4 20h5M31 20h5M8.7 8.7l3.5 3.5M27.8 27.8l3.5 3.5M8.7 31.3l3.5-3.5M27.8 12.2l3.5-3.5"/></svg><div class="word">sun</div><div class="row mid"><span class="o">again</span><span class="b">got it</span></div></div></div>`},
+planner:{bg:"#ff4d03",h:`<div class="ui w86"><div class="k">My practice week</div><div class="wk"><div><span>Mon</span><i class="c1">bath</i><i class="c3">books</i></div><div><span>Tue</span><i class="c2">snack</i></div><div><span>Wed</span><i class="c1">car</i><i class="c2">park</i></div><div><span>Thu</span><i class="c3">books</i></div><div><span>Fri</span><i class="c2">play</i><i class="c1">bath</i></div></div></div>`},
+course:{bg:"#f7b6b5",h:`<div class="ui w80"><div class="k">Day 3 of 7</div><div class="h">Model, wait, respond</div><div class="pbar"><i style="width:43%"></i></div><div class="dl done"><i></i>Day 1: Set up your space</div><div class="dl done"><i></i>Day 2: Follow their lead</div><div class="dl now"><i></i>Day 3: Model, wait, respond</div><div class="dl"><i></i>Day 4: Add one word</div></div>`}
+};
+
+const P={"guide": "Turn the attached material into a simple interactive HTML artifact that walks someone\nthrough a process one step at a time. They should be able to click around, check things\noff and finish feeling like they know what to do. Plan it with me first, then build it.\n\nABOUT MY PRODUCT\n- Product idea: [WHAT THE GUIDE WALKS THEM THROUGH]\n- Who will use it: [YOUR AUDIENCE AND WHERE THEY'LL USE IT]\n- The problem it solves: [WHERE THEY GET STUCK OR OVERWHELMED]\n- What they should have or know at the end: [ONE SPECIFIC RESULT]\n- My profession: [PROFESSION]\n- Time it should take: [MINUTES]\n\nSTEP 1: PLAN, THEN STOP\nRead my material, then show me:\n- Four to eight steps, in order, with a short title for each\n- A table with each step's main point, its one action and what they can click\n- Anything you combined, moved or left out, and why\n- Up to three questions, if anything is missing or unclear\nWait for my approval before you build.\n\nSTEP 2: BUILD\nStart screen:\n- A title, one sentence about the result, the time it takes and a Start button\nEach step, on its own screen:\n- A short title and no more than 60 words of main text\n- One clear action with a checkbox\n- One thing to click that helps them understand, such as a \"Show me an example\" button,\n  a flip card, a tip that opens or a quick question with feedback\n- Safety notes always visible, never hidden behind a click\nMoving around:\n- Back and Next buttons in the same place on every screen\n- A progress bar that says \"Step 2 of 6\"\n- A step menu so they can jump to any step at any time\nFinish screen:\n- A short recap, the actions they checked off and any they skipped\n- One next step\n- Buttons to print a one-page summary and start over\nKeep it simple. Don't add accounts, points, timers, pop-ups or extra features.\n\nSTEP 3: CHECK\nClick through from start to finish. Then test going back, jumping between steps,\nskipping a checkbox, printing and starting over. Confirm that checked items stay\nchecked while moving between steps. List what you tested, what you fixed and anything\nI need to test myself.\n\nHOW TO BUILD IT\n- Make one self-contained HTML file that opens in a web browser, with no login and\n  no outside services.\n- Make it work on phones and computers, with large buttons, readable text, strong\n  contrast and full keyboard use.\n- Keep all step content in one clearly labeled section so I can update it.\n- Style: [BRAND COLORS AND FONTS, OR \"CALM, CLEAN AND FRIENDLY\"]\n\nGROUND RULES\n- Take clinical content only from my material or wording I approve in this chat.\n- If something is missing, ask. Label any wording you suggest \"DRAFT: VERIFY\" and\n  keep it out of the product until I approve it.\n- Never invent statistics, research or citations.\n- Don't copy text or images from other people's products. Flag any you notice in my\n  material.\n- Don't ask for or store names, birth dates or other identifying details.\n- Provide general education. Don't diagnose, replace individual care or promise\n  results.", "calculator": "Turn the attached material into an interactive calculator that my buyers can use in\na web browser. Plan it with me first, then build it.\n\nABOUT MY PRODUCT\n- Product idea: [WHAT IT CALCULATES]\n- Who will use it: [BUYER AND WHERE THEY'LL USE IT]\n- The problem it solves: [WHAT IS SLOW OR CONFUSING NOW]\n- What they should have at the end: [RESULT]\n- My profession: [PROFESSION]\n- The formula or scoring rules: [PASTE THEM, OR \"IN MY DOCUMENT, PAGE X\"]\n- Two examples I worked out by hand: [NUMBERS IN, CORRECT ANSWER OUT]\n\nSTEP 1: PLAN, THEN STOP\nRead my material, then show me:\n- Each number or choice the user enters, with its unit and allowed range\n- Each formula in plain English, and where it appears in my material\n- How rounding, blanks, zeros and impossible entries will be handled\n- What the result will say and what it will not claim\n- Up to five questions, if anything is missing or unclear\nWait for my approval before you build.\n\nSTEP 2: BUILD\nInclude:\n- A one-sentence explanation of what the calculator does\n- Clearly labeled fields with a short example under each one\n- Helpful messages when an entry is missing or doesn't make sense\n- A large, clear result with a plain-language explanation\n- A \"How this was calculated\" section that shows the math\n- Buttons to copy the result, print it and start over\n\nSTEP 3: CHECK\nRun both of my examples and five more, including a blank, a zero and an extreme\nnumber. Show the entries, expected answer and actual answer in a table. Fix anything\nthat doesn't match, then tell me what I should check by hand.\n\nHOW TO BUILD IT\n- Make one self-contained HTML file that opens in a web browser, with no login and\n  no outside services.\n- Make it work on phones and computers, with large buttons, readable text, strong\n  contrast, labeled fields and full keyboard use.\n- Keep formulas and wording in one clearly labeled section so I can update them.\n- Style: [BRAND COLORS AND FONTS, OR \"CALM, CLEAN AND PROFESSIONAL\"]\n\nGROUND RULES\n- Take clinical content only from my material or wording I approve in this chat.\n- If something is missing, ask. Label any wording you suggest \"DRAFT: VERIFY\" and\n  keep it out of the product until I approve it.\n- Never invent formulas, cutoffs, norms, research or citations.\n- Don't copy items, scoring or norms from published tests. Flag any you notice in\n  my material.\n- Don't ask for or store names, birth dates or other identifying details.\n- Support learning and clinical judgment. Don't diagnose or promise results.", "quiz": "Turn the attached material into an interactive quiz that leads each person to a useful\nrecommendation. Plan it with me first, then build it.\n\nABOUT MY PRODUCT\n- Product idea: [THE DECISION IT HELPS WITH]\n- Who will use it: [BUYER AND WHERE THEY'LL USE IT]\n- The problem it solves: [WHY THE DECISION IS HARD]\n- What they should have at the end: [RECOMMENDATION AND NEXT STEP]\n- My profession: [PROFESSION]\n- Possible results: [LIST THEM, OR \"SUGGEST 3 TO 5 FROM MY MATERIAL\"]\n- When someone should contact a professional instead: [LIST THE SITUATIONS]\n\nSTEP 1: PLAN, THEN STOP\nRead my material, then show me:\n- Whether a scored quiz or a branching decision tree fits better, and why\n- Five to eight questions, with the answer choices for each\n- A table showing how each answer affects the result\n- The full text of each result\n- What happens with a tie, mixed answers or \"I'm not sure\"\n- Where the quiz stops and tells the person to contact a professional\n- Up to five questions for me\nWait for my approval before you build.\n\nSTEP 2: BUILD\nInclude:\n- A welcome screen that says who it's for and how long it takes\n- One question per screen, a progress bar and a Back button\n- Plain-language questions that don't hint at a \"right\" answer\n- A result page with the recommendation, why they got it based on their answers,\n  three next steps and when to get professional help\n- Buttons to print the result and retake the quiz\n\nSTEP 3: CHECK\nTest at least one path to every result, plus a tie and an all-\"not sure\" path. Show\nthe answers, expected result and actual result in a table. Confirm every result can\nbe reached and no path gets stuck. Fix any problems you find.\n\nHOW TO BUILD IT\n- Make one self-contained HTML file that opens in a web browser, with no login and\n  no outside services.\n- Make it work on phones and computers, with large buttons, readable text, strong\n  contrast, labeled choices and full keyboard use.\n- Keep questions, scoring and results in one clearly labeled section so I can\n  update them.\n- Style: [BRAND COLORS AND FONTS, OR \"CALM, CLEAN AND PROFESSIONAL\"]\n\nGROUND RULES\n- Take clinical content only from my material or wording I approve in this chat.\n- If something is missing, ask. Label any wording you suggest \"DRAFT: VERIFY\" and\n  keep it out of the product until I approve it.\n- Never invent cutoffs, norms, statistics, research or citations.\n- Don't copy questions or scoring from published tests or screeners. Flag any you\n  notice in my material.\n- Don't ask for or store names, birth dates or other identifying details.\n- Give educational guidance. Don't diagnose, rule out a condition or promise results.", "generator": "Turn the attached material into a generator. The user makes a few choices and gets\nfinished wording they can copy and edit. Plan it with me first, then build it.\n\nABOUT MY PRODUCT\n- Product idea: [WHAT IT WRITES]\n- Who will use it: [BUYER AND WHERE THEY'LL USE IT]\n- The problem it solves: [WHAT TAKES TOO LONG TO WRITE]\n- What they should have at the end: [FINISHED TEXT]\n- My profession: [PROFESSION]\n- Three examples of excellent finished wording: [PASTE THEM]\n- One example of poor wording, and why it's poor: [PASTE IT]\n\nSTEP 1: PLAN, THEN STOP\nRead my material, then show me:\n- The sentence patterns you found, with the changeable parts in [brackets]\n- Every dropdown or field, with its full list of options\n- Which choices should appear only after another choice is made\n- Combinations that would be clinically odd or grammatically wrong, and how you'll\n  prevent them\n- Five sample outputs\n- Up to five questions for me\nWait for my approval before you build.\n\nSTEP 2: BUILD\nInclude:\n- Simple choices in a logical order, with \"Other\" where custom wording makes sense\n- A live preview that updates with each choice\n- An editable result box\n- Buttons to copy, create another version, save to a list for this session and reset\n- An option to copy or print the whole list\n- A \"Surprise me\" or \"Show an example\" button for first-time users\n- A reminder to review and individualize the wording before using it\nThe tool must work from my content and fixed sentence patterns. It should not need an\nAI account or an internet connection.\n\nSTEP 3: CHECK\nGenerate 20 results using varied choices. Look for grammar mistakes, missing words,\nrepeated phrases, vague wording and combinations that don't make sense. Show me the\nfive weakest results and how you fixed them.\n\nHOW TO BUILD IT\n- Make one self-contained HTML file that opens in a web browser, with no login and\n  no outside services.\n- Make it work on phones and computers, with large buttons, readable text, strong\n  contrast, labeled fields and full keyboard use.\n- Keep the options and sentence patterns in one clearly labeled section so I can\n  update them.\n- Style: [BRAND COLORS AND FONTS, OR \"CALM, CLEAN AND PROFESSIONAL\"]\n\nGROUND RULES\n- Take clinical content only from my material or wording I approve in this chat.\n- If something is missing, ask. Label any wording you suggest \"DRAFT: VERIFY\" and\n  keep it out of the product until I approve it.\n- Never invent norms, statistics, research or citations.\n- Don't copy wording from published tests, goal banks or other people's products.\n- Don't ask for or store names, birth dates or other identifying details. Use\n  \"the client\" or \"the student\" in the finished wording.\n- Support clinical judgment. Don't choose treatment for the user.", "tracker": "Turn the attached material into an interactive tracker that makes it quick to record\ninformation and easy to see patterns. Plan it with me first, then build it.\n\nABOUT MY PRODUCT\n- Product idea: [WHAT IT TRACKS]\n- Who will use it: [BUYER AND WHERE THEY'LL USE IT]\n- The problem it solves: [WHAT IS HARD TO REMEMBER OR NOTICE]\n- What they should have at the end: [PATTERN, SUMMARY OR DECISION]\n- My profession: [PROFESSION]\n- How often they'll use it: [SEVERAL TIMES A DAY / DAILY / WEEKLY]\n- The three questions the data should answer: [LIST THEM]\n\nSTEP 1: PLAN, THEN STOP\nRead my material, then show me:\n- The fewest fields needed to answer my three questions\n- The type of each field: tap choice, number, rating, time or short note\n- What you would remove from my original form, and why\n- Which summary or chart answers each question\n- What the tracker will say when there isn't enough data to show a pattern\n- Up to five questions for me\nWait for my approval before you build.\n\nSTEP 2: BUILD\nInclude:\n- A quick-entry screen that takes less than 30 seconds to complete\n- Today's date and time filled in automatically, with the option to change them\n- A history list where entries can be edited or deleted\n- A summary page with simple charts and a plain-language description of each one\n- Filters for the last 7 days, last 30 days and all entries\n- A printable summary\n- Sample data that users can view and clear with one button\nFor saving:\n- Save entries only in the user's own browser.\n- Explain on screen that entries stay on that device and can be lost if browser data\n  is cleared.\n- Add buttons to download a backup, restore a backup and export a spreadsheet file.\n- If saving isn't available, show a message instead of failing silently.\n\nSTEP 3: CHECK\nTest adding, editing, deleting, filtering, closing and reopening, backing up and\nrestoring. Compare the chart totals with a hand count of the sample data. Show the\nresults in a table and tell me anything you couldn't test.\n\nHOW TO BUILD IT\n- Make one self-contained HTML file that opens in a web browser, with no login and\n  no outside services.\n- Make it work on phones and computers, with large buttons, readable text, strong\n  contrast, labeled fields and full keyboard use. Don't rely on color alone in charts.\n- Keep field names, choices and wording in one clearly labeled section so I can\n  update them.\n- Style: [BRAND COLORS AND FONTS, OR \"CALM, CLEAN AND PROFESSIONAL\"]\n\nGROUND RULES\n- Take clinical content only from my material or wording I approve in this chat.\n- If something is missing, ask. Label any wording you suggest \"DRAFT: VERIFY\" and\n  keep it out of the product until I approve it.\n- Never invent targets, norms, statistics, research or citations.\n- Don't copy other people's copyrighted forms. Flag any you notice in my material.\n- Don't ask for names, birth dates or other identifying details. Next to note fields,\n  remind users not to enter them.\n- Describe patterns without claiming what caused them. Don't diagnose.", "game": "Turn the attached material into an interactive practice game or digital card deck.\nPlan it with me first, then build it.\n\nABOUT MY PRODUCT\n- Product idea: [WHAT PEOPLE WILL PRACTICE]\n- Who will use it: [AGE, ABILITY AND WHO IS HELPING THEM]\n- The problem it solves: [WHY PRACTICE IS HARD OR BORING NOW]\n- What they should have at the end: [SKILL PRACTICED]\n- My profession: [PROFESSION]\n- Length of one session: [MINUTES]\n- Levels or categories: [LIST THEM]\n- How a correct response is decided: [AUTOMATICALLY / BY AN ADULT / NO SCORING]\n\nSTEP 1: PLAN, THEN STOP\nRead my material, then show me:\n- Three original game ideas that fit the skill, and which one you recommend\n- How one round works, step by step\n- A table of all the practice items, sorted by category and level\n- Items that are duplicated, unclear, too hard or in the wrong category\n- What happens after a correct response, a miss and a skipped item\n- Up to five questions for me\nWait for my approval before you build.\n\nSTEP 2: BUILD\nInclude:\n- A setup screen to choose the category, level and number of items\n- Directions short enough to read aloud in 15 seconds\n- Shuffled items with no repeats until the set is finished\n- Encouraging feedback that never shames the player\n- Controls for an adult to mark responses, if scoring is needed\n- An end screen with what was practiced and a \"Practice missed items\" button\n- Settings to turn off sound, motion and timers, with the timer off by default\n- A simple card view that can also be printed\nUse simple original shapes or text. Don't use known characters, brands or copied art.\n\nSTEP 3: CHECK\nPlay through every category and level. Test one item, all items, skipped items, all\ncorrect and all missed. Show the results in a table. Confirm that every practice item\nfrom my approved list appears and is spelled correctly.\n\nHOW TO BUILD IT\n- Make one self-contained HTML file that opens in a web browser, with no login and\n  no outside services.\n- Make it work on phones, tablets and computers, with large buttons, readable text,\n  strong contrast and full keyboard use.\n- Keep practice items and wording in one clearly labeled section so I can add more.\n- Style: [BRAND COLORS AND FONTS, OR \"CHEERFUL, SIMPLE AND UNCLUTTERED\"]\n\nGROUND RULES\n- Take clinical content only from my material or wording I approve in this chat.\n- If something is missing, ask. Label any items you suggest \"DRAFT: VERIFY\" and\n  keep them out of the product until I approve them.\n- Never invent norms, statistics, research or citations.\n- Don't copy items from published tests or other people's products. Flag any you\n  notice in my material.\n- Don't ask for or store names, birth dates or other identifying details.\n- Present it as practice. Don't diagnose or promise results.", "planner": "Turn the attached material into an interactive planner that helps someone go from a\nblank page to a finished plan. Plan it with me first, then build it.\n\nABOUT MY PRODUCT\n- Product idea: [WHAT IT PLANS]\n- Who will use it: [BUYER AND WHERE THEY'LL USE IT]\n- The problem it solves: [WHAT MAKES PLANNING SLOW OR STRESSFUL]\n- What they should have at the end: [FINISHED PLAN]\n- My profession: [PROFESSION]\n- Planning period: [ONE SESSION / DAY / WEEK / MONTH]\n- What limits their choices: [TIME, SPACE, MATERIALS, AGE, SKILL]\n- What makes a good plan: [YOUR RULES]\n\nSTEP 1: PLAN, THEN STOP\nRead my material, then show me:\n- The steps from opening the planner to having a finished plan\n- The questions the planner asks first\n- A table of every activity or item, with the details needed to filter it\n- The rules for suggesting items, in plain English\n- Missing details that would make suggestions unreliable\n- One complete sample plan\n- Up to five questions for me\nWait for my approval before you build.\n\nSTEP 2: BUILD\nInclude:\n- A short setup with only the questions that change the plan\n- Suggested items, with a one-line reason each one fits\n- Buttons to add, remove, swap and reorder items, without requiring drag and drop\n- A running total of time, with a notice when the plan runs over\n- Space to add the user's own items and notes\n- A materials list created from the finished plan\n- A clean one-page print view\n- A way to save plans in the user's own browser, plus download and restore a backup\n- An on-screen explanation that saved plans stay on that device and can be lost if\n  browser data is cleared\n- A finished sample plan that users can open and change\n\nSTEP 3: CHECK\nCreate five plans for very different situations, including one with very little time\nand one where few items match. Confirm that filters, totals, saving, the materials\nlist and print view work. Show the results in a table and fix any problems.\n\nHOW TO BUILD IT\n- Make one self-contained HTML file that opens in a web browser, with no login and\n  no outside services.\n- Make it work on phones and computers, with large buttons, readable text, strong\n  contrast, labeled fields and full keyboard use.\n- Keep items, filters and wording in one clearly labeled section so I can update them.\n- Style: [BRAND COLORS AND FONTS, OR \"CALM, CLEAN AND PROFESSIONAL\"]\n\nGROUND RULES\n- Take clinical content only from my material or wording I approve in this chat.\n- If something is missing, ask. Label any wording you suggest \"DRAFT: VERIFY\" and\n  keep it out of the product until I approve it.\n- Never invent dosages, frequencies, norms, research or citations.\n- Don't copy activities or forms from other people's products. Flag any you notice\n  in my material.\n- Don't ask for names, birth dates or other identifying details. Next to note fields,\n  remind users not to enter them.\n- Support the user's judgment. Don't prescribe treatment or promise results.", "course": "Turn the attached material into a short challenge or mini course that people will\nfinish. Plan it with me first, then write everything I need to deliver it.\n\nABOUT MY PRODUCT\n- Product idea: [TOPIC]\n- Who will use it: [BUYER AND WHAT THEIR DAY LOOKS LIKE]\n- The problem it solves: [WHERE THEY GET STUCK]\n- What they should be able to do at the end: [ONE SPECIFIC RESULT]\n- My profession: [PROFESSION]\n- Length: [NUMBER] days or lessons, [MINUTES] minutes each\n- Format: [EMAIL / AUDIO / VIDEO / WRITTEN LESSONS]\n- My voice: [PASTE A PARAGRAPH YOU WROTE, OR DESCRIBE IT]\n\nSTEP 1: PLAN, THEN STOP\nRead my material, then show me:\n- The single result this product leads to\n- A table with one row per day or lesson: its one idea, one action, time needed and\n  the small win the person will notice\n- What you left out of my material, and why\n- Where people are most likely to quit, and how the plan helps them continue\n- Whether the number of days or lessons is right\n- Up to five questions for me\nWait for my approval before you write.\n\nSTEP 2: WRITE A SAMPLE, THEN STOP\nWrite the welcome message and the first lesson. Ask me what sounds wrong, too long or\nunlike me. Use my corrections for everything that follows.\n\nSTEP 3: WRITE THE REST\nFor each day or lesson, include:\n- A title that names the benefit\n- An opening that connects to a real moment in the person's day\n- One idea, explained simply\n- One example\n- One action, with exact steps\n- An easier version for a hard day\n- A one-line reminder of what comes next\nMatch the format:\n- Email: add a subject line and preview text.\n- Audio: write a word-for-word script with natural pauses and an estimated length.\n- Video: write the script and describe what to show on screen.\n- Written lessons: add a check-for-understanding question.\nThen write a one-page printable checklist, a \"catch up\" message for people who fall\nbehind and a final message that celebrates progress and suggests a next step.\n\nSTEP 4: CHECK\nMake a table showing the length of each lesson, the action and where its main idea\nappears in my material. Flag any lesson that has more than one main idea, takes\nlonger than planned or repeats another lesson.\n\nGROUND RULES\n- Take clinical content only from my material or wording I approve in this chat.\n- If something is missing, ask. Label any wording you suggest \"DRAFT: VERIFY.\"\n- Never invent client stories, testimonials, statistics, research or citations.\n- Don't copy other people's lessons, books or scripts.\n- Avoid guilt, pressure and false urgency.\n- Teach general information. Don't diagnose, replace individual care or promise\n  results. Say when someone should contact a professional.\n- Deliver everything in an organized document I can edit.", "test": "Test the product we just built as if you were a skeptical first-time buyer. Compare it\nwith my original material and the plan I approved.\n\nMY BUYER: [WHO THEY ARE, THEIR DEVICE AND THEIR COMFORT WITH TECHNOLOGY]\n\nCheck these areas:\n1. First impression: Can they tell what it does and how to start within ten seconds?\n2. Accuracy: Does every fact, formula, result and instruction match my material?\n3. Function: Does every button, choice, path and print option work?\n4. Unusual use: What happens with blanks, odd entries, the Back button or a refresh?\n5. Clarity: Which words would confuse this buyer?\n6. Accessibility: Is it usable on a small screen, with a keyboard, with larger text and\n   without relying on color?\n7. Safety: Does anything collect private details, sound like a diagnosis, promise a\n   result or appear to copy a published test?\n\nGive me a table with the problem, where it happens, why it matters, the fix and its\npriority: must fix, should fix or nice to have.\n\nSay which checks you ran and which ones you could only review by reading. Don't claim\nyou tested something if you didn't. Finish with a ten-minute checklist I can follow on\nmy own phone and computer.\n\nWait for my approval before you change anything.", "fix": "Make one change to the product.\n\n- What I did: [THE STEPS YOU TOOK]\n- What happened: [WHAT YOU SAW, WITH A SCREENSHOT IF POSSIBLE]\n- What I want instead: [WHAT SHOULD HAPPEN]\n- My device and browser: [SUCH AS IPHONE AND SAFARI]\n\nFirst, tell me the likely cause in plain English. Then make the smallest change that\nfixes it. Leave everything else the same, including my wording, design and formulas.\n\nAfterward, test this feature and anything connected to it. Give me the complete updated\nproduct, a one-sentence summary of what changed and the exact steps to check it myself.", "polish": "Improve the product's design without changing its content, formulas or features.\n\n- My brand colors: [COLOR CODES, OR \"SUGGEST A PALETTE\"]\n- My fonts: [NAMES, OR \"SUGGEST SOMETHING EASY TO READ\"]\n- Three words for how it should feel: [WORDS]\n- What I like, and why: [ATTACH A SCREENSHOT OR DESCRIBE IT]\n- What I don't want: [SUCH AS \"CLUTTERED\" OR \"TOO CHILDISH\"]\n\nBefore changing anything, name the five design problems that matter most to my buyer.\nLook at what stands out first, spacing, text size, button clarity, consistency and how\nit looks on a phone.\n\nThen describe two different design directions in three sentences each, and recommend\none. Wait for me to choose.\n\nWhen you make the change:\n- Make the main action on each screen obvious.\n- Use no more than two fonts and a small, consistent set of colors.\n- Keep body text at least 16 pixels and use strong contrast.\n- Use any example I shared as inspiration only. Don't copy its layout, logo or artwork.\n- Style the print view as carefully as the screen.\n\nRecheck every feature when you're done, and tell me if anything behaves differently.", "package": "The product is tested and ready. Create everything I need to deliver it to buyers.\n\n- Product name: [NAME, OR \"SUGGEST FIVE\"]\n- Who it's for: [BUYER]\n- Price: [PRICE, OR \"NOT DECIDED\"]\n- Where I'll sell it: [PLATFORM]\n- How they'll get it: [DOWNLOAD / WEB LINK / NOT SURE]\n- What buyers may do with it: [PERSONAL USE / USE WITH CLIENTS / OTHER]\n- Support email: [EMAIL]\n\nCreate:\n1. A recommendation for delivering it as a download or web link. Compare how each one\n   works on phones, how I'd update it and how easily it could be shared. Check my\n   platform's current rules, or tell me what I need to check.\n2. A one-page quick-start guide: how to open it, the first three steps, how saving\n   works and where to get help.\n3. A purchase confirmation email with one clear next step.\n4. Five common support questions with friendly answers.\n5. Plain-language terms of use and an educational-use note, labeled as drafts for me to\n   have reviewed.\n6. A short product description covering who it's for, the problem, what they can do\n   with it, what's included, what device or account they need and what it doesn't do.\n7. A version number and a simple list for tracking future updates.\n\nBase every claim on what the product does now. Don't invent testimonials, results,\nscarcity or credentials. Use plain, warm language without hype."};
+
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const TOK=/\[[^\]a-z\n]+\]/g;
+const STYLE_FILL="My brand colors and fonts from my design system (I've attached it)";
+const KV="ds-levelup-v1",KC="ds-levelup-checks";
+let vals={},done=new Set();
+try{vals=JSON.parse(localStorage.getItem(KV)||"{}");done=new Set(JSON.parse(localStorage.getItem(KC)||"[]"))}catch(e){}
+const save=()=>{try{localStorage.setItem(KV,JSON.stringify(vals));localStorage.setItem(KC,JSON.stringify([...done]))}catch(e){}};
+const nice=t=>{t=t.slice(1,-1).toLowerCase().replace(/\bi\b/g,"I");return t.charAt(0).toUpperCase()+t.slice(1)};
+function fields(text){
+  const out=[],seen=new Set();
+  text.split("\n").forEach(line=>{
+    const toks=line.match(TOK);if(!toks)return;
+    const lm=line.match(/^\s*-?\s*([^:\[]+):\s*\[/);
+    toks.forEach((t,i)=>{if(seen.has(t))return;seen.add(t);
+      let label=(i===0&&lm)?lm[1].trim():nice(t);
+      if(label==="MY BUYER")label="My buyer";
+      out.push({t,label,hint:nice(t),long:/PASTE|EXAMPLES|LIST THEM|DESCRIBE|STEPS YOU TOOK|WHAT YOU SAW/.test(t)||/examples|rules|voice/i.test(label)});
+    })});
+  return out;
+}
+function fill(text,html){
+  let out="",last=0;
+  text.replace(TOK,(m,off)=>{const raw=text.slice(last,off);out+=html?esc(raw):raw;
+    const v=(vals[m]||"").trim();
+    out+=v?(html?`<span class="fill">${esc(v)}</span>`:v):(html?`<mark>${esc(m)}</mark>`:m);last=off+m.length;return m});
+  const tail=text.slice(last);return out+(html?esc(tail):tail);
+}
+function builder(id,where){
+  const text=P[id],fs=fields(text);
+  const form=fs.map((f,i)=>`<div class="field"><label for="f-${where}-${i}">${esc(f.label)}</label>${f.long?`<textarea id="f-${where}-${i}" data-t="${esc(f.t)}" placeholder="${esc(f.hint)}">${esc(vals[f.t]||"")}</textarea>`:`<input id="f-${where}-${i}" data-t="${esc(f.t)}" placeholder="${esc(f.hint)}" value="${esc(vals[f.t]||"")}">`}${f.t.startsWith("[BRAND COLORS")?`<button class="chip" data-style="${esc(f.t)}">use my design system</button>`:""}</div>`).join("");
+  return {form,prompt:`<div class="prompt" id="pr-${where}" tabindex="0">${fill(text,true)}</div>`};
+}
+function leftCount(id){const n=(fill(P[id],false).match(TOK)||[]).filter(t=>t!=="[brackets]").length;return n}
+const leftTxt=id=>{const n=leftCount(id);return n?`${n} blank${n>1?"s":""} left. You can leave some for Claude to ask about, or fill them in the chat.`:"All filled in. Ready to copy."};
+/* picker + build panel */
+const picker=document.getElementById("picker"),build=document.getElementById("build");
+let cur=0,fin=0;
+const thumb=id=>`<span class="thumb" style="background:${SAMPLES[id].bg}" aria-hidden="true"><span class="smp">${SAMPLES[id].h}</span></span>`;
+picker.innerHTML=BUILDS.map((b,i)=>`<li><button class="pick" data-i="${i}">${b.badge?`<span class="badge">${b.badge}</span>`:""}${thumb(b.id)}<span class="meta2"><span class="w">${esc(b.want)}</span><b>${esc(b.n)}</b><span class="go">See the Prompt</span></span></button></li>`).join("");
+function showBuild(i,scroll){
+  cur=i;const b=BUILDS[i],x=builder(b.id,"b");
+  picker.querySelectorAll(".pick").forEach((p,j)=>p.setAttribute("aria-pressed",j===i));
+  build.innerHTML=`<div class="ptop"><div class="info">
+    ${thumb(b.id)}
+    <div class="eyebrow">${esc(b.want)}</div><h3>${esc(b.n)}</h3><p>${esc(b.what)}</p>
+    <dl><div><dt>Best starting material</dt><dd>${esc(b.material)}</dd></div><div><dt>Example</dt><dd>${esc(b.example)}</dd></div></dl>
+    <ul class="flow"><li><b>Plan</b>Claude reads your material, shows you its plan and asks questions. Then it stops.</li><li><b>Build</b>Once you approve, it builds the product${b.id==="course"?" content":""}.</li><li><b>Check</b>It tests its own work and tells you what to check yourself.</li></ul>
+  </div><div class="form"><h4>Fill in the blanks</h4><p class="sub">Specific answers get you a better first version. Your answers fill the prompt below as you type.</p>
+    <details class="ex"><summary>See a filled-in example</summary><pre>- Product idea: An activity picker for early language practice at home
+- Who will use it: Parents of toddlers, usually on a phone, with one hand free
+- The problem it solves: They want to help but can't think of what to do in the moment
+- What they should have at the end: Three activities that fit their routine and time
+- My profession: Speech-language pathologist</pre></details>
+    ${x.form}</div></div>
+  <div class="promptwrap"><h4>Your prompt</h4><p class="left" id="left-b">${leftTxt(b.id)}</p>${x.prompt}
+    <div class="row"><button class="btn pri" data-copy="${b.id}">Copy the Prompt</button><button class="btn out" data-clear="${b.id}">Clear My Answers</button></div>
+    <p class="tip"><b>Next:</b> open a new chat in Claude (a regular chat, like in Part 4), attach your PDF or document, paste the prompt and send. Answer Claude's questions, then approve the plan.</p></div>`;
+  if(location.hash!=="#"+b.id)history.replaceState(null,"","#"+b.id);
+  if(scroll)build.scrollIntoView({behavior:matchMedia("(prefers-reduced-motion: reduce)").matches?"auto":"smooth"});
+}
+/* finish panel */
+const finish=document.getElementById("finish");
+function showFinish(i){
+  fin=i;const f=FINISH[i],x=builder(f.id,"f");
+  finish.innerHTML=`<div class="fintop"><div class="tabs" role="tablist">${FINISH.map((g,j)=>`<button class="tab" role="tab" aria-selected="${j===i}" data-f="${j}">${esc(g.n)}</button>`).join("")}</div><p>${esc(f.what)}</p></div>
+  <div class="ptop"><div class="form">${x.form}</div><div class="promptwrap" style="border-top:0"><h4>Your prompt</h4><p class="left" id="left-f">${leftTxt(f.id)}</p>${x.prompt}
+  <div class="row"><button class="btn pri" data-copy="${f.id}">Copy the Prompt</button></div></div></div>`;
+}
+/* shared events */
+function onInput(e){const t=e.target.dataset.t;if(!t)return;vals[t]=e.target.value;save();
+  const scope=e.target.closest("#build")?["b",BUILDS[cur].id]:["f",FINISH[fin].id];
+  document.getElementById("pr-"+scope[0]).innerHTML=fill(P[scope[1]],true);document.getElementById("left-"+scope[0]).textContent=leftTxt(scope[1]);}
+const toast=m=>{const t=document.getElementById("toast");t.textContent=m;t.classList.add("on");clearTimeout(toast.h);toast.h=setTimeout(()=>t.classList.remove("on"),1600)};
+async function copy(txt,msg){try{await navigator.clipboard.writeText(txt);toast(msg)}catch(e){toast("Couldn't copy. Select the text instead.")}}
+function onClick(e){
+  const c=e.target.closest("[data-copy]");if(c){copy(fill(P[c.dataset.copy],false),"Prompt copied");return}
+  const s=e.target.closest("[data-style]");if(s){const inp=s.parentNode.querySelector("[data-t]");inp.value=STYLE_FILL;inp.dispatchEvent(new Event("input",{bubbles:true}));return}
+  const cl=e.target.closest("[data-clear]");if(cl){fields(P[cl.dataset.clear]).forEach(f=>{if(f.t!=="[PROFESSION]")delete vals[f.t]});save();showBuild(cur);toast("Cleared");return}
+  const tb=e.target.closest("[data-f]");if(tb){showFinish(+tb.dataset.f);return}
+}
+[build,finish].forEach(el=>{el.addEventListener("input",onInput);el.addEventListener("click",onClick)});
+picker.addEventListener("click",e=>{const b=e.target.closest("[data-i]");if(b)showBuild(+b.dataset.i,true)});
+/* checklist */
+const checks=document.getElementById("checks");
+function renderChecks(){const n=CHECKS.filter((c,i)=>done.has(i)).length;
+  checks.innerHTML=`<p><b class="count">${n} of ${CHECKS.length} checked</b></p><div class="bar"><i style="width:${n/CHECKS.length*100}%"></i></div>${CHECKS.map((c,i)=>`<label><input type="checkbox" data-c="${i}" ${done.has(i)?"checked":""}><span>${esc(c)}</span></label>`).join("")}`}
+checks.addEventListener("change",e=>{const i=+e.target.dataset.c;e.target.checked?done.add(i):done.delete(i);save();renderChecks();checks.querySelector(`[data-c="${i}"]`).focus()});
+const h=BUILDS.findIndex(b=>"#"+b.id===location.hash);
+showBuild(h<0?0:h,false);showFinish(0);renderChecks();
+}
+</script>
+</body>
+</html>
