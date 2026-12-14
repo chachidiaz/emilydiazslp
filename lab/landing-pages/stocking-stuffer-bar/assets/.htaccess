@@ -1,0 +1,6 @@
+# Let pages on other domains (e.g. emilydiazslp.com) load the bar's fonts and images.
+<IfModule mod_headers.c>
+  <FilesMatch "\.(otf|png)$">
+    Header set Access-Control-Allow-Origin "*"
+  </FilesMatch>
+</IfModule>
