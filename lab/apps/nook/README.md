@@ -1,0 +1,90 @@
+# Nook
+
+Tasks, docs and a morning briefing for Chachi and Emily, with Nook Bot connected over MCP.
+Four spaces (Marketing Hub, Client Hub, Business Operations, Apps & Website), each with lists of
+tasks you can see as a list, a gallery or a Kanban board.
+
+App: `/apps/nook/` · MCP: `/apps/nook/mcp` · API: `/apps/nook/api/…` (fallback: `api.php?route=…`)
+
+## Screens
+
+- **Home**: greeting and clock, revenue (Stripe), new subscribers (Flodesk) and new followers
+  (Instagram) for 7 days, 30 days or month to date, tasks for today (you, the other person, or
+  everyone), At a glance tiles (add any saved view as a tile), New Braunfels weather and a daily quote.
+  The right panel lists what's coming up this week and the saved views pinned to Home.
+- **Everything**: every task from every space. Saved views as tabs, a filter row (name, who, space,
+  status, due, priority, group), sortable columns, and the same list, gallery and Kanban views.
+- **Spaces and lists**: a space shows its lists (grouped by folder) and docs. A list opens as a list,
+  gallery or Kanban. Drag cards between columns, or use a card's "…" button to change status from
+  the keyboard.
+- **Task details**: opens in the right panel, or as a full page with the expand button. Status,
+  priority, assignee, due date, list, platform, estimated hours, tags, linked doc, cover picture,
+  custom fields, subtasks, activity and comments. New tasks start here as a draft.
+- **Docs**: a team wiki plus docs for each space. Type `/` for blocks (heading, to-do, bulleted list,
+  callout, divider, link a task), or Markdown shortcuts (`# `, `- `, `[] `, `> `, `---`). Saves as you type.
+- **Settings & API**: who you are (Chachi or Emily), the Nook Bot key and connection steps, and keys
+  for Stripe, Flodesk and Instagram.
+
+## Signing in
+
+Nook uses the lab login (the same password as the dashboard). After logging in you pick Chachi or
+Emily; "switch account" in the sidebar swaps between them. Comments and changes are signed with
+that name. Anything done with the API key shows up as **Nook Bot**.
+
+## Connecting Nook Bot (Claude, Nova)
+
+1. Settings & API → Make a key. Copy it; it's only shown once.
+2. In Claude: Customize → Connectors → Add custom connector. URL `https://lab.emilydiazslp.com/apps/nook/mcp`,
+   no sign in, request header `x-api-key: <your key>`.
+3. Ask "What's on my plate in Nook today?"
+
+MCP tools: `nook_overview`, `list_spaces`, `find_tasks`, `get_task`, `create_task`, `update_task`,
+`complete_task`, `comment_on_task`, `add_subtask`, `check_subtask`, `delete_task`, `list_docs`,
+`read_doc`, `create_doc`, `edit_doc`, `create_list`.
+
+## HTTP API
+
+Send the key as `X-Api-Key: …` or `Authorization: Bearer …`. JSON in, JSON out; errors come back
+as `{"error": "…"}`. Hosts that block PATCH, PUT or DELETE: send POST with `X-HTTP-Method-Override`.
+
+```
+GET    /api/overview                    today, open counts, overdue, due today, Nook Bot's tasks
+GET    /api/spaces                      spaces with their lists
+POST   /api/lists                       {space, name, folder?, note?}
+PATCH  /api/lists/:id                   {name?, folder?, note?, doc_id?, archived?}
+GET    /api/tasks?status=&list=&space=&who=&priority=&due=&q=&tag=
+POST   /api/tasks                       {title, list|list_id, status?, priority?, assignee?, due?, tags?, …}
+GET    /api/tasks/:id                   one task with subtasks and activity
+PATCH  /api/tasks/:id                   any task field
+DELETE /api/tasks/:id
+POST   /api/tasks/:id/subtasks          {title}
+PATCH  /api/subtasks/:id                {title?, done?, delete?}
+POST   /api/tasks/:id/comments          {text}
+GET    /api/docs · POST /api/docs       {title, space?, text? | blocks?}
+GET    /api/docs/:id · PATCH /api/docs/:id {title?, text? | blocks? | append_text?} · DELETE /api/docs/:id
+GET    /api/views · POST /api/views     {id?, name?, filters?, pinned?, delete?}
+GET    /api/home?range=7|30|mtd         stats cards, weather, quote
+GET    /api/notifications
+```
+
+Docs as plain text use `# heading`, `- bullet`, `[ ] to-do` / `[x] done`, `> callout` and `---`.
+
+## Home's numbers
+
+- **Stripe**: a restricted key with read access to charges. Revenue is succeeded charges minus refunds.
+- **Flodesk**: an API key (Flodesk → Integrations → API keys). Counts new subscribers.
+- **Instagram**: a long-lived Instagram Graph API token and the Instagram business account ID.
+- Weather (Open-Meteo) and the quote (ZenQuotes) need no key. Numbers are cached for 30 minutes;
+  "Refresh now" on a card fetches them again.
+
+Keys are stored on the server in `data/nook.sqlite` and never sent back to the browser.
+
+## Files
+
+- `index.php` page shell and lab login · `app.js`, `app.css`, `tokens.css` the screens
+- `api.php` HTTP API · `mcp.php` MCP server · `lib/core.php` data · `lib/stats.php` Stripe, Flodesk,
+  Instagram, weather, quote
+- `data/` SQLite database (not in git, not reachable from the web) · `uploads/` task cover pictures
+
+The design follows the Nook hand-off (Radley and Bricolage Grotesque, maroon, coral, butter and sage),
+not the general Emily Diaz SLP palette.

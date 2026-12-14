@@ -23,6 +23,7 @@ const LAB_APPS = [
     'content-studio' => ['Content studio', 'Ideas, reports and draft posts from the bots, ready for you to approve, revise or sign off.', 'message'],
     'links' => ['Links', 'Short links and redirects, e.g. send an old page to a new address, with click counts.', 'link'],
     'carousel-maker' => ['Carousel designer', 'Design Six Figure SLP carousels for Instagram and download the slides.', 'images'],
+    'nook' => ['Nook', 'Tasks, docs and a morning briefing for Chachi and Emily, with Nook Bot connected over MCP.', 'columns'],
 ];
 
 // A dashboard screen's address. '' is the dashboard itself.

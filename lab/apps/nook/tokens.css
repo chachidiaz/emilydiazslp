@@ -1,0 +1,51 @@
+/* Nook design tokens. Every color, font, radius and shadow lives here, so a palette change is one file.
+   Values come from the Nook hand-off ("Design tokens"). */
+:root {
+  /* brand */
+  --maroon: #662A45;
+  --mauve: #A55A6B;
+  --coral: #F48E70;
+  --tan: #E0A97C;
+  --butter: #FDD9A0;
+  --sage: #8E8F82;
+  --sage-dark: #7C7D70;
+
+  /* tints */
+  --coral-tint: #FCE3D9;
+  --butter-tint: #FEEBCB;
+  --sage-tint: #E6E7DF;
+  --mauve-tint: #F3E1E5;
+
+  /* text and neutrals */
+  --ink: #2E1A28;
+  --muted: #76616E;
+  --beige-text: #7E715F;
+  --beige-line: #ADA190;
+  --line: #E4E0E3;
+  --neutral: #F8F1E9;
+  --cream: #FDF5E9;
+  --white: #FFFFFF;
+
+  /* sidebar */
+  --sidebar-bg: linear-gradient(180deg, #74344F 0%, #662A45 48%, #56223A 100%);
+  --sidebar-text: #FFFFFF;
+  --sidebar-muted: #EBD3DD;
+
+  /* stat card themes */
+  --card-maroon: linear-gradient(160deg, #7A3554 0%, #662A45 60%, #56223A 100%);
+  --card-butter: linear-gradient(160deg, #FDD9A0 0%, #E0A97C 100%);
+  --card-mauve: linear-gradient(160deg, #B0687A 0%, #A55A6B 55%, #8E4A5B 100%);
+
+  /* type */
+  --font-serif: 'Radley', Georgia, serif;
+  --font-sans: 'Bricolage Grotesque', system-ui, sans-serif;
+
+  /* shape */
+  --r-pill: 999px;
+  --r-control: 13px;
+  --r-card: 16px;
+  --r-column: 21px;
+  --shadow-float: 0 10px 30px rgba(46, 26, 40, .07);
+  --shadow-pop: 0 18px 50px rgba(46, 26, 40, .16);
+  --focus: 2px solid #2E1A28;
+}
