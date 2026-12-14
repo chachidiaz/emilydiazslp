@@ -9,7 +9,7 @@ declare(strict_types=1);
 require_once __DIR__ . '/core.php';
 
 const NK_INTEGRATIONS = [
-    'stripe' => ['name' => 'Stripe', 'fields' => ['stripe_key' => 'Secret or restricted key (rk_live_… with read access to charges)', 'stripe_account' => 'Account IDs (acct_…), with an organization key: list every account to add up, separated by commas']],
+    'stripe' => ['name' => 'Stripe', 'fields' => ['stripe_key' => 'Organization key (sk_org_…), or a restricted key (rk_live_…) with read access to charges', 'stripe_account' => 'Account IDs (acct_…), with an organization key: list every account to add up, separated by commas', 'stripe_extra_keys' => 'Extra keys for accounts the organization key can’t read (rk_live_… made inside each account), separated by commas']],
     'flodesk' => ['name' => 'Flodesk', 'fields' => ['flodesk_key' => 'API key (Flodesk → Integrations → API keys)']],
     'instagram' => ['name' => 'Instagram', 'fields' => ['ig_token' => 'Long-lived access token (Instagram Graph API)', 'ig_user_id' => 'Instagram business account ID']],
 ];
@@ -70,7 +70,7 @@ function nk_daily(array $points, DateTimeImmutable $start, int $days): array
 }
 
 // Fields a connection works without (Stripe's account ID is only for organization keys).
-const NK_OPTIONAL_FIELDS = ['stripe_account'];
+const NK_OPTIONAL_FIELDS = ['stripe_account', 'stripe_extra_keys'];
 // Shown as typed in Settings rather than masked: IDs, not secrets.
 const NK_PLAIN_FIELDS = ['ig_user_id', 'stripe_account'];
 
@@ -86,7 +86,7 @@ function nk_stripe_accounts(string $list): array
 }
 
 // Revenue for one Stripe account (or the key's own account when $account is '').
-function nk_stripe_one(string $key, array $r, string $account): array
+function nk_stripe_one(string $key, array $r, string $account, bool $named = false): array
 {
     $headers = ['Authorization: Bearer ' . $key, 'Stripe-Version: ' . NK_STRIPE_VERSION];
     if ($account !== '') {
@@ -110,7 +110,7 @@ function nk_stripe_one(string $key, array $r, string $account): array
         return $out;
     };
     $name = '';
-    if ($account !== '') {
+    if ($account !== '' || $named) {
         try { // The account's name for the breakdown; a key without account access just shows the ID.
             $a = nk_http('https://api.stripe.com/v1/account', $headers);
             $name = (string) ($a['settings']['dashboard']['display_name'] ?? '') ?: (string) ($a['business_profile']['name'] ?? '');
@@ -120,16 +120,27 @@ function nk_stripe_one(string $key, array $r, string $account): array
     return ['name' => $name ?: ($account !== '' ? basename($account) : 'Stripe'), 'now' => $fetch($r['start'], $r['end']), 'prev' => $fetch($r['prev_start'], $r['prev_end'])];
 }
 
-// Revenue across every listed account (an organization key), or the key's own account.
-function nk_stripe(string $key, array $r, string $accountList = ''): array
+// "rk_live_a, rk_live_b" → ['rk_live_a', 'rk_live_b'].
+function nk_stripe_keys(string $list): array
+{
+    return array_values(array_unique(preg_split('/[\s,;]+/', trim($list), -1, PREG_SPLIT_NO_EMPTY)));
+}
+
+// Revenue across every listed account (an organization key), or the key's own account, plus any accounts
+// read with their own keys (ones the organization key can't reach, e.g. controlled by an outside platform).
+function nk_stripe(string $key, array $r, string $accountList = '', string $extraKeys = ''): array
 {
     $accounts = nk_stripe_accounts($accountList) ?: [''];
+    $extras = nk_stripe_keys($extraKeys);
+    $jobs = [];
+    foreach ($accounts as $acct) $jobs[] = [$key, $acct, $acct, count($extras) > 0];
+    foreach ($extras as $k) $jobs[] = [$k, '', 'Key …' . substr($k, -4), true];
     $now = $prev = $parts = $failed = [];
-    foreach ($accounts as $acct) {
+    foreach ($jobs as [$jobKey, $acct, $label, $named]) {
         try {
-            $one = nk_stripe_one($key, $r, $acct);
+            $one = nk_stripe_one($jobKey, $r, $acct, $named);
         } catch (NkError $e) {
-            $failed[] = ['name' => $acct, 'error' => $e->getMessage()];
+            $failed[] = ['name' => $label ?: 'Main key', 'error' => $e->getMessage()];
             continue;
         }
         array_push($now, ...$one['now']);
@@ -140,7 +151,7 @@ function nk_stripe(string $key, array $r, string $accountList = ''): array
     }
     if (!$parts) {
         $f = $failed[0];
-        throw new NkError(count($accounts) > 1 ? $f['name'] . ': ' . $f['error'] : $f['error']);
+        throw new NkError(count($jobs) > 1 ? $f['name'] . ': ' . $f['error'] : $f['error']);
     }
     // Stripe doesn't convert between currencies, so the big number is the main currency and the rest are listed.
     $totals = [];
@@ -159,7 +170,7 @@ function nk_stripe(string $key, array $r, string $accountList = ''): array
     $others = $totals;
     unset($others[$cur]);
     if ($others) $out['other_currencies'] = array_map(fn ($v) => round($v, 2), $others);
-    if (count($accounts) > 1 || $failed) {
+    if (count($jobs) > 1 || $failed) {
         $out['breakdown'] = array_map(fn ($p) => ['name' => $p['name'], 'totals' => array_map(fn ($v) => round($v, 2), $p['totals'])], $parts);
         $out['failed'] = $failed;
     }
@@ -229,7 +240,7 @@ function nk_stats(PDO $db, string $range, bool $fresh = false): array
     $r = nk_range($range);
     $cards = [];
     $jobs = [
-        'stripe' => fn () => nk_stripe((string) nk_setting($db, 'stripe_key'), $r, (string) nk_setting($db, 'stripe_account', '')),
+        'stripe' => fn () => nk_stripe((string) nk_setting($db, 'stripe_key'), $r, (string) nk_setting($db, 'stripe_account', ''), (string) nk_setting($db, 'stripe_extra_keys', '')),
         'flodesk' => fn () => nk_flodesk((string) nk_setting($db, 'flodesk_key'), $r),
         'instagram' => fn () => nk_instagram((string) nk_setting($db, 'ig_token'), (string) nk_setting($db, 'ig_user_id'), $r),
     ];
@@ -308,7 +319,7 @@ function nk_integrations(PDO $db): array
         $fields = [];
         foreach ($i['fields'] as $k => $label) {
             $v = (string) nk_setting($db, $k, '');
-            $fields[] = ['key' => $k, 'label' => $label, 'set' => $v !== '', 'optional' => in_array($k, NK_OPTIONAL_FIELDS, true), 'plain' => in_array($k, NK_PLAIN_FIELDS, true), 'hint' => $v === '' ? '' : (in_array($k, NK_PLAIN_FIELDS, true) ? $v : substr($v, 0, 4) . '…' . substr($v, -4))];
+            $fields[] = ['key' => $k, 'label' => $label, 'set' => $v !== '', 'optional' => in_array($k, NK_OPTIONAL_FIELDS, true), 'plain' => in_array($k, NK_PLAIN_FIELDS, true), 'hint' => $v === '' ? '' : (in_array($k, NK_PLAIN_FIELDS, true) ? $v : implode(', ', array_map(fn ($x) => substr($x, 0, 4) . '…' . substr($x, -4), $k === 'stripe_extra_keys' ? nk_stripe_keys($v) : [$v])))];
         }
         $out[] = ['id' => $id, 'name' => $i['name'], 'fields' => $fields, 'connected' => !array_filter($fields, fn ($f) => !$f['set'] && !$f['optional'])];
     }
@@ -326,8 +337,16 @@ function nk_save_integration(PDO $db, array $b): array
             nk_set_setting($db, $k, null);
         } elseif (isset($b[$k]) && trim((string) $b[$k]) !== '') {
             $v = trim((string) $b[$k]);
-            if ($k === 'stripe_account' && $v === '-') {
-                $v = null; // "-" clears the account ID
+            if (in_array($k, NK_OPTIONAL_FIELDS, true) && $v === '-') {
+                $v = null; // "-" clears an optional field
+            } elseif ($k === 'stripe_extra_keys') {
+                $keys = nk_stripe_keys($v);
+                foreach ($keys as $x) {
+                    if (!preg_match('/^(rk|sk)_(live|test)_[A-Za-z0-9]+$/', $x)) {
+                        throw new NkError('Each extra key should start with rk_live_ (a restricted key made inside that account). An organization key (sk_org_…) goes in the first box.');
+                    }
+                }
+                $v = implode(', ', $keys);
             } elseif ($k === 'stripe_account') {
                 $ids = nk_stripe_accounts($v);
                 foreach ($ids as $id) {

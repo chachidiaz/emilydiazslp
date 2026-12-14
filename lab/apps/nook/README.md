@@ -78,6 +78,9 @@ Docs as plain text use `# heading`, `- bullet`, `[ ] to-do` / `[x] done`, `> cal
   account. Stripe doesn't convert currencies, so other currencies are listed beside the main total.
   Stripe has no documented way for an organization key to list its own accounts, so they're typed in.
   Type `-` in that box to clear it.
+  An account controlled by a platform outside the organization can't be read with the organization key.
+  If you can make a restricted key inside that account (Charges: Read), paste it into "Extra keys"; Nook
+  reads that account with its own key and adds it to the total. Several extra keys are separated by commas.
 - **Flodesk**: an API key (Flodesk → Integrations → API keys). Counts new subscribers.
 - **Instagram**: a long-lived Instagram Graph API token and the Instagram business account ID.
 - Weather (Open-Meteo) and the quote (ZenQuotes) need no key. Numbers are cached for 30 minutes;
