@@ -5,7 +5,7 @@
 <meta name="lab-id" content="LP-018">
 <meta name="lab-published" content="2026-12-15">
 <!-- The sale ends at this moment (ISO 8601 with a time zone offset). Change only this line to move the deadline. -->
-<meta name="sale-ends" content="2026-12-16T00:00:00-06:00">
+<meta name="sale-ends" content="2026-12-15T23:59:00-06:00">
 <meta name="robots" content="noindex, nofollow">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Stocking Stuffer Sale: Recalibrating AAC for $67 | Emily Diaz, SLP</title>
@@ -92,22 +92,88 @@ a{color:#F9B5A0}a:hover{color:#CC816A}
 @keyframes wiggle{0%,62%,100%{transform:rotate(0) scale(1)}66%{transform:rotate(-4deg) scale(1.06)}72%{transform:rotate(4deg) scale(1.06)}78%{transform:rotate(-3deg) scale(1.04)}84%{transform:rotate(2deg) scale(1.02)}90%{transform:rotate(0) scale(1)}}
 .wiggle{display:inline-block;transform-origin:center}
 .motion .wiggle{animation:wiggle 3.2s ease-in-out 1.2s infinite}
-.sale{background:#743E5A;color:#FFFFFF;font-family:Poppins,sans-serif}
-.sale__in{max-width:1000px;margin:0 auto;padding:18px 24px;box-sizing:border-box;display:flex;align-items:center;justify-content:center;gap:16px 32px;flex-wrap:wrap;text-align:center}
-.sale__copy{display:flex;flex-direction:column;gap:4px;align-items:center}
-.sale__eyebrow{margin:0;font-size:13px;line-height:16px;font-weight:800;letter-spacing:3px;text-transform:uppercase;color:#DA8DB5}
-.sale__msg{margin:0;font-size:18px;line-height:1.35;font-weight:300;letter-spacing:-.3px}
-.sale__msg strong{font-weight:700;color:#F5EEA9}
-.sale__clock{display:flex;align-items:flex-start;gap:6px;margin:0}
-.sale__unit{display:flex;flex-direction:column;align-items:center;gap:5px;min-width:64px}
-.sale__num{display:block;width:100%;padding:8px 6px;border-radius:12px;background:rgba(255,255,255,.12);border:1px solid rgba(245,238,169,.35);font-size:30px;line-height:34px;font-weight:700;font-variant-numeric:tabular-nums;color:#FFFFFF}
-.sale__lbl{font-size:11px;line-height:12px;font-weight:600;letter-spacing:1.6px;text-transform:uppercase;color:#CDBFC7}
-.sale__sep{font-size:26px;line-height:52px;font-weight:700;color:#DA8DB5}
-.sale .is-ended,.sale-over .sale .is-live,.sale:not(.is-ready) .sale__clock{display:none}
-.sale-over .sale .is-ended{display:block}
+/* Stocking stuffer announcement bar (same as /landing-pages/stocking-stuffer-bar/) */
+@font-face{font-family:"MADE Tommy Soft";src:url(../stocking-stuffer-bar/assets/fonts/MADE_Tommy_Soft_Bold.otf) format("opentype");font-weight:700;font-display:swap}
+@font-face{font-family:"MADE Tommy Soft";src:url(../stocking-stuffer-bar/assets/fonts/MADE_Tommy_Soft_Black.otf) format("opentype");font-weight:900;font-display:swap}
+
+.ss-bar,.ss-mini{--ss-red:#A31014;--ss-red-dark:#7E0C10;--ss-sage:#C1D1AE;--ss-sage-dark:#A9BD93;--ss-cream:#FAF9F0;
+  font-family:"MADE Tommy Soft","Poppins",system-ui,-apple-system,"Segoe UI",sans-serif}
+.ss-bar *,.ss-mini *{box-sizing:border-box}
+
+.ss-bar{position:relative;overflow:hidden;background:var(--ss-cream);color:var(--ss-red)}
+.ss-inner{max-width:1240px;margin:0 auto;padding:32px 40px 36px 120px;display:grid;grid-template-columns:1fr 1fr;gap:48px;align-items:center;position:relative;z-index:1}
+
+/* left: sale lockup */
+.ss-lockup{display:block;width:100%;max-width:460px;height:auto;justify-self:center}
+
+/* right: offer + countdown */
+.ss-offer{text-align:center}
+.ss-headline{font-weight:900;font-size:clamp(20px,2.3vw,28px);line-height:1.3;margin:0 0 22px;color:var(--ss-red);text-wrap:balance}
+.ss-clock{display:flex;align-items:flex-start;justify-content:center;gap:12px}
+.ss-unit{display:flex;flex-direction:column;align-items:center;gap:10px}
+.ss-num{display:flex;align-items:center;justify-content:center;width:116px;height:96px;border-radius:12px;background:var(--ss-sage);
+  color:#FFFFFF;font-weight:900;font-size:62px;line-height:1;font-variant-numeric:tabular-nums}
+.ss-label{font-weight:900;font-size:17px;color:var(--ss-red)}
+.ss-colon{display:flex;flex-direction:column;justify-content:center;gap:12px;height:96px}
+.ss-colon::before,.ss-colon::after{content:"";width:12px;height:14px;border-radius:3px;background:var(--ss-sage)}
+.ss-cta{display:inline-flex;align-items:center;justify-content:center;min-height:48px;margin-top:20px;padding:12px 32px;border-radius:999px;
+  background:var(--ss-red);color:#FFFFFF;font-weight:900;font-size:17px;text-decoration:none;
+  transition:background-color .2s cubic-bezier(.22,.61,.36,1),transform .12s}
+.ss-cta:hover{background:var(--ss-red-dark);color:#FFFFFF}
+.ss-cta:active{transform:scale(.97)}
+.ss-cta:focus-visible{outline:none;box-shadow:0 0 0 3px rgba(163,16,20,.3)}
+
+/* decorations */
+.ss-deco{position:absolute;pointer-events:none;z-index:0}
+.ss-stocking{left:-18px;top:-30px;width:110px;height:auto}
+.ss-snow{right:20px;top:10px;width:110px;height:auto;color:var(--ss-sage)}
+
+/* ---------- compact sticky bar (appears once the big bar scrolls away) ---------- */
+.ss-mini{position:fixed;left:0;right:0;top:0;z-index:9999;background:var(--ss-cream);color:var(--ss-red);
+  border-bottom:3px solid var(--ss-sage);box-shadow:0 4px 14px rgba(60,40,30,.12);
+  opacity:0;transform:translateY(-8px);visibility:hidden;
+  transition:opacity .2s cubic-bezier(.22,.61,.36,1),transform .2s cubic-bezier(.22,.61,.36,1),visibility 0s linear .2s}
+.ss-mini.is-on{opacity:1;transform:none;visibility:visible;transition-delay:0s}
+.ss-mini-inner{max-width:1240px;margin:0 auto;padding:6px 24px;display:flex;align-items:center;justify-content:center;gap:22px;min-height:60px}
+.ss-mini-lockup{height:48px;width:auto;display:block}
+.ss-mini-text{font-weight:900;font-size:17px;margin:0;color:var(--ss-red)}
+.ss-mini-clock{display:flex;align-items:center;gap:5px;font-variant-numeric:tabular-nums}
+.ss-mini-clock b{display:inline-flex;flex-direction:column;align-items:center;justify-content:center;min-width:46px;height:42px;border-radius:8px;
+  background:var(--ss-sage);color:#FFFFFF;font-size:20px;font-weight:900;line-height:1}
+.ss-mini-clock b small{font-size:9px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--ss-red);margin-top:2px}
+.ss-mini-clock i{font-style:normal;font-weight:900;color:var(--ss-sage-dark)}
+.ss-mini-cta{display:inline-flex;align-items:center;min-height:40px;padding:8px 22px;border-radius:999px;background:var(--ss-red);color:#FFFFFF;
+  font-weight:900;font-size:15px;text-decoration:none;white-space:nowrap;transition:background-color .2s cubic-bezier(.22,.61,.36,1)}
+.ss-mini-cta:hover{background:var(--ss-red-dark);color:#FFFFFF}
+.ss-mini-cta:focus-visible{outline:none;box-shadow:0 0 0 3px rgba(163,16,20,.3)}
+
+/* ended state */
+.ss-ended .ss-clock,.ss-ended .ss-cta,.ss-ended .ss-mini-clock,.ss-ended .ss-mini-cta{display:none}
+
+/* ---------- responsive ---------- */
+@media (max-width:900px){
+  .ss-inner{grid-template-columns:1fr;gap:20px;padding:24px 20px 28px}
+  .ss-lockup{max-width:340px}
+  .ss-stocking{width:70px;left:-22px;top:-20px;opacity:.8}
+  .ss-snow{width:70px;right:4px;opacity:.8}
+  .ss-num{width:88px;height:76px;font-size:46px}
+  .ss-colon{height:76px;gap:9px}
+  .ss-colon::before,.ss-colon::after{width:9px;height:10px}
+  .ss-mini-text{display:none}
+}
+@media (max-width:520px){
+  .ss-lockup{max-width:280px}
+  .ss-num{width:76px;height:66px;font-size:38px}
+  .ss-colon{height:66px}
+  .ss-mini-inner{gap:10px;padding:5px 10px}
+  .ss-mini-lockup{height:38px}
+  .ss-mini-clock b{min-width:38px;height:36px;font-size:16px}
+  .ss-mini-cta{padding:6px 14px;font-size:13px;min-height:36px}
+}
+@media (max-width:370px){ .ss-mini-lockup{display:none} }
+@media (prefers-reduced-motion:reduce){ .ss-mini,.ss-cta,.ss-mini-cta{transition:none} }
 .off-sale{display:none}
 .sale-over .on-sale{display:none}.sale-over .off-sale{display:inline}
-@media (max-width:640px){.sale__in{padding:16px 18px}.sale__msg{font-size:16px}.sale__unit{min-width:54px}.sale__num{font-size:24px;line-height:28px}.sale__sep{line-height:44px;font-size:22px}}
 .mock{display:block;width:100%;height:auto;filter:drop-shadow(0 26px 30px rgba(76,35,58,.28))}
 .was{text-decoration:line-through;text-decoration-thickness:2px;opacity:.75;font-weight:400}
 @media (prefers-reduced-motion: reduce){.motion *{animation:none !important;transition:none !important}}
@@ -132,21 +198,47 @@ a{color:#F9B5A0}a:hover{color:#CC816A}
 
 <div class="page motion" style="width: 100%; min-width: 0; background: #FFFDF8; font-family: Poppins, sans-serif; color: #4B4B4B; overflow-x: hidden">
 
-<!-- Stocking stuffer sale countdown. The end time is the sale-ends meta tag in <head>. -->
-<div class="sale" role="region" aria-label="Stocking stuffer sale">
-<div class="sale__in">
-<div class="sale__copy">
-<p class="sale__eyebrow">Stocking Stuffer Sale</p>
-<p class="sale__msg is-live">Recalibrating AAC is <strong>just $67</strong> <span class="was">$97</span> for the next 24 hours</p>
-<p class="sale__msg is-ended">The stocking stuffer sale has ended. Recalibrating AAC is back to <strong>$97</strong>.</p>
+<!-- Stocking stuffer announcement bar. The end time is the sale-ends meta tag in <head>. -->
+<section class="ss-bar" id="ss-bar" aria-label="The AAC Stocking Stuffer Sale">
+  <img class="ss-deco ss-stocking" src="../stocking-stuffer-bar/assets/stocking.png" alt="" aria-hidden="true">
+  <svg class="ss-deco ss-snow" viewBox="0 0 120 100" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" aria-hidden="true">
+    <path d="M84 6v44M62 28h44M68 12l32 32M100 12L68 44"/>
+    <path d="M30 14v20M20 24h20M23 17l14 14M37 17L23 31"/>
+    <path d="M108 62v22M97 73h22"/>
+    <circle cx="56" cy="74" r="2.5" fill="currentColor"/>
+    <circle cx="20" cy="58" r="2" fill="currentColor"/>
+  </svg>
+
+  <div class="ss-inner">
+    <img class="ss-lockup" src="../stocking-stuffer-bar/assets/stocking-stuffer-sale-lockup.png" width="890" height="485" alt="The AAC Stocking Stuffer Sale">
+
+    <div class="ss-offer">
+      <p class="ss-headline" data-ss-headline>Get Recalibrating AAC $30 off until Tuesday, December 15th</p>
+      <div class="ss-clock" role="timer" aria-live="off">
+        <div class="ss-unit"><span class="ss-num" data-ss="h">24</span><span class="ss-label">hours</span></div>
+        <span class="ss-colon" aria-hidden="true"></span>
+        <div class="ss-unit"><span class="ss-num" data-ss="m">00</span><span class="ss-label">minutes</span></div>
+        <span class="ss-colon" aria-hidden="true"></span>
+        <div class="ss-unit"><span class="ss-num" data-ss="s">00</span><span class="ss-label">seconds</span></div>
+      </div>
+      <a class="ss-cta" href="https://campus.emilydiazslp.com/checkout/recalibrating-aac-for-classroom-teams-67" data-ss-link>grab the sale price</a>
+    </div>
+  </div>
+</section>
+
+<div class="ss-mini" id="ss-mini" aria-hidden="true">
+  <div class="ss-mini-inner">
+    <img class="ss-mini-lockup" src="../stocking-stuffer-bar/assets/stocking-stuffer-sale-lockup.png" alt="The AAC Stocking Stuffer Sale">
+    <p class="ss-mini-text" data-ss-minitext>Recalibrating AAC sale ends in</p>
+    <div class="ss-mini-clock">
+      <b><span data-ss="h">24</span><small>hrs</small></b><i>:</i>
+      <b><span data-ss="m">00</span><small>min</small></b><i>:</i>
+      <b><span data-ss="s">00</span><small>sec</small></b>
+    </div>
+    <a class="ss-mini-cta" href="https://campus.emilydiazslp.com/checkout/recalibrating-aac-for-classroom-teams-67" data-ss-link tabindex="-1">grab it</a>
+  </div>
 </div>
-<div class="sale__clock is-live" role="timer" aria-label="Time left in the sale">
-<span class="sale__unit"><span class="sale__num" data-sale="h">24</span><span class="sale__lbl">Hours</span></span><span class="sale__sep" aria-hidden="true">:</span>
-<span class="sale__unit"><span class="sale__num" data-sale="m">00</span><span class="sale__lbl">Mins</span></span><span class="sale__sep" aria-hidden="true">:</span>
-<span class="sale__unit"><span class="sale__num" data-sale="s">00</span><span class="sale__lbl">Secs</span></span>
-</div>
-</div>
-</div>
+
 
 <!-- Header -->
 <header style="background: #F8F5EE; border-bottom: 1px solid #CFCFAE">
@@ -484,30 +576,43 @@ a{color:#F9B5A0}a:hover{color:#CC816A}
 })();
 </script>
 <script>
-// Stocking stuffer sale countdown. Reads <meta name="sale-ends">; at zero, the banner says the sale
-// has ended, prices show $97 and the buttons go to the regular checkout.
+// Stocking stuffer sale countdown. Reads <meta name="sale-ends">. The big bar shrinks to a sticky bar
+// once it scrolls out of view. At zero, the bar says the sale has ended, prices show $97 and the
+// buttons go to the regular checkout.
 (function(){
   var meta=document.querySelector('meta[name="sale-ends"]');
   var end=meta?Date.parse(meta.content):NaN;
   var root=document.querySelector('.page');
-  var bar=document.querySelector('.sale');
-  if(!root||!bar||isNaN(end)) return;
-  var h=bar.querySelector('[data-sale="h"]'),m=bar.querySelector('[data-sale="m"]'),sec=bar.querySelector('[data-sale="s"]');
+  var bar=document.getElementById('ss-bar'),mini=document.getElementById('ss-mini');
+  if(!root||!bar||!mini||isNaN(end)) return;
+  var cells={h:document.querySelectorAll('[data-ss="h"]'),m:document.querySelectorAll('[data-ss="m"]'),s:document.querySelectorAll('[data-ss="s"]')};
   function pad(n){return (n<10?'0':'')+n;}
+  function set(list,v){for(var i=0;i<list.length;i++) if(list[i].textContent!==v) list[i].textContent=v;}
   function over(){
     root.classList.add('sale-over');
+    bar.classList.add('ss-ended'); mini.classList.add('ss-ended');
+    bar.querySelector('[data-ss-headline]').innerHTML='The stocking stuffer sale has ended. Recalibrating AAC is back to $97.';
+    mini.querySelector('[data-ss-minitext]').textContent='The stocking stuffer sale has ended.';
     root.querySelectorAll('a[data-regular-href]').forEach(function(a){a.href=a.getAttribute('data-regular-href');});
   }
   function tick(){
     var left=Math.max(0,Math.floor((end-Date.now())/1000));
-    h.textContent=pad(Math.floor(left/3600));
-    m.textContent=pad(Math.floor(left%3600/60));
-    sec.textContent=pad(left%60);
+    set(cells.h,pad(Math.floor(left/3600))); set(cells.m,pad(Math.floor(left%3600/60))); set(cells.s,pad(left%60));
     if(left<=0){over();return false;}
     return true;
   }
-  bar.classList.add('is-ready');
   if(tick()){var t=setInterval(function(){if(!tick())clearInterval(t);},1000);}
+
+  function toggle(on){
+    mini.classList.toggle('is-on',on);
+    mini.setAttribute('aria-hidden',on?'false':'true');
+    var a=mini.querySelector('.ss-mini-cta'); if(a) a.tabIndex=on?0:-1;
+  }
+  if('IntersectionObserver' in window){
+    new IntersectionObserver(function(e){toggle(!e[0].isIntersecting);},{threshold:0}).observe(bar);
+  } else {
+    window.addEventListener('scroll',function(){toggle(bar.getBoundingClientRect().bottom<0);},{passive:true});
+  }
 })();
 </script>
 </body>
