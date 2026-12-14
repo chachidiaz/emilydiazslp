@@ -17,6 +17,7 @@ require_once __DIR__ . '/../apps/deadlines/lib/auth.php';
 // Names, blurbs and icons for the apps in lab/apps/. A new app folder shows up even if it isn't listed here.
 const LAB_APPS = [
     'deadlines' => ['Deadline timers', 'Evergreen and fixed-date countdowns for your offers, with announcement bars and inline timers.', 'timer'],
+    'questions' => ['Cohort questions', 'Questions sent in for the live cohort calls, with who asked and which call. Mark them answered as you go.', 'message'],
     'surveys' => ['Surveys', 'Results from the surveys on your pages: tallies, written answers and a spreadsheet download.', 'clipboard'],
     'client-tracker' => ['Client tracker', 'Plan your week in 15-minute blocks and see billing by week, month and year.', 'calendar'],
     'content-studio' => ['Content studio', 'Ideas, reports and draft posts from the bots, ready for you to approve, revise or sign off.', 'message'],
