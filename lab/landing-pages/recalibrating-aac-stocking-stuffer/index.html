@@ -92,6 +92,25 @@ a{color:#F9B5A0}a:hover{color:#CC816A}
 @keyframes wiggle{0%,62%,100%{transform:rotate(0) scale(1)}66%{transform:rotate(-4deg) scale(1.06)}72%{transform:rotate(4deg) scale(1.06)}78%{transform:rotate(-3deg) scale(1.04)}84%{transform:rotate(2deg) scale(1.02)}90%{transform:rotate(0) scale(1)}}
 .wiggle{display:inline-block;transform-origin:center}
 .motion .wiggle{animation:wiggle 3.2s ease-in-out 1.2s infinite}
+/* Inline countdowns next to the buy buttons (same timer as the announcement bar) */
+.ic{display:inline-flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:10px 14px;padding:8px 10px 8px 20px;border-radius:999px;background:#FAF9F0;border:2px solid #C1D1AE;font-family:"MADE Tommy Soft",Poppins,sans-serif;color:#A31014;box-shadow:0 10px 24px -16px rgba(76,35,58,.6)}
+.ic__lbl{font-size:15px;line-height:1.2;font-weight:900}
+.ic__clock{display:flex;align-items:center;gap:4px;font-variant-numeric:tabular-nums}
+.ic__clock b{display:inline-flex;flex-direction:column;align-items:center;justify-content:center;min-width:46px;height:42px;border-radius:8px;background:#C1D1AE;color:#FFFFFF;font-size:20px;font-weight:900;line-height:1}
+.ic__clock b small{font-size:9px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:#A31014;margin-top:2px}
+.ic__clock i{font-style:normal;font-weight:900;color:#A9BD93}
+@media (max-width:520px){.ic{padding:10px 12px;border-radius:20px}.ic__lbl{width:100%;text-align:center}}
+
+/* Holiday decorations (watercolor clipart) */
+.has-deco{position:relative}
+.deco{position:absolute;pointer-events:none;user-select:none;height:auto;z-index:0}
+.has-deco > .wrap,.has-deco > div,.has-deco > figure{position:relative;z-index:1}
+.has-deco > .deco{z-index:2}
+.panel-deco{position:relative}
+.panel-deco > .deco{z-index:2}
+@media (max-width:900px){.deco{zoom:.65}.deco--wide{display:none}}
+@media (max-width:600px){.deco--desk{display:none}}
+
 /* Stocking stuffer announcement bar (same as /landing-pages/stocking-stuffer-bar/) */
 @font-face{font-family:"MADE Tommy Soft";src:url(../stocking-stuffer-bar/assets/fonts/MADE_Tommy_Soft_Bold.otf) format("opentype");font-weight:700;font-display:swap}
 @font-face{font-family:"MADE Tommy Soft";src:url(../stocking-stuffer-bar/assets/fonts/MADE_Tommy_Soft_Black.otf) format("opentype");font-weight:900;font-display:swap}
@@ -248,7 +267,9 @@ a{color:#F9B5A0}a:hover{color:#CC816A}
 </header>
 
 <!-- Hero -->
-<section class="hero-glow" style="position: relative">
+<section class="hero-glow has-deco" style="position: relative">
+<img class="deco " src="assets/images/holiday/holly.webp" alt="" aria-hidden="true" loading="lazy" style="left:-46px;top:26px;width:150px;transform:rotate(-18deg)">
+<img class="deco deco--desk" src="assets/images/holiday/pine-2.webp" alt="" aria-hidden="true" loading="lazy" style="left:-20px;bottom:-30px;width:120px;transform:rotate(28deg)">
 <div class="hero-photo" style="padding: 112px 0 132px">
 <div class="wrap">
 <div style="max-width: 600px; display: flex; flex-direction: column; gap: 26px; align-items: flex-start">
@@ -258,6 +279,7 @@ a{color:#F9B5A0}a:hover{color:#CC816A}
 <div class="in d3" style="display: flex; flex-direction: column; gap: 14px; align-items: flex-start; width: 100%">
 <a href="https://campus.emilydiazslp.com/checkout/recalibrating-aac-for-classroom-teams-67" data-sale-href="https://campus.emilydiazslp.com/checkout/recalibrating-aac-for-classroom-teams-67" data-regular-href="https://campus.emilydiazslp.com/checkout/recalibrating-aac-for-classroom-teams" class="btn btn-rose pulse" style="min-height: 76px; padding: 22px 44px; border-radius: 45px; font-size: 19px; font-weight: 700; letter-spacing: -0.6px; min-width: min(100%, 420px)">Yes - add this to my cart<svg class="arr" width="30" height="16" viewBox="0 0 30 16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 8h25M21 2l6 6-6 6"></path></svg></a>
 <p style="margin: 0 0 0 8px; font-size: 14px; line-height: 21px; color: #5A5A5A"><strong style="color: #743E5A"><span class="on-sale">Just $67 <span class="was">$97</span></span><span class="off-sale">$97</span></strong> · <span class="on-sale">Stocking stuffer price, for 24 hours only.</span><span class="off-sale">The stocking stuffer sale has ended.</span></p>
+<div class="ic on-sale" role="timer" aria-label="Time left at the stocking stuffer price"><span class="ic__lbl">Stocking stuffer price ends in</span><span class="ic__clock"><b><span data-ss="h">24</span><small>hrs</small></b><i>:</i><b><span data-ss="m">00</span><small>min</small></b><i>:</i><b><span data-ss="s">00</span><small>sec</small></b></span></div>
 </div>
 </div>
 </div>
@@ -265,7 +287,9 @@ a{color:#F9B5A0}a:hover{color:#CC816A}
 </section>
 
 <!-- Pain -->
-<section style="padding: 120px 0 250px; background: #FFFDF8">
+<section class="has-deco" style="padding: 120px 0 250px; background: #FFFDF8">
+<img class="deco " src="assets/images/holiday/snowflake-1.webp" alt="" aria-hidden="true" loading="lazy" style="right:5%;top:56px;width:110px;opacity:.75">
+<img class="deco deco--desk" src="assets/images/holiday/snowflake-2.webp" alt="" aria-hidden="true" loading="lazy" style="left:4%;top:300px;width:76px;opacity:.6">
 <div class="wrap" style="display: flex; flex-direction: column; align-items: center; text-align: center; gap: 8px">
 <p class="reveal-ink" style="margin: 0; font-family: 'Orange and Lemon Upright', cursive; font-size: clamp(44px, 5vw, 68px); line-height: 1.25; color: #DA8DB5; letter-spacing: 0.8px">You did everything right, but...</p>
 <h2 class="reveal" style="margin: 0; max-width: 940px; font-size: clamp(38px, 4.6vw, 64px); line-height: 1.1; font-weight: 300; letter-spacing: -3px; color: #743E5A">You're still <span style="font-weight: 500">the only one who seems to care</span> about AAC in the classroom.</h2>
@@ -363,7 +387,8 @@ a{color:#F9B5A0}a:hover{color:#CC816A}
 </section>
 
 <!-- Everything inside -->
-<section id="inside" style="background: #DA8DB5; padding: 110px 0 120px">
+<section id="inside" class="has-deco" style="background: #DA8DB5; padding: 110px 0 120px">
+<img class="deco " src="assets/images/holiday/mistletoe.webp" alt="" aria-hidden="true" loading="lazy" style="right:5%;top:-6px;width:120px;transform:rotate(180deg) scaleX(-1)">
 <div class="wrap" style="display: flex; flex-direction: column; align-items: center; text-align: center; gap: 18px">
 <p class="reveal" style="margin: 0; font-size: clamp(18px, 2vw, 26px); line-height: 1.1; font-weight: 800; letter-spacing: 4.1px; text-transform: uppercase; color: #4C233A">HERE'S EVERYTHING INSIDE.</p>
 <h2 class="reveal" style="margin: 0; font-size: clamp(40px, 4.8vw, 64px); line-height: 1; font-weight: 800; letter-spacing: -1.5px; color: #F5EEA9; text-shadow: 0 2px 0 rgba(76,35,58,.25)">Three modules. Three Lessons. Three Bonuses.</h2>
@@ -414,10 +439,13 @@ a{color:#F9B5A0}a:hover{color:#CC816A}
 </div>
 <!-- Offer -->
 <div class="wrap reveal" style="margin-top: 72px">
-<div class="panel-pulse" style="background: #743E5A; border-radius: 28px; padding: 56px 32px; display: flex; flex-direction: column; align-items: center; text-align: center; gap: 18px; box-shadow: 0 30px 60px -30px rgba(76,35,58,.7)">
+<div class="panel-pulse panel-deco" style="background: #743E5A; border-radius: 28px; padding: 56px 32px; display: flex; flex-direction: column; align-items: center; text-align: center; gap: 18px; box-shadow: 0 30px 60px -30px rgba(76,35,58,.7)">
+<img class="deco " src="assets/images/holiday/poinsettia.webp" alt="" aria-hidden="true" loading="lazy" style="left:-56px;top:-60px;width:170px;transform:rotate(-12deg)">
+<img class="deco " src="assets/images/holiday/gift.webp" alt="" aria-hidden="true" loading="lazy" style="right:-40px;bottom:-44px;width:200px;transform:rotate(6deg)">
 <img class="mock" src="assets/images/mockup.webp" alt="" width="1600" height="900" loading="lazy" style="width: min(100%, 640px); margin: -8px 0 4px; filter: drop-shadow(0 22px 26px rgba(20,10,16,.45))">
 <p style="margin: 0; font-size: 15px; line-height: 1.4; font-weight: 800; letter-spacing: 3.8px; text-transform: uppercase; color: #DA8DB5"><span class="on-sale">STOCKING STUFFER SALE · 24 HOURS ONLY</span><span class="off-sale">THE STOCKING STUFFER SALE HAS ENDED</span></p>
 <h2 style="margin: 0; max-width: 760px; font-size: clamp(30px, 3.4vw, 44px); line-height: 1.12; font-weight: 300; letter-spacing: -1.5px; color: #FFFFFF">Get <span style="font-weight: 600; color: #F5EEA9">Recalibrating AAC for Classroom Teams</span> for <span class="on-sale">$67 <span class="was">$97</span></span><span class="off-sale">$97</span></h2>
+<div class="ic on-sale" role="timer" aria-label="Time left at the stocking stuffer price"><span class="ic__lbl">Stocking stuffer price ends in</span><span class="ic__clock"><b><span data-ss="h">24</span><small>hrs</small></b><i>:</i><b><span data-ss="m">00</span><small>min</small></b><i>:</i><b><span data-ss="s">00</span><small>sec</small></b></span></div>
 <a href="https://campus.emilydiazslp.com/checkout/recalibrating-aac-for-classroom-teams-67" data-sale-href="https://campus.emilydiazslp.com/checkout/recalibrating-aac-for-classroom-teams-67" data-regular-href="https://campus.emilydiazslp.com/checkout/recalibrating-aac-for-classroom-teams" class="btn btn-butter" style="margin-top: 10px; min-height: 76px; padding: 22px 44px; border-radius: 45px; font-size: 19px; font-weight: 700; letter-spacing: -0.6px; min-width: min(100%, 440px)">Yes - add this to my cart<svg class="arr" width="30" height="16" viewBox="0 0 30 16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 8h25M21 2l6 6-6 6"></path></svg></a>
 </div>
 </div>
@@ -470,7 +498,9 @@ a{color:#F9B5A0}a:hover{color:#CC816A}
 </section>
 
 <!-- FAQ -->
-<section style="padding: 20px 0 110px; background: #FFFDF8">
+<section class="has-deco" style="padding: 20px 0 110px; background: #FFFDF8">
+<img class="deco deco--wide" src="assets/images/holiday/candy-cane.webp" alt="" aria-hidden="true" loading="lazy" style="right:5%;top:40px;width:64px;transform:rotate(14deg)">
+<img class="deco deco--wide" src="assets/images/holiday/pine.webp" alt="" aria-hidden="true" loading="lazy" style="left:3%;bottom:80px;width:110px;transform:rotate(-24deg)">
 <div class="wrap" style="max-width: 900px; display: flex; flex-direction: column; gap: 14px">
 <h2 class="reveal" style="margin: 0 0 22px; text-align: center; font-size: clamp(34px, 3.8vw, 52px); line-height: 1.05; font-weight: 800; letter-spacing: -2px; color: #743E5A">Questions You're Probably Asking</h2>
 <details class="faq reveal" style="background: #F8F5EE; border: 1px solid #D5D8DC; border-radius: 12px; padding: 0 26px">
@@ -513,10 +543,13 @@ a{color:#F9B5A0}a:hover{color:#CC816A}
 </section>
 
 <!-- Final CTA -->
-<section class="slant-up" style="background: #DA8DB5; padding: calc(5vw + 90px) 0 100px">
+<section class="slant-up has-deco" style="background: #DA8DB5; padding: calc(5vw + 90px) 0 100px">
+<img class="deco deco--desk" src="assets/images/holiday/berries.webp" alt="" aria-hidden="true" loading="lazy" style="left:3%;top:22%;width:180px;transform:rotate(-20deg)">
+<img class="deco deco--desk" src="assets/images/holiday/bow.webp" alt="" aria-hidden="true" loading="lazy" style="right:4%;top:18%;width:160px;transform:rotate(10deg)">
 <div class="wrap" style="display: flex; flex-direction: column; align-items: center; text-align: center; gap: 22px">
 <img class="reveal float mock" src="assets/images/mockup.webp" alt="" width="1600" height="900" loading="lazy" style="width: min(100%, 720px); margin-bottom: 4px">
 <h2 class="reveal" style="margin: 0; max-width: 820px; font-size: clamp(32px, 3.8vw, 52px); line-height: 1.1; font-weight: 300; letter-spacing: -1.8px; color: #4C233A">Get <strong style="font-weight: 800; color: #4C233A">Recalibrating AAC for Classroom Teams</strong> for <span class="on-sale">$67 <span class="was">$97</span></span><span class="off-sale">$97</span></h2>
+<div class="ic on-sale" role="timer" aria-label="Time left at the stocking stuffer price"><span class="ic__lbl">Stocking stuffer price ends in</span><span class="ic__clock"><b><span data-ss="h">24</span><small>hrs</small></b><i>:</i><b><span data-ss="m">00</span><small>min</small></b><i>:</i><b><span data-ss="s">00</span><small>sec</small></b></span></div>
 <a href="https://campus.emilydiazslp.com/checkout/recalibrating-aac-for-classroom-teams-67" data-sale-href="https://campus.emilydiazslp.com/checkout/recalibrating-aac-for-classroom-teams-67" data-regular-href="https://campus.emilydiazslp.com/checkout/recalibrating-aac-for-classroom-teams" class="btn btn-rose pulse" style="min-height: 80px; padding: 24px 48px; border-radius: 45px; font-size: 20px; font-weight: 700; letter-spacing: -0.4px; min-width: min(100%, 460px); background: #743E5A; box-shadow: 0 16px 36px -16px rgba(76,35,58,.8)">Yes - add this to my cart<svg class="arr" width="30" height="16" viewBox="0 0 30 16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 8h25M21 2l6 6-6 6"></path></svg></a>
 </div>
 <figure class="wrap reveal" style="max-width: 860px; margin: 72px auto 0; background: #FFFFFF; border-radius: 19px; padding: 44px 40px; display: flex; flex-direction: column; gap: 20px; text-align: center; align-items: center">
@@ -526,7 +559,9 @@ a{color:#F9B5A0}a:hover{color:#CC816A}
 </section>
 
 <!-- Pull quote -->
-<section style="background: #F7F2E7; padding: 110px 0">
+<section class="has-deco" style="background: #F7F2E7; padding: 110px 0">
+<img class="deco " src="assets/images/holiday/ornament.webp" alt="" aria-hidden="true" loading="lazy" style="left:7%;top:0;width:84px">
+<img class="deco deco--desk" src="assets/images/holiday/holly.webp" alt="" aria-hidden="true" loading="lazy" style="right:5%;bottom:40px;width:120px;transform:rotate(14deg)">
 <figure class="wrap" style="max-width: 980px; margin: 0 auto; display: flex; flex-direction: column; align-items: center; text-align: center; gap: 22px">
 <span class="reveal" aria-hidden="true" style="font-family: 'Orange and Lemons Script', cursive; font-size: 120px; line-height: 60px; height: 60px; color: #DA8DB5">"</span>
 <blockquote class="reveal" style="margin: 0; font-size: clamp(30px, 3.6vw, 50px); line-height: 1.15; font-weight: 300; letter-spacing: -2px; color: #743E5A">You should be far more concerned with your <span style="font-weight: 600">current trajectory</span> than your current results</blockquote>
