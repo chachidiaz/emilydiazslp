@@ -18,8 +18,8 @@ em.serif, .serif-i { font-family: var(--font-serif); font-style: italic; font-we
 /* ---------- shell ---------- */
 .shell { display: flex; align-items: stretch; min-height: 100vh; }
 .sidebar {
-  position: sticky; top: 0; height: 100vh; overflow-y: auto; flex: 0 0 320px;
-  display: flex; flex-direction: column; padding: 48px 56px 44px;
+  position: sticky; top: 0; height: 100vh; overflow-y: auto; flex: 0 0 340px;
+  display: flex; flex-direction: column; padding: 48px 22px 44px;
   background: var(--sidebar-bg); color: var(--sidebar-text);
 }
 .sidebar :focus-visible { outline-color: var(--white); }
@@ -51,7 +51,7 @@ em.serif, .serif-i { font-family: var(--font-serif); font-style: italic; font-we
 .sb-link:hover { color: var(--white); background: rgba(255,255,255,.06); }
 .sb-link[aria-current="page"] { font-weight: 800; color: var(--white); }
 .sb-link[aria-current="page"]::before {
-  content: ''; position: absolute; left: -48px; top: 11px; width: 4px; height: 24px; border-radius: 0 4px 4px 0; background: var(--butter);
+  content: ''; position: absolute; left: -14px; top: 11px; width: 4px; height: 24px; border-radius: 0 4px 4px 0; background: var(--butter);
 }
 .sb-foot { margin-top: auto; padding-top: 40px; display: flex; align-items: center; gap: 12px; }
 .sb-search {
