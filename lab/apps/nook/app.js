@@ -772,6 +772,9 @@ function statCard(id, cls, src, title) {
   else if (d) {
     num = d.format === 'money' ? money(d.value, d.currency) : (d.value >= 0 ? '+' : '') + Number(d.value).toLocaleString('en-US');
     body = spark(d.series) + `<p class="detail">${esc(d.detail)}</p>`;
+    const tot = (t) => Object.entries(t).map(([c, v]) => money(v, c)).join(' + ');
+    if (d.other_currencies) body += `<p class="detail">Also ${esc(tot(d.other_currencies))}</p>`;
+    if (d.breakdown) body += `<ul class="split">${d.breakdown.map((b) => `<li><span>${esc(b.name)}</span><b>${esc(tot(b.totals))}</b></li>`).join('')}${(d.failed || []).map((f) => `<li class="bad"><span>${esc(f.name)}</span><b>Couldn’t load</b><small>${esc(f.error)}</small></li>`).join('')}</ul>`;
   } else if (S.home?.error) { num = '—'; body = `<p class="detail">${esc(S.home.error)}</p>`; }
   return `<article class="stat ${cls}${loading ? ' loading' : ''}" aria-busy="${loading}">
     <div class="stat-top"><span class="pill src">${esc(src)}</span><button type="button" class="ib" data-a="stat-more" aria-label="${esc(src)} options" data-tip="Options" data-tip-left>${icon('more', 18)}</button></div>

@@ -72,8 +72,12 @@ Docs as plain text use `# heading`, `- bullet`, `[ ] to-do` / `[x] done`, `> cal
 ## Home's numbers
 
 - **Stripe**: a restricted key with read access to charges. Revenue is succeeded charges minus refunds.
-  With an organization key (`sk_org_…`), also fill in the account ID (`acct_…`) so Nook sends it as
-  the `Stripe-Context` header. Type `-` in that box to clear it.
+  With an organization key (`sk_org_…`), list the account IDs to add up, separated by commas
+  (`acct_1…, acct_2…`; a connected account under a platform is written `acct_platform/acct_connected`).
+  Nook asks Stripe about each one (as the `Stripe-Context` header) and shows the total plus a line per
+  account. Stripe doesn't convert currencies, so other currencies are listed beside the main total.
+  Stripe has no documented way for an organization key to list its own accounts, so they're typed in.
+  Type `-` in that box to clear it.
 - **Flodesk**: an API key (Flodesk → Integrations → API keys). Counts new subscribers.
 - **Instagram**: a long-lived Instagram Graph API token and the Instagram business account ID.
 - Weather (Open-Meteo) and the quote (ZenQuotes) need no key. Numbers are cached for 30 minutes;

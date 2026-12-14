@@ -9,7 +9,7 @@ declare(strict_types=1);
 require_once __DIR__ . '/core.php';
 
 const NK_INTEGRATIONS = [
-    'stripe' => ['name' => 'Stripe', 'fields' => ['stripe_key' => 'Secret or restricted key (rk_live_… with read access to charges)', 'stripe_account' => 'Account ID (acct_…), only needed with an organization key']],
+    'stripe' => ['name' => 'Stripe', 'fields' => ['stripe_key' => 'Secret or restricted key (rk_live_… with read access to charges)', 'stripe_account' => 'Account IDs (acct_…), with an organization key: list every account to add up, separated by commas']],
     'flodesk' => ['name' => 'Flodesk', 'fields' => ['flodesk_key' => 'API key (Flodesk → Integrations → API keys)']],
     'instagram' => ['name' => 'Instagram', 'fields' => ['ig_token' => 'Long-lived access token (Instagram Graph API)', 'ig_user_id' => 'Instagram business account ID']],
 ];
@@ -74,9 +74,21 @@ const NK_OPTIONAL_FIELDS = ['stripe_account'];
 // Shown as typed in Settings rather than masked: IDs, not secrets.
 const NK_PLAIN_FIELDS = ['ig_user_id', 'stripe_account'];
 
-function nk_stripe(string $key, array $r, string $account = ''): array
+// Org keys need an API version on every request; pinning one keeps the charge fields stable for all keys.
+const NK_STRIPE_VERSION = '2024-06-20';
+const NK_STRIPE_ACCOUNT_RE = '/^acct_[A-Za-z0-9]+(\/acct_[A-Za-z0-9]+)?$/';
+
+// "acct_1, acct_2/acct_3" → ['acct_1', 'acct_2/acct_3']. A slash means platform/connected account.
+function nk_stripe_accounts(string $list): array
 {
-    $headers = ['Authorization: Bearer ' . $key];
+    $ids = preg_split('/[\s,;]+/', trim($list), -1, PREG_SPLIT_NO_EMPTY);
+    return array_values(array_unique($ids));
+}
+
+// Revenue for one Stripe account (or the key's own account when $account is '').
+function nk_stripe_one(string $key, array $r, string $account): array
+{
+    $headers = ['Authorization: Bearer ' . $key, 'Stripe-Version: ' . NK_STRIPE_VERSION];
     if ($account !== '') {
         // Organization keys must name the account they're asking about.
         $headers[] = 'Stripe-Context: ' . $account;
@@ -89,7 +101,7 @@ function nk_stripe(string $key, array $r, string $account = ''): array
             $res = nk_http('https://api.stripe.com/v1/charges?' . $q, $headers);
             foreach ($res['data'] ?? [] as $c) {
                 if (($c['status'] ?? '') === 'succeeded' && !empty($c['paid'])) {
-                    $out[] = [(int) $c['created'], (($c['amount'] ?? 0) - ($c['amount_refunded'] ?? 0)) / 100, $c['currency'] ?? 'usd'];
+                    $out[] = [(int) $c['created'], (($c['amount'] ?? 0) - ($c['amount_refunded'] ?? 0)) / 100, strtoupper($c['currency'] ?? 'usd')];
                 }
                 $after = $c['id'];
             }
@@ -97,16 +109,61 @@ function nk_stripe(string $key, array $r, string $account = ''): array
         }
         return $out;
     };
-    $now = $fetch($r['start'], $r['end']);
-    $prev = $fetch($r['prev_start'], $r['prev_end']);
-    $sum = array_sum(array_column($now, 1));
-    $prevSum = array_sum(array_column($prev, 1));
+    $name = '';
+    if ($account !== '') {
+        try { // The account's name for the breakdown; a key without account access just shows the ID.
+            $a = nk_http('https://api.stripe.com/v1/account', $headers);
+            $name = (string) ($a['settings']['dashboard']['display_name'] ?? '') ?: (string) ($a['business_profile']['name'] ?? '');
+        } catch (Throwable $e) {
+        }
+    }
+    return ['name' => $name ?: ($account !== '' ? basename($account) : 'Stripe'), 'now' => $fetch($r['start'], $r['end']), 'prev' => $fetch($r['prev_start'], $r['prev_end'])];
+}
+
+// Revenue across every listed account (an organization key), or the key's own account.
+function nk_stripe(string $key, array $r, string $accountList = ''): array
+{
+    $accounts = nk_stripe_accounts($accountList) ?: [''];
+    $now = $prev = $parts = $failed = [];
+    foreach ($accounts as $acct) {
+        try {
+            $one = nk_stripe_one($key, $r, $acct);
+        } catch (NkError $e) {
+            $failed[] = ['name' => $acct, 'error' => $e->getMessage()];
+            continue;
+        }
+        array_push($now, ...$one['now']);
+        array_push($prev, ...$one['prev']);
+        $byCur = [];
+        foreach ($one['now'] as $c) $byCur[$c[2]] = ($byCur[$c[2]] ?? 0) + $c[1];
+        $parts[] = ['name' => $one['name'], 'totals' => $byCur ?: ['USD' => 0]];
+    }
+    if (!$parts) {
+        $f = $failed[0];
+        throw new NkError(count($accounts) > 1 ? $f['name'] . ': ' . $f['error'] : $f['error']);
+    }
+    // Stripe doesn't convert between currencies, so the big number is the main currency and the rest are listed.
+    $totals = [];
+    foreach ($now as $c) $totals[$c[2]] = ($totals[$c[2]] ?? 0) + $c[1];
+    arsort($totals);
+    $cur = array_key_first($totals) ?? 'USD';
+    $inCur = fn ($rows) => array_values(array_filter($rows, fn ($c) => $c[2] === $cur));
+    $sum = array_sum(array_column($inCur($now), 1));
+    $prevSum = array_sum(array_column($inCur($prev), 1));
     $change = $prevSum > 0 ? round(($sum - $prevSum) / $prevSum * 100) : null;
-    return [
-        'value' => round($sum, 2), 'format' => 'money', 'currency' => strtoupper($now[0][2] ?? 'usd'),
+    $out = [
+        'value' => round($sum, 2), 'format' => 'money', 'currency' => $cur,
         'detail' => count($now) . ' orders' . ($change !== null ? ' · ' . ($change >= 0 ? '▲ ' : '▼ ') . abs($change) . '% vs last ' . $r['days'] . ' days' : ''),
-        'series' => nk_daily(array_map(fn ($c) => [$c[0], $c[1]], $now), $r['start'], $r['days']),
+        'series' => nk_daily(array_map(fn ($c) => [$c[0], $c[1]], $inCur($now)), $r['start'], $r['days']),
     ];
+    $others = $totals;
+    unset($others[$cur]);
+    if ($others) $out['other_currencies'] = array_map(fn ($v) => round($v, 2), $others);
+    if (count($accounts) > 1 || $failed) {
+        $out['breakdown'] = array_map(fn ($p) => ['name' => $p['name'], 'totals' => array_map(fn ($v) => round($v, 2), $p['totals'])], $parts);
+        $out['failed'] = $failed;
+    }
+    return $out;
 }
 
 function nk_flodesk(string $key, array $r): array
@@ -271,8 +328,14 @@ function nk_save_integration(PDO $db, array $b): array
             $v = trim((string) $b[$k]);
             if ($k === 'stripe_account' && $v === '-') {
                 $v = null; // "-" clears the account ID
-            } elseif ($k === 'stripe_account' && !preg_match('/^acct_[A-Za-z0-9]+$/', $v)) {
-                throw new NkError('A Stripe account ID starts with acct_. Find it in Stripe under Settings → Business → Account details.');
+            } elseif ($k === 'stripe_account') {
+                $ids = nk_stripe_accounts($v);
+                foreach ($ids as $id) {
+                    if (!preg_match(NK_STRIPE_ACCOUNT_RE, $id)) {
+                        throw new NkError("“{$id}” isn't a Stripe account ID. Each one starts with acct_ (a connected account is written platform/connected, e.g. acct_1…/acct_2…).");
+                    }
+                }
+                $v = implode(', ', $ids);
             }
             nk_set_setting($db, $k, $v);
         }
