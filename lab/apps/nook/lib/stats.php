@@ -9,7 +9,7 @@ declare(strict_types=1);
 require_once __DIR__ . '/core.php';
 
 const NK_INTEGRATIONS = [
-    'stripe' => ['name' => 'Stripe', 'fields' => ['stripe_key' => 'Secret or restricted key (rk_live_… with read access to charges)']],
+    'stripe' => ['name' => 'Stripe', 'fields' => ['stripe_key' => 'Secret or restricted key (rk_live_… with read access to charges)', 'stripe_account' => 'Account ID (acct_…), only needed with an organization key']],
     'flodesk' => ['name' => 'Flodesk', 'fields' => ['flodesk_key' => 'API key (Flodesk → Integrations → API keys)']],
     'instagram' => ['name' => 'Instagram', 'fields' => ['ig_token' => 'Long-lived access token (Instagram Graph API)', 'ig_user_id' => 'Instagram business account ID']],
 ];
@@ -69,14 +69,24 @@ function nk_daily(array $points, DateTimeImmutable $start, int $days): array
     return array_map(fn ($v) => round($v, 2), $series);
 }
 
-function nk_stripe(string $key, array $r): array
+// Fields a connection works without (Stripe's account ID is only for organization keys).
+const NK_OPTIONAL_FIELDS = ['stripe_account'];
+// Shown as typed in Settings rather than masked: IDs, not secrets.
+const NK_PLAIN_FIELDS = ['ig_user_id', 'stripe_account'];
+
+function nk_stripe(string $key, array $r, string $account = ''): array
 {
-    $fetch = function (DateTimeImmutable $from, DateTimeImmutable $to) use ($key) {
+    $headers = ['Authorization: Bearer ' . $key];
+    if ($account !== '') {
+        // Organization keys must name the account they're asking about.
+        $headers[] = 'Stripe-Context: ' . $account;
+    }
+    $fetch = function (DateTimeImmutable $from, DateTimeImmutable $to) use ($headers) {
         $out = [];
         $after = null;
         for ($page = 0; $page < 20; $page++) {
             $q = http_build_query(['limit' => 100, 'created[gte]' => $from->getTimestamp(), 'created[lt]' => $to->getTimestamp()] + ($after ? ['starting_after' => $after] : []));
-            $res = nk_http('https://api.stripe.com/v1/charges?' . $q, ['Authorization: Bearer ' . $key]);
+            $res = nk_http('https://api.stripe.com/v1/charges?' . $q, $headers);
             foreach ($res['data'] ?? [] as $c) {
                 if (($c['status'] ?? '') === 'succeeded' && !empty($c['paid'])) {
                     $out[] = [(int) $c['created'], (($c['amount'] ?? 0) - ($c['amount_refunded'] ?? 0)) / 100, $c['currency'] ?? 'usd'];
@@ -162,12 +172,12 @@ function nk_stats(PDO $db, string $range, bool $fresh = false): array
     $r = nk_range($range);
     $cards = [];
     $jobs = [
-        'stripe' => fn () => nk_stripe((string) nk_setting($db, 'stripe_key'), $r),
+        'stripe' => fn () => nk_stripe((string) nk_setting($db, 'stripe_key'), $r, (string) nk_setting($db, 'stripe_account', '')),
         'flodesk' => fn () => nk_flodesk((string) nk_setting($db, 'flodesk_key'), $r),
         'instagram' => fn () => nk_instagram((string) nk_setting($db, 'ig_token'), (string) nk_setting($db, 'ig_user_id'), $r),
     ];
     foreach ($jobs as $id => $job) {
-        $need = array_keys(NK_INTEGRATIONS[$id]['fields']);
+        $need = array_diff(array_keys(NK_INTEGRATIONS[$id]['fields']), NK_OPTIONAL_FIELDS);
         $connected = !array_filter($need, fn ($k) => (string) nk_setting($db, $k, '') === '');
         if (!$connected) {
             $cards[$id] = ['connected' => false];
@@ -241,9 +251,9 @@ function nk_integrations(PDO $db): array
         $fields = [];
         foreach ($i['fields'] as $k => $label) {
             $v = (string) nk_setting($db, $k, '');
-            $fields[] = ['key' => $k, 'label' => $label, 'set' => $v !== '', 'hint' => $v === '' ? '' : ($k === 'ig_user_id' ? $v : substr($v, 0, 4) . '…' . substr($v, -4))];
+            $fields[] = ['key' => $k, 'label' => $label, 'set' => $v !== '', 'optional' => in_array($k, NK_OPTIONAL_FIELDS, true), 'plain' => in_array($k, NK_PLAIN_FIELDS, true), 'hint' => $v === '' ? '' : (in_array($k, NK_PLAIN_FIELDS, true) ? $v : substr($v, 0, 4) . '…' . substr($v, -4))];
         }
-        $out[] = ['id' => $id, 'name' => $i['name'], 'fields' => $fields, 'connected' => !array_filter($fields, fn ($f) => !$f['set'])];
+        $out[] = ['id' => $id, 'name' => $i['name'], 'fields' => $fields, 'connected' => !array_filter($fields, fn ($f) => !$f['set'] && !$f['optional'])];
     }
     return $out;
 }
@@ -258,7 +268,13 @@ function nk_save_integration(PDO $db, array $b): array
         if (!empty($b['disconnect'])) {
             nk_set_setting($db, $k, null);
         } elseif (isset($b[$k]) && trim((string) $b[$k]) !== '') {
-            nk_set_setting($db, $k, trim((string) $b[$k]));
+            $v = trim((string) $b[$k]);
+            if ($k === 'stripe_account' && $v === '-') {
+                $v = null; // "-" clears the account ID
+            } elseif ($k === 'stripe_account' && !preg_match('/^acct_[A-Za-z0-9]+$/', $v)) {
+                throw new NkError('A Stripe account ID starts with acct_. Find it in Stripe under Settings → Business → Account details.');
+            }
+            nk_set_setting($db, $k, $v);
         }
     }
     foreach (['7', '30', 'mtd'] as $r) {

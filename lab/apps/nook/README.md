@@ -72,6 +72,8 @@ Docs as plain text use `# heading`, `- bullet`, `[ ] to-do` / `[x] done`, `> cal
 ## Home's numbers
 
 - **Stripe**: a restricted key with read access to charges. Revenue is succeeded charges minus refunds.
+  With an organization key (`sk_org_…`), also fill in the account ID (`acct_…`) so Nook sends it as
+  the `Stripe-Context` header. Type `-` in that box to clear it.
 - **Flodesk**: an API key (Flodesk → Integrations → API keys). Counts new subscribers.
 - **Instagram**: a long-lived Instagram Graph API token and the Instagram business account ID.
 - Weather (Open-Meteo) and the quote (ZenQuotes) need no key. Numbers are cached for 30 minutes;

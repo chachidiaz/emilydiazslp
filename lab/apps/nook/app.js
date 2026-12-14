@@ -1522,7 +1522,7 @@ function screenSettings() {
 
       <section><h2 class="sec" style="margin:8px 0 14px">Connections for Home</h2>
         <div class="cards">${(st.integrations || []).map((i) => `<form class="card" data-int="${esc(i.id)}"><h3>${esc(i.name)}</h3><p>${i.connected ? '<span class="ok">Connected.</span> Paste a new value to replace it.' : 'Not connected yet. Home shows a link here until it is.'}</p>
-          ${i.fields.map((f) => `<label class="field"><span>${esc(f.label)}</span><input name="${esc(f.key)}" type="${f.key === 'ig_user_id' ? 'text' : 'password'}" autocomplete="off" placeholder="${esc(f.set ? f.hint : '')}"></label>`).join('')}
+          ${i.fields.map((f) => `<label class="field"><span>${esc(f.label)}</span><input name="${esc(f.key)}" type="${f.plain ? 'text' : 'password'}" autocomplete="off" placeholder="${esc(f.set ? f.hint + (f.optional ? ' (type - to clear)' : '') : f.optional ? 'Leave empty if not needed' : '')}"></label>`).join('')}
           <div style="display:flex;gap:10px;flex-wrap:wrap"><button class="btn primary">Save</button>${i.connected ? `<button type="button" class="btn ghost danger" data-a="int-off" data-id="${esc(i.id)}">Disconnect</button>` : ''}</div></form>`).join('') || (st.error ? `<p class="empty">${esc(st.error)}</p>` : '<p class="muted">Loading…</p>')}</div>
         <p class="muted" style="margin-top:12px">Keys are saved on the lab server only and never sent back to this page. Weather (Open-Meteo) and the daily quote (ZenQuotes) need no key.</p></section>
 
