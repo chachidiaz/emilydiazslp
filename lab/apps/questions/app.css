@@ -1,0 +1,16 @@
+/* Cohort questions screen: only what /admin/ui.css doesn't have. */
+.page-head > .qs-head-actions { flex-direction: row; flex-wrap: wrap; gap: 8px; }
+.qs-filters { display: flex; flex-wrap: wrap; align-items: center; gap: 14px; margin: 28px 0 20px; }
+a.chip { text-decoration: none; }
+.chip[aria-current="true"] { background: var(--ink); border-color: var(--ink); color: #fff; }
+.chip[aria-current="true"] .n { color: rgba(255,255,255,.6); }
+.qs-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 14px; }
+.qs-item { padding: 22px 30px; }
+.qs-item.is-answered .qs-q { color: var(--ink-2); }
+.qs-q { margin: 0 0 14px; font-size: 17px; line-height: 1.6; white-space: pre-line; overflow-wrap: anywhere; color: var(--ink); }
+.qs-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 16px; }
+.qs-who { margin: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; font-size: 14px; }
+.qs-who a { color: inherit; overflow-wrap: anywhere; }
+.qs-tip { margin: 24px 0 0; }
+.qs-tip code { font-size: 12px; overflow-wrap: anywhere; }
+@media (max-width: 760px) { .qs-item { padding: 18px 16px; } }

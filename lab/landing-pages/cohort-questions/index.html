@@ -1,0 +1,162 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="lab-id" content="LP-017">
+<meta name="lab-published" content="2026-12-14">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Submit Your Question | Emily Diaz, SLP</title>
+<link rel="icon" href="/brand/assets/logo-maroon.png">
+<link rel="stylesheet" href="/brand/styles.css">
+<style>
+*{box-sizing:border-box}
+html,body{min-height:100%}
+body{margin:0;font-family:var(--font-sans);color:var(--text-body);background:var(--surface-page)}
+
+.wrap{min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:40px 16px}
+.logo{display:block;height:40px;width:auto;margin:0 auto 28px}
+.card{width:100%;max-width:560px;background:var(--surface-card);border-radius:var(--radius-lg);box-shadow:var(--shadow-md);padding:36px 36px 32px;animation:rise var(--dur-slow) var(--ease-standard)}
+@keyframes rise{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+@media (prefers-reduced-motion:reduce){.card{animation:none}}
+
+.eyebrow{margin:0 0 6px}
+h1{margin:0 0 10px;font-size:clamp(26px,5vw,32px);line-height:var(--leading-snug);color:var(--text-heading)}
+.note{margin:0 0 26px;font-size:var(--text-body-sm);line-height:var(--leading-loose)}
+
+.field{display:block;margin:0 0 18px}
+.label{display:block;margin:0 0 8px;font-weight:700;font-size:15px;line-height:var(--leading-snug);color:var(--ink-900)}
+input[type=text],input[type=email],textarea{display:block;width:100%;padding:12px 16px;border:1px solid var(--border-soft);border-radius:var(--radius-md);font:400 16px/var(--leading-normal) var(--font-sans);color:var(--ink-900);background:var(--white);transition:border-color var(--dur-base) var(--ease-standard),box-shadow var(--dur-base) var(--ease-standard)}
+textarea{min-height:150px;resize:vertical}
+input:focus,textarea:focus{outline:0;border-color:var(--rose-500);box-shadow:var(--shadow-focus)}
+::placeholder{color:var(--ink-500)}
+.row{display:grid;grid-template-columns:1fr 1fr;gap:0 16px}
+
+.hp{position:absolute;left:-9999px;width:1px;height:1px;overflow:hidden}
+.error{margin:0 0 12px;font-size:var(--text-body-sm);color:var(--status-error)}
+.error:empty{display:none}
+.send{display:block;width:100%;padding:15px 24px;border:0;border-radius:var(--radius-pill);background:var(--action-primary);color:var(--white);font:700 16px/1.2 var(--font-sans);cursor:pointer;transition:background var(--dur-base) var(--ease-standard),transform var(--dur-fast) var(--ease-standard)}
+.send:hover{background:var(--action-primary-hover)}
+.send:active{transform:scale(.97)}
+.send:focus-visible{outline:0;box-shadow:var(--shadow-focus)}
+.send[disabled]{opacity:.45;cursor:default;transform:none}
+.small{margin:14px 0 0;text-align:center;font-size:var(--text-micro);color:var(--text-muted)}
+
+.thanks{text-align:center;padding:12px 0 4px}
+.thanks .script{font-size:clamp(64px,12vw,96px);margin:0 auto 8px;max-width:none}
+.thanks p{margin:0 auto;max-width:36ch;line-height:var(--leading-loose)}
+.again{margin-top:24px;background:transparent;color:var(--action-primary);border:var(--border-thick) solid var(--action-primary)}
+.again:hover{background:var(--blush-100);color:var(--action-primary)}
+
+@media (max-width:520px){.card{padding:28px 20px 24px}.row{grid-template-columns:1fr}}
+</style>
+<!-- Google tag (gtag.js) -->
+<script async src="https://www.googletagmanager.com/gtag/js?id=G-JVTDYG6V1B"></script>
+<script>
+  window.dataLayer = window.dataLayer || [];
+  function gtag(){dataLayer.push(arguments);}
+  gtag('js', new Date());
+  gtag('config', 'G-JVTDYG6V1B');
+</script>
+</head>
+<body>
+<main class="wrap">
+  <a href="https://emilydiazslp.com"><img class="logo" src="/brand/assets/logo-maroon.png" alt="Emily Diaz, SLP"></a>
+
+  <div class="card">
+    <form id="ask" novalidate>
+      <p class="eyebrow">Live cohort call</p>
+      <h1>Submit your question</h1>
+      <p class="note">What do you want to talk through on our next call? Send it in ahead of time and I’ll do my best to get to it live. No question is too small.</p>
+
+      <input type="hidden" name="call" id="call">
+      <div class="hp" aria-hidden="true"><label>Website <input type="text" name="website" tabindex="-1" autocomplete="off"></label></div>
+
+      <div class="row">
+        <label class="field"><span class="label">Your name</span>
+          <input type="text" name="name" id="name" maxlength="120" autocomplete="name" required>
+        </label>
+        <label class="field"><span class="label">Your email</span>
+          <input type="email" name="email" id="email" maxlength="254" autocomplete="email" required>
+        </label>
+      </div>
+      <label class="field"><span class="label">Your question</span>
+        <textarea name="question" id="question" maxlength="4000" required placeholder="e.g. How do I get my team on board when the device keeps getting left in the backpack?"></textarea>
+      </label>
+
+      <p class="error" id="error" role="alert"></p>
+      <button class="send" type="submit">send my question</button>
+      <p class="small">Your question goes straight to me. I won’t add you to any new lists.</p>
+    </form>
+
+    <div class="thanks" id="thanks" hidden>
+      <p class="script">got it!</p>
+      <p>Your question is in. I’ll see you on the call.</p>
+      <button class="send again" type="button" id="again">ask another question</button>
+    </div>
+  </div>
+</main>
+
+<script>
+(function () {
+  var form = document.getElementById('ask');
+  var error = document.getElementById('error');
+  var send = form.querySelector('.send');
+
+  // Reminder-email links can carry ?call=jan-15&name=…&email=… (merge tags). Fill them in, then
+  // tidy the address bar so the personal details don't sit in it.
+  var params = new URLSearchParams(location.search);
+  function param(key) {
+    var v = params.get(key) || '';
+    return /\{\{|\}\}|%7B/.test(v) ? '' : v.trim(); // merge tag didn't fill in (e.g. a test send)
+  }
+  document.getElementById('call').value = param('call');
+  if (param('name')) form.elements.name.value = param('name');
+  if (param('email')) form.elements.email.value = param('email');
+  if (params.has('name') || params.has('email')) {
+    params.delete('name');
+    params.delete('email');
+    var qs = params.toString();
+    history.replaceState(null, '', location.pathname + (qs ? '?' + qs : '') + location.hash);
+  }
+
+  form.addEventListener('submit', function (e) {
+    e.preventDefault();
+    error.textContent = '';
+    var name = form.elements.name.value.trim();
+    var email = form.elements.email.value.trim();
+    var question = form.elements.question.value.trim();
+    if (!name) { error.textContent = 'Add your name first.'; form.elements.name.focus(); return; }
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) { error.textContent = 'That email doesn’t look right. Check it and try again.'; form.elements.email.focus(); return; }
+    if (!question) { error.textContent = 'Write your question first.'; form.elements.question.focus(); return; }
+
+    send.disabled = true;
+    send.textContent = 'sending…';
+    fetch('/apps/questions/submit.php', { method: 'POST', body: new FormData(form) })
+      .then(function (r) { return r.json().catch(function () { return { ok: false }; }); })
+      .then(function (res) {
+        if (!res.ok) throw new Error(res.error || '');
+        if (window.gtag) gtag('event', 'generate_lead', { form: 'cohort_question' });
+        form.hidden = true;
+        document.getElementById('thanks').hidden = false;
+      })
+      .catch(function (err) {
+        error.textContent = err.message || 'Something went wrong. Check your connection and try again.';
+      })
+      .then(function () {
+        send.disabled = false;
+        send.textContent = 'send my question';
+      });
+  });
+
+  // Keep the name and email, clear the question.
+  document.getElementById('again').addEventListener('click', function () {
+    form.elements.question.value = '';
+    document.getElementById('thanks').hidden = true;
+    form.hidden = false;
+    form.elements.question.focus();
+  });
+})();
+</script>
+</body>
+</html>
