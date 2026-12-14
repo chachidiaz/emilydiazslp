@@ -112,6 +112,7 @@ a{color:#F9B5A0}a:hover{color:#CC816A}
 @media (max-width:600px){.deco--desk{display:none}}
 
 /* Top strip: confirms the freebie was sent */
+.dl-note[hidden]{display:none}
 .dl-note{background:#743E5A;color:#FFFBFD;font-family:Poppins,sans-serif}
 .dl-note p{max-width:1140px;margin:0 auto;padding:10px 24px;display:flex;align-items:center;justify-content:center;gap:10px;font-size:15px;line-height:1.35;font-weight:600;text-align:center}
 .dl-note svg{flex:none;width:20px;height:20px}
@@ -223,10 +224,12 @@ a{color:#F9B5A0}a:hover{color:#CC816A}
 
 <div class="page motion" style="width: 100%; min-width: 0; background: #FFFDF8; font-family: Poppins, sans-serif; color: #4B4B4B; overflow-x: hidden">
 
-<!-- Top strip: tells new subscribers their download was sent -->
-<div class="dl-note" role="status">
+<!-- Top strip: tells new subscribers their download was sent. Hidden unless the address has ?optin=1
+     (the opt-in form's redirect adds it; email links to this page leave it off). -->
+<div class="dl-note" id="dl-note" role="status" hidden>
 <p><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="M3.5 7.5 12 13l8.5-5.5"/></svg>Your download is waiting in your inbox</p>
 </div>
+<script>if(/[?&]optin=1(&|$)/.test(location.search))document.getElementById('dl-note').hidden=false;</script>
 
 <!-- Stocking stuffer announcement bar. The end time is the sale-ends meta tag in <head>. -->
 <section class="ss-bar" id="ss-bar" aria-label="The AAC Stocking Stuffer Sale">
