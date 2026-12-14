@@ -16,6 +16,9 @@ const NK_PEOPLE = [
     'bot' => ['id' => 'bot', 'name' => 'Nook Bot', 'initial' => 'AI', 'role' => 'AI helper', 'bot' => true],
 ];
 const NK_COVERS = ['gift', 'page', 'envelope', 'camera', 'chart', 'calendar', 'heart', 'star'];
+// Icons and colors a space can have (the icon names match the screens' icon set).
+const NK_SPACE_ICONS = ['megaphone', 'people', 'briefcase', 'globe', 'heart', 'star', 'book', 'cal', 'chart', 'gift', 'camera', 'mail', 'chat', 'home', 'spark', 'folder'];
+const NK_SPACE_COLORS = ['coral', 'sage', 'mauve', 'tan', 'maroon'];
 const NK_BLOCK_TYPES = ['text', 'heading', 'todo', 'bullet', 'callout', 'divider', 'task'];
 
 class NkError extends Exception
@@ -74,6 +77,9 @@ CREATE TABLE IF NOT EXISTS docs (
   id TEXT PRIMARY KEY, space_id TEXT, title TEXT NOT NULL, blocks TEXT NOT NULL DEFAULT '[]',
   sort INTEGER NOT NULL DEFAULT 0, created_by TEXT NOT NULL DEFAULT '', created_at TEXT NOT NULL,
   updated_by TEXT NOT NULL DEFAULT '', updated_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS folders (
+  id TEXT PRIMARY KEY, space_id TEXT NOT NULL, name TEXT NOT NULL, sort INTEGER NOT NULL DEFAULT 0
 );
 CREATE TABLE IF NOT EXISTS views (
   id TEXT PRIMARY KEY, name TEXT NOT NULL, filters TEXT NOT NULL DEFAULT '{}', pinned INTEGER NOT NULL DEFAULT 0,
@@ -280,7 +286,142 @@ function nk_add_activity(PDO $db, string $person, string $kind, string $text, ?s
 
 function nk_spaces(PDO $db): array
 {
-    return $db->query('SELECT * FROM spaces ORDER BY sort')->fetchAll();
+    return $db->query('SELECT * FROM spaces ORDER BY sort, name')->fetchAll();
+}
+
+function nk_get_space(PDO $db, string $id): array
+{
+    $st = $db->prepare('SELECT * FROM spaces WHERE id = ?');
+    $st->execute([$id]);
+    $s = $st->fetch();
+    if (!$s) {
+        throw new NkError('No space with that id.', 404);
+    }
+    return $s;
+}
+
+function nk_space_fields(array $b, bool $create): array
+{
+    $out = [];
+    if ($create || array_key_exists('name', $b)) $out['name'] = nk_text($b['name'] ?? '', 40, 'name', true);
+    if ($create || array_key_exists('icon', $b)) {
+        $out['icon'] = in_array($b['icon'] ?? '', NK_SPACE_ICONS, true) ? $b['icon'] : ($create ? 'folder' : throw new NkError('Pick one of the icons.'));
+    }
+    if ($create || array_key_exists('color', $b)) {
+        $out['color'] = in_array($b['color'] ?? '', NK_SPACE_COLORS, true) ? $b['color'] : ($create ? 'sage' : throw new NkError('Pick one of the colors.'));
+    }
+    return $out;
+}
+
+function nk_create_space(PDO $db, array $b): array
+{
+    $f = nk_space_fields($b, true);
+    $base = trim(preg_replace('/[^a-z0-9]+/', '-', mb_strtolower($f['name'])), '-') ?: 'space';
+    $id = $base;
+    for ($i = 2; $db->query('SELECT 1 FROM spaces WHERE id = ' . $db->quote($id))->fetchColumn(); $i++) $id = $base . '-' . $i;
+    $sort = (int) $db->query('SELECT COALESCE(MAX(sort), 0) + 1 FROM spaces')->fetchColumn();
+    $db->prepare('INSERT INTO spaces (id, name, color, icon, sort) VALUES (?, ?, ?, ?, ?)')->execute([$id, $f['name'], $f['color'], $f['icon'], $sort]);
+    return nk_get_space($db, $id);
+}
+
+function nk_update_space(PDO $db, string $id, array $b): array
+{
+    nk_get_space($db, $id);
+    foreach (nk_space_fields($b, false) as $k => $v) {
+        $db->prepare("UPDATE spaces SET $k = ? WHERE id = ?")->execute([$v, $id]);
+    }
+    return nk_get_space($db, $id);
+}
+
+// Only a space with no open lists can go. Its archived lists (and their tasks) go with it; its docs move to the Team wiki.
+function nk_delete_space(PDO $db, string $id): void
+{
+    $s = nk_get_space($db, $id);
+    $st = $db->prepare('SELECT COUNT(*) FROM lists WHERE space_id = ? AND archived = 0');
+    $st->execute([$id]);
+    if ((int) $st->fetchColumn() > 0) {
+        throw new NkError("Move or archive the lists in {$s['name']} first.");
+    }
+    $db->beginTransaction();
+    $lists = $db->prepare('SELECT id FROM lists WHERE space_id = ?');
+    $lists->execute([$id]);
+    foreach ($lists->fetchAll(PDO::FETCH_COLUMN) as $lid) {
+        $tasks = $db->prepare('SELECT id FROM tasks WHERE list_id = ?');
+        $tasks->execute([$lid]);
+        foreach ($tasks->fetchAll(PDO::FETCH_COLUMN) as $tid) nk_delete_task($db, $tid);
+    }
+    $db->prepare('DELETE FROM lists WHERE space_id = ?')->execute([$id]);
+    $db->prepare('DELETE FROM folders WHERE space_id = ?')->execute([$id]);
+    $db->prepare('UPDATE docs SET space_id = NULL WHERE space_id = ?')->execute([$id]);
+    $db->prepare('DELETE FROM spaces WHERE id = ?')->execute([$id]);
+    $db->commit();
+}
+
+// ---------- folders (a name lists share; kept in their own table so a folder can be empty) ----------
+
+function nk_folders(PDO $db): array
+{
+    // Folders named on lists (by the bot or older data) but not in the table yet are added.
+    $db->exec("INSERT INTO folders (id, space_id, name, sort)
+        SELECT lower(hex(randomblob(8))), l.space_id, l.folder, 0 FROM lists l
+        WHERE l.folder != '' AND l.archived = 0 AND NOT EXISTS (SELECT 1 FROM folders f WHERE f.space_id = l.space_id AND f.name = l.folder)
+        GROUP BY l.space_id, l.folder");
+    return $db->query('SELECT * FROM folders ORDER BY sort, name COLLATE NOCASE')->fetchAll();
+}
+
+function nk_get_folder(PDO $db, string $id): array
+{
+    $st = $db->prepare('SELECT * FROM folders WHERE id = ?');
+    $st->execute([$id]);
+    $f = $st->fetch();
+    if (!$f) {
+        throw new NkError('No folder with that id.', 404);
+    }
+    return $f;
+}
+
+function nk_ensure_folder(PDO $db, string $spaceId, string $name): void
+{
+    if ($name === '') return;
+    $st = $db->prepare('SELECT 1 FROM folders WHERE space_id = ? AND name = ?');
+    $st->execute([$spaceId, $name]);
+    if (!$st->fetchColumn()) {
+        $sort = (int) $db->query('SELECT COALESCE(MAX(sort), 0) + 1 FROM folders')->fetchColumn();
+        $db->prepare('INSERT INTO folders (id, space_id, name, sort) VALUES (?, ?, ?, ?)')->execute([nk_uid(), $spaceId, $name, $sort]);
+    }
+}
+
+function nk_create_folder(PDO $db, array $b): array
+{
+    $space = nk_find_space($db, $b['space_id'] ?? $b['space'] ?? '');
+    $name = nk_text($b['name'] ?? '', 60, 'folder name', true);
+    $st = $db->prepare('SELECT id FROM folders WHERE space_id = ? AND name = ?');
+    $st->execute([$space['id'], $name]);
+    if ($st->fetchColumn()) {
+        throw new NkError("{$space['name']} already has a folder called \"$name\".");
+    }
+    nk_ensure_folder($db, $space['id'], $name);
+    $st->execute([$space['id'], $name]);
+    return nk_get_folder($db, (string) $st->fetchColumn());
+}
+
+function nk_update_folder(PDO $db, string $id, array $b): array
+{
+    $f = nk_get_folder($db, $id);
+    if (array_key_exists('name', $b)) {
+        $name = nk_text($b['name'], 60, 'folder name', true);
+        $db->prepare('UPDATE folders SET name = ? WHERE id = ?')->execute([$name, $id]);
+        $db->prepare('UPDATE lists SET folder = ?, updated_at = ? WHERE space_id = ? AND folder = ?')->execute([$name, nk_now(), $f['space_id'], $f['name']]);
+    }
+    return nk_get_folder($db, $id);
+}
+
+// Deleting a folder keeps its lists: they move out of the folder.
+function nk_delete_folder(PDO $db, string $id): void
+{
+    $f = nk_get_folder($db, $id);
+    $db->prepare("UPDATE lists SET folder = '', updated_at = ? WHERE space_id = ? AND folder = ?")->execute([nk_now(), $f['space_id'], $f['name']]);
+    $db->prepare('DELETE FROM folders WHERE id = ?')->execute([$id]);
 }
 
 function nk_list_out(array $r): array
@@ -337,7 +478,7 @@ function nk_find_space(PDO $db, $ref): array
             return $s;
         }
     }
-    throw new NkError('No space like that. Spaces: Marketing Hub, Client Hub, Business Operations, Apps & Website.', 404);
+    throw new NkError('No space like that. Spaces: ' . implode(', ', array_column(nk_spaces($db), 'name')) . '.', 404);
 }
 
 function nk_create_list(PDO $db, array $b): array
@@ -349,7 +490,9 @@ function nk_create_list(PDO $db, array $b): array
     $db->prepare('INSERT INTO lists (id, space_id, name, folder, note, doc_id, sort, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)')
         ->execute([$id, $space['id'], nk_text($b['name'] ?? '', 80, 'list name', true), nk_text($b['folder'] ?? '', 60, 'folder'),
             nk_text($b['note'] ?? '', 160, 'note'), ($b['doc_id'] ?? '') ?: null, $sort, $now, $now]);
-    return nk_get_list($db, $id);
+    $l = nk_get_list($db, $id);
+    nk_ensure_folder($db, $l['space_id'], $l['folder']);
+    return $l;
 }
 
 function nk_update_list(PDO $db, string $id, array $b): array
@@ -363,7 +506,9 @@ function nk_update_list(PDO $db, string $id, array $b): array
             $db->prepare("UPDATE lists SET $k = ?, updated_at = ? WHERE id = ?")->execute([$fn($b[$k]), nk_now(), $l['id']]);
         }
     }
-    return nk_get_list($db, $id);
+    $l = nk_get_list($db, $id);
+    nk_ensure_folder($db, $l['space_id'], $l['folder']);
+    return $l;
 }
 
 // ---------- tasks ----------
@@ -1022,6 +1167,7 @@ function nk_boot(PDO $db): array
         'people' => array_values(NK_PEOPLE),
         'spaces' => nk_spaces($db),
         'lists' => nk_lists($db),
+        'folders' => nk_folders($db),
         'tasks' => nk_tasks($db, ['status' => 'all']),
         'docs' => nk_docs($db),
         'views' => nk_views($db),

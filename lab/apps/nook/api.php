@@ -4,6 +4,8 @@
 //
 //   GET    /api/overview                    today, open counts, overdue, due today, Nook Bot's tasks
 //   GET    /api/spaces                      spaces with their lists
+//   POST   /api/spaces                      {name, icon?, color?} · PATCH /api/spaces/:id · DELETE /api/spaces/:id
+//   GET    /api/folders · POST /api/folders {space, name} · PATCH /api/folders/:id {name} · DELETE /api/folders/:id
 //   POST   /api/lists                       {space, name, folder?, note?}
 //   PATCH  /api/lists/:id                   {name?, folder?, note?, doc_id?, archived?}
 //   GET    /api/tasks?status=&list=&space=&who=&priority=&due=&q=&tag=
@@ -106,6 +108,17 @@ try {
     if ($r0 === 'spaces' && $method === 'GET') {
         $lists = nk_lists($db);
         nk_out(200, ['spaces' => array_map(fn ($s) => $s + ['lists' => array_values(array_filter($lists, fn ($l) => $l['space_id'] === $s['id']))], nk_spaces($db))]);
+    }
+    if ($r0 === 'spaces') {
+        if ($id === null && $method === 'POST') nk_out(201, ['space' => nk_create_space($db, $body)]);
+        if ($id !== null && $method === 'PATCH') nk_out(200, ['space' => nk_update_space($db, $id, $body)]);
+        if ($id !== null && $method === 'DELETE') { nk_delete_space($db, $id); nk_out(200, ['deleted' => $id]); }
+    }
+    if ($r0 === 'folders') {
+        if ($id === null && $method === 'GET') nk_out(200, ['folders' => nk_folders($db)]);
+        if ($id === null && $method === 'POST') nk_out(201, ['folder' => nk_create_folder($db, $body)]);
+        if ($id !== null && $method === 'PATCH') nk_out(200, ['folder' => nk_update_folder($db, $id, $body)]);
+        if ($id !== null && $method === 'DELETE') { nk_delete_folder($db, $id); nk_out(200, ['deleted' => $id]); }
     }
 
     if ($r0 === 'lists') {

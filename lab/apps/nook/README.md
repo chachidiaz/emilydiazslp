@@ -1,8 +1,8 @@
 # Nook
 
 Tasks, docs and a morning briefing for Chachi and Emily, with Nook Bot connected over MCP.
-Four spaces (Marketing Hub, Client Hub, Business Operations, Apps & Website), each with lists of
-tasks you can see as a list, a gallery or a Kanban board.
+Spaces (it starts with Marketing Hub, Client Hub, Business Operations and Apps & Website; add as many
+as you like, each with its own icon and color), each with folders and lists of tasks you can see as a list, a gallery or a Kanban board.
 
 App: `/apps/nook/` · MCP: `/apps/nook/mcp` · API: `/apps/nook/api/…` (fallback: `api.php?route=…`)
 
@@ -10,17 +10,22 @@ App: `/apps/nook/` · MCP: `/apps/nook/mcp` · API: `/apps/nook/api/…` (fallba
 
 - **Home**: greeting and clock, revenue (Stripe), new subscribers (Flodesk) and new followers
   (Instagram) for 7 days, 30 days or month to date, tasks for today (you, the other person, or
-  everyone), At a glance tiles (add any saved view as a tile), New Braunfels weather and a daily quote.
+  everyone), At a glance tiles (add any saved view as a tile) and a daily quote. A small New Braunfels
+  weather widget sits in the header between the greeting and the buttons.
   The right panel lists what's coming up this week and the saved views pinned to Home.
 - **Everything**: every task from every space. Saved views as tabs, a filter row (name, who, space,
   status, due, priority, group), sortable columns, and the same list, gallery and Kanban views.
-- **Spaces and lists**: a space shows its lists (grouped by folder) and docs. A list opens as a list,
+- **Sidebar**: hover a space for + (new folder or new list) and … (edit name, icon and color, or
+  delete). Hover a folder for + (new list in it) and … (rename or delete). "New space" adds a space.
+  The menu button only shows on phones.
+- **Spaces and lists**: a space shows its lists, its folders (each with its lists) and docs. A list opens as a list,
   gallery or Kanban. Drag cards between columns, or use a card's "…" button to change status from
   the keyboard.
 - **Task details**: opens in the right panel, or as a full page with the expand button. Status,
   priority, assignee, due date, list, platform, estimated hours, tags, linked doc, cover picture,
   custom fields, subtasks, activity and comments. New tasks start here as a draft.
-- **Docs**: a team wiki plus docs for each space. Type `/` for blocks (heading, to-do, bulleted list,
+- **Docs**: folders first (Team wiki plus one per space); open a folder to see its docs, open a doc
+  to see only that doc. Search looks across every doc. Type `/` for blocks (heading, to-do, bulleted list,
   callout, divider, link a task), or Markdown shortcuts (`# `, `- `, `[] `, `> `, `---`). Saves as you type.
 - **Settings & API**: who you are (Chachi or Emily), the Nook Bot key and connection steps, and keys
   for Stripe, Flodesk and Instagram.
@@ -50,6 +55,10 @@ as `{"error": "…"}`. Hosts that block PATCH, PUT or DELETE: send POST with `X-
 ```
 GET    /api/overview                    today, open counts, overdue, due today, Nook Bot's tasks
 GET    /api/spaces                      spaces with their lists
+POST   /api/spaces                      {name, icon?, color?}
+PATCH  /api/spaces/:id                  {name?, icon?, color?} · DELETE /api/spaces/:id (only with no open lists)
+GET    /api/folders?space=              · POST /api/folders {space, name}
+PATCH  /api/folders/:id                 {name} · DELETE /api/folders/:id (its lists move out of the folder)
 POST   /api/lists                       {space, name, folder?, note?}
 PATCH  /api/lists/:id                   {name?, folder?, note?, doc_id?, archived?}
 GET    /api/tasks?status=&list=&space=&who=&priority=&due=&q=&tag=
