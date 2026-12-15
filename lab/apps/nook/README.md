@@ -8,16 +8,20 @@ App: `/apps/nook/` · MCP: `/apps/nook/mcp` · API: `/apps/nook/api/…` (fallba
 
 ## Screens
 
-- **Home**: greeting and clock, revenue (Stripe), new subscribers (Flodesk) and new followers
-  (Instagram) for 7 days, 30 days or month to date, tasks for today (you, the other person, or
-  everyone), At a glance tiles (add any saved view as a tile) and a daily quote. A small New Braunfels
-  weather widget sits in the header between the greeting and the buttons.
-  The right panel lists what's coming up this week and the saved views pinned to Home.
-- **Everything**: every task from every space. Saved views as tabs, a filter row (name, who, space,
-  status, due, priority, group), sortable columns, and the same list, gallery and Kanban views.
-- **Sidebar**: hover a space for + (new folder or new list) and … (edit name, icon and color, or
-  delete). Hover a folder for + (new list in it) and … (rename or delete). "New space" adds a space.
-  The menu button only shows on phones.
+- **Home**: greeting and clock, a one-line New Braunfels weather pill, then revenue (Stripe), new
+  subscribers (Flodesk) and new followers (Instagram) as three short cards for 7 days, 30 days or
+  month to date. Below that, one task list (yours, the other person's, or everyone's) grouped
+  Overdue, Today and Next 7 days, with an "Add task" row under Today.
+  The right panel lists what the rest of the team has coming up, the saved views pinned to Home and
+  the daily quote.
+- **Everything**: every task from every space, one line per task. Saved views as tabs; Filter, Group,
+  the list, gallery and Kanban switch and Save view sit on the tab row. The avatars in the header
+  filter to one person. "Add task" rows appear under the Today and Next 7 days groups (and under
+  each group when grouping by status or assignee). The right panel only opens for a task.
+- **Sidebar**: search, Home, Everything, Docs, then Spaces. Hover a space for + (new folder or new
+  list) and … (edit name, icon and color, or delete). Folders show a folder icon; hover one for +
+  (new list in it) and … (rename or delete). The + beside "Spaces" adds a space. Your account, switch
+  account and Settings & API are in the bottom row. The menu button only shows on phones.
 - **Spaces and lists**: a space shows its lists, its folders (each with its lists) and docs. A list opens as a list,
   gallery or Kanban. Drag cards between columns, or use a card's "…" button to change status from
   the keyboard.

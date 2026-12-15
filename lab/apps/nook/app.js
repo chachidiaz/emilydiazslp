@@ -31,6 +31,7 @@ async function api(method, path, body, query) {
 
 const circle = (cx, cy, r) => `M${cx - r} ${cy}a${r} ${r} 0 1 0 ${2 * r} 0a${r} ${r} 0 1 0 ${-2 * r} 0`;
 const ICONS = {
+  swap: 'M7 4 3 8l4 4M3 8h14M17 20l4-4-4-4M21 16H7',
   home: 'M3.5 10.5 12 3.5l8.5 7V20a1 1 0 0 1-1 1H15v-6H9v6H4.5a1 1 0 0 1-1-1z',
   megaphone: 'M4 10v4a1 1 0 0 0 1 1h2.5l6.5 4V5L7.5 9H5a1 1 0 0 0-1 1zM17.5 9a4 4 0 0 1 0 6M8 15l1.3 4.5',
   people: circle(9, 8, 3.2) + 'M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6' + circle(17, 9, 2.4) + 'M16.5 14.2c2.6.3 4.5 2.6 4.5 5.3',
@@ -221,7 +222,6 @@ function groupTasks(arr, by) {
   if (by === 'due' && S.ui.sort.key === 'due' && S.ui.sort.dir < 0) groups = groups.reverse();
   return groups;
 }
-const myTodayCount = () => S.tasks.filter((t) => t.assignee === S.me && t.status !== 'done' && t.due && t.due <= S.today).length;
 
 // ---------------------------------------------------------------- routing
 function parseRoute() {
@@ -378,26 +378,22 @@ function sidebar() {
     return r.name === name ? 'aria-current="page"' : '';
   };
   const me = person(S.me);
-  const n = myTodayCount();
   return `<nav class="sidebar" aria-label="Main" id="sidebar">
     <a class="sb-logo" href="#/home"><img src="${BASE}img/logo.png" alt="Nook, by Emily Diaz, SLP"></a>
-    <div class="sb-me">
-      <span class="sb-avatar ${esc(S.me)}">${esc(me?.initial)}${n ? `<span class="sb-today">${n} today</span>` : ''}</span>
-      <span class="sb-name">${esc(me?.name)}</span>
-      <button type="button" class="sb-switch" data-a="switch">${esc(S.me === 'chachi' ? 'Admin' : 'Owner')} · switch account</button>
-    </div>
     <button type="button" class="ib sb-menu-btn" data-a="sb-menu" aria-label="Menu" aria-expanded="false" aria-controls="sidebar">${icon('menu', 22)}</button>
     <div class="sb-nav">
-      <a class="sb-link" href="#/home" ${cur('home')}>${icon('home', 21, 2.2)}Home</a>
-      <a class="sb-link" href="#/everything" ${cur('everything')}>${icon('inbox', 21, 2.2)}Everything</a>
-      <a class="sb-link" href="#/docs" ${cur('docs')}>${icon('book', 21, 2.2)}Docs</a>
-      <div class="sep"></div>
+      <button type="button" class="sb-searchrow" data-a="search">${icon('search', 18)}<span>Search</span><kbd>${/Mac|iPhone|iPad/.test(navigator.platform) ? '⌘K' : 'Ctrl K'}</kbd></button>
+      <a class="sb-link" href="#/home" ${cur('home')}>${icon('home', 19, 2.1)}Home</a>
+      <a class="sb-link" href="#/everything" ${cur('everything')}>${icon('inbox', 19, 2.1)}Everything</a>
+      <a class="sb-link" href="#/docs" ${cur('docs')}>${icon('book', 19, 2.1)}Docs</a>
+      <div class="sb-label"><span>Spaces</span><button type="button" class="sb-tool" data-a="new-space" aria-label="New space" data-tip="New space">${icon('plus', 16, 2.4)}</button></div>
       ${S.spaces.map((s) => sbSpace(s, cur('space', s.id) !== '')).join('')}
-      <button type="button" class="sb-add" data-a="new-space">${icon('plus', 18, 2.2)}New space</button>
     </div>
     <div class="sb-foot">
-      <button type="button" class="sb-search" data-a="search" aria-label="Search" data-tip="Search">${icon('search', 18)}</button>
-      <a class="sb-link" href="#/settings" ${cur('settings')}>${icon('sun', 21, 2)}Settings &amp; API</a>
+      <span class="sb-avatar ${esc(S.me)}" aria-hidden="true">${esc(me?.initial)}</span>
+      <span class="sb-who"><b>${esc(me?.name)}</b><small>${esc(S.me === 'chachi' ? 'Admin' : 'Owner')}</small></span>
+      <button type="button" class="sb-tool" data-a="switch" aria-label="Switch account" data-tip="Switch account">${icon('swap', 18)}</button>
+      <a class="sb-tool" href="#/settings" ${cur('settings')} aria-label="Settings &amp; API" data-tip="Settings &amp; API">${icon('sun', 18)}</a>
     </div>
   </nav>`;
 }
@@ -421,7 +417,7 @@ function sbSpace(s, current) {
     </div>`;
   return `<div class="sb-space">
     <div class="sb-row">
-      <a class="sb-link" href="#/space/${esc(s.id)}" ${current ? 'aria-current="page"' : ''}>${icon(SPACE_ICON[s.icon] || 'folder', 21, 2.2)}<span>${esc(s.name)}</span></a>
+      <a class="sb-link" href="#/space/${esc(s.id)}" ${current ? 'aria-current="page"' : ''}>${icon(SPACE_ICON[s.icon] || 'folder', 19, 2.1)}<span>${esc(s.name)}</span></a>
       ${tools(['space-add', `data-id="${esc(s.id)}"`, 'Add a folder or list to ' + s.name], ['space-more', `data-id="${esc(s.id)}"`], s.name)}
       <button type="button" class="sb-tool sb-caret" data-a="sb-toggle" data-id="${esc(s.id)}" aria-expanded="${open}" aria-controls="sbt-${esc(s.id)}" aria-label="${open ? 'Hide' : 'Show'} folders and lists in ${esc(s.name)}">${icon('chev', 16, 2.4)}</button>
     </div>${tree}</div>`;
@@ -586,7 +582,7 @@ const keys = {};
 
 actions['sb-menu'] = (el) => { const sb = $('#sidebar'); sb.classList.toggle('open'); el.setAttribute('aria-expanded', sb.classList.contains('open')); };
 actions['panel-toggle'] = () => { const k = panelKey(); S.ui.panel[k] = !panelOpen(); saveUi(); render(); };
-actions['new-task'] = (el) => newDraft(el.dataset.status ? { status: el.dataset.status } : {});
+actions['new-task'] = (el) => newDraft({ ...(el.dataset.status ? { status: el.dataset.status } : {}), ...(el.dataset.due ? { due: el.dataset.due } : {}), ...(el.dataset.who ? { assignee: el.dataset.who } : {}) });
 actions['open-task'] = (el, e) => {
   if (e.target.closest('.check, .kmenu, a[href]:not([data-a])')) return;
   S.draft = null;
@@ -720,20 +716,22 @@ function clockText() {
 // ======================================================================== SCREENS
 
 // ---------------------------------------------------------------- shared pieces: rows, cards, board
-function rowHtml(t, { path = true } = {}) {
+function rowHtml(t, { path = true, home = false, who = false } = {}) {
   const sel = S.route.q.task === t.id ? ' sel' : '';
   const due = t.due ? `<span class="r-due${isOver(t) ? ' over' : ''}">${esc(dueLabel(t.due))}</span>` : '<span class="r-due none">No date</span>';
   const extras = [];
-  if (path) extras.push(esc(pathOf(t)));
+  if (path) extras.push(esc(home ? t.list : pathOf(t)));
   if (!path && t.tags.length) extras.push(t.tags.map(tagPill).join(' '));
   if (!path && t.est_hours) extras.push(esc(t.est_hours + (t.est_hours === 1 ? ' hr' : ' hrs')));
   if (t.subtasks_total) extras.push(`<span class="subc">${icon('sub', 13)}${t.subtasks_done}/${t.subtasks_total}</span>`);
   return `<div class="trow${sel}${t.status === 'done' ? ' is-done' : ''}" role="button" tabindex="0" data-a="open-task" data-id="${esc(t.id)}" aria-label="${esc(t.title)}">
     <button type="button" class="check" role="checkbox" aria-checked="${t.status === 'done'}" data-a="check" data-id="${esc(t.id)}" aria-label="${t.status === 'done' ? 'Mark not done' : 'Mark done'}: ${esc(t.title)}"></button>
-    <div><div class="r-title">${esc(t.title)}</div>${extras.length ? `<div class="r-path">${extras.join(' · ')}</div>` : ''}</div>
-    <span class="c-status">${statusPill(t.status)}</span><span class="c-pri">${prioPill(t.priority)}</span><span class="c-who">${avatar(t.assignee)}</span>${due}
+    <div class="r-main"><span class="r-title">${esc(t.title)}</span>${extras.length ? `<span class="r-path">${extras.join(' · ')}</span>` : ''}</div>
+    ${home ? `<span class="c-one">${t.priority ? prioPill(t.priority) : t.status !== 'todo' ? statusPill(t.status) : ''}</span>${who ? `<span class="c-who">${avatar(t.assignee)}</span>` : ''}` : `<span class="c-status">${statusPill(t.status)}</span><span class="c-pri">${prioPill(t.priority)}</span><span class="c-who">${avatar(t.assignee)}</span>`}${due}
   </div>`;
 }
+const addTaskRow = (attrs = '') => `<button type="button" class="addtask" data-a="new-task" ${attrs}>${icon('plus', 18)}Add task</button>`;
+const groupHead = (g) => `<div class="group-h"><span class="dotc ${g.cls}"></span>${esc(g.name)}<span class="count">${g.tasks.length}</span></div>`;
 function rowHead() {
   const s = S.ui.sort;
   const b = (key, label, cls) => `<button type="button" class="sh ${cls} ${s.key === key ? 'on' : ''} ${s.key === key && s.dir < 0 ? 'rev' : ''}" data-a="sort" data-key="${key}" aria-label="Sort by ${label}${s.key === key ? (s.dir > 0 ? ', now ascending' : ', now descending') : ''}">${label}${icon('down', 13, 2.4)}</button>`;
@@ -816,8 +814,8 @@ function statCard(id, cls, src, title) {
     if (d.breakdown) body += `<ul class="split">${d.breakdown.map((b) => `<li><span>${esc(b.name)}</span><b>${esc(tot(b.totals))}</b></li>`).join('')}${(d.failed || []).map((f) => `<li class="bad"><span>${esc(f.name)}</span><b>Couldn’t load</b><small>${esc(f.error)}</small></li>`).join('')}</ul>`;
   } else if (S.home?.error) { num = '—'; body = `<p class="detail">${esc(S.home.error)}</p>`; }
   return `<article class="stat ${cls}${loading ? ' loading' : ''}" aria-busy="${loading}">
-    <div class="stat-top"><span class="pill src">${esc(src)}</span><button type="button" class="ib" data-a="stat-more" aria-label="${esc(src)} options" data-tip="Options" data-tip-left>${icon('more', 18)}</button></div>
-    <h3>${esc(title)}</h3><div class="num">${num}</div>${body}</article>`;
+    <div class="stat-top"><h3>${esc(title)}</h3><span class="pill src">${esc(src)}</span><button type="button" class="ib" data-a="stat-more" aria-label="${esc(src)} options" data-tip="Options" data-tip-left>${icon('more', 18)}</button></div>
+    <div class="num">${num}</div>${body}</article>`;
 }
 actions['stat-more'] = (el) => openMenu(el, [{ label: 'Refresh now', value: 'r' }, { label: 'Connections in Settings & API', value: 's' }], (v) => { if (v === 'r') { S.home = null; loadHome(true); render(); } else go('#/settings'); });
 actions.range = (el) => { S.ui.homeRange = el.dataset.v; saveUi(); loadHome(); render(); };
@@ -830,82 +828,65 @@ function screenHome(r) {
   const who = S.ui.homeWho === 'everyone' ? '' : S.ui.homeWho === 'me' ? S.me : S.ui.homeWho;
   const todays = sortTasks(S.tasks.filter((t) => t.status !== 'done' && t.due && t.due <= S.today && (!who || t.assignee === who)), { key: 'priority', dir: 1 });
   const open = S.tasks.filter((t) => t.status !== 'done');
-  const overdue = open.filter((t) => t.due && t.due < S.today);
   const w = S.home?.weather, q = S.home?.quote;
-  const tcard = (t) => {
-    const sub = t.subtasks_total ? ` · ${t.subtasks_done}/${t.subtasks_total} subtasks` : '';
-    const when = dayDiff(t.due) === 0 ? 'Due today' : 'Due ' + dueLabel(t.due).toLowerCase();
-    const pill = t.priority ? prioPill(t.priority) : t.status !== 'todo' ? statusPill(t.status) : '';
-    return `<div class="tcard ${colorOf(t.space_id)}" role="button" tabindex="0" data-a="open-task" data-id="${esc(t.id)}">
-      <div class="tt"><div class="t-title">${esc(t.title)}</div><div class="t-meta">${isOver(t) ? '<span class="dotc c-mauve"></span>' : ''}${esc(t.list)} · ${esc(when)}${esc(sub)}${S.ui.homeWho === 'everyone' && t.assignee ? ' · ' + esc(firstName(t.assignee)) : ''}</div></div>
-      ${pill}<button type="button" class="check" role="checkbox" aria-checked="false" data-a="check" data-id="${esc(t.id)}" aria-label="Mark done: ${esc(t.title)}"></button></div>`;
-  };
-  const widgetTiles = S.widgets.map((id) => S.views.find((v) => v.id === id)).filter(Boolean).map((v, i) =>
-    `<button type="button" class="tile ${i % 2 ? 'alt' : 'alt2'}" data-a="apply-view" data-id="${esc(v.id)}"><span class="n">${filterTasks({ ...DEFAULT_F, ...v.filters }).length}</span><span class="l">${esc(v.name)}</span></button>`).join('');
+  const mine = sortTasks(open.filter((t) => t.due && dayDiff(t.due) <= 7 && (!who || t.assignee === who)), { key: 'due', dir: 1 });
+  const CAP = 8;
+  const groups = [['overdue', 'Overdue', 'c-mauve'], ['today', 'Today', 'c-coral'], ['week', 'Next 7 days', 'c-tan']]
+    .map(([key, name, cls]) => ({ key, name, cls, tasks: mine.filter((t) => dueGroup(t) === key) })).filter((g) => g.tasks.length || g.key === 'today');
+  const dueF = { overdue: 'overdue', today: 'today', week: 'week' };
+  const listHtml = groups.map((g) => `${groupHead(g)}${g.tasks.slice(0, CAP).map((t) => rowHtml(t, { home: true, who: !who })).join('')}
+      ${g.tasks.length > CAP ? `<p class="more"><button type="button" class="linkbtn" data-a="apply-filters" data-f='${esc(JSON.stringify({ who: who || '', due: dueF[g.key] }))}'>See all ${g.tasks.length} in Everything</button></p>` : ''}
+      ${g.key === 'today' ? addTaskRow(`data-due="${S.today}"${who ? ` data-who="${esc(who)}"` : ''}`) : ''}`).join('');
+  const title = !who ? 'Everyone’s tasks' : who === S.me ? 'My tasks' : esc(firstName(who)) + '’s tasks';
   const main = `
-    <header class="ph"><div><h1>Hello, <em>${esc(me?.name)}</em></h1><p class="sub" id="clock">${esc(clockText())}</p></div>
+    <header class="ph home"><div><h1>Hello, <em>${esc(me?.name)}</em></h1><p class="sub" id="clock">${esc(clockText())}</p></div>
       ${weatherWidget(w)}
       <div class="ph-actions">
-        <button type="button" class="ib soft" data-a="search" aria-label="Search" data-tip="Search">${icon('search', 20)}</button>
         <button type="button" class="ib soft" data-a="bell" aria-label="Notifications" data-tip="Notifications">${icon('bell', 20)}${hasUnread() ? '<span class="dot" aria-label="New activity"></span>' : ''}</button>
         <span class="gap"></span>
-        <button type="button" class="btn primary big" data-a="new-task">${icon('plus', 18)} New task</button>
+        <button type="button" class="btn primary" data-a="new-task">${icon('plus', 18)} New task</button>
       </div></header>
     <section aria-labelledby="h-month">
       <div class="sec-head"><h2 class="sec" id="h-month">${RANGE_TITLE[S.ui.homeRange]}</h2>
         <div class="seg" role="group" aria-label="Time range">${[['7', '7 days'], ['30', '30 days'], ['mtd', 'Month to date']].map(([v, l]) => `<button type="button" data-a="range" data-v="${v}" aria-pressed="${S.ui.homeRange === v}">${l}</button>`).join('')}</div></div>
       <div class="stats">${statCard('stripe', '', 'Stripe', 'Revenue')}${statCard('flodesk', 'butter', 'Flodesk', 'New subscribers')}${statCard('instagram', 'mauve', 'Instagram', 'New followers')}</div>
     </section>
-    <div class="home-grid">
-      <section aria-labelledby="h-today">
-        <div class="sec-head"><h2 class="sec" id="h-today">Tasks for today</h2>
-          <div class="seg" role="group" aria-label="Whose tasks">${[['me', 'Me'], [other, firstName(other)], ['everyone', 'Everyone']].map(([v, l]) => `<button type="button" data-a="homewho" data-v="${v}" aria-pressed="${S.ui.homeWho === v}">${esc(l)}</button>`).join('')}</div></div>
-        <div class="today-list">${todays.length ? todays.slice(0, 4).map(tcard).join('') : `<p class="empty">${S.tasks.length ? 'Nothing due today. Enjoy it.' : 'No tasks yet. Add one with New task, or load sample data in Settings & API.'}</p>`}</div>
-        ${todays.length > 4 ? `<p><button type="button" class="linkbtn" data-a="apply-filters" data-f='${esc(JSON.stringify({ who: who || '', due: 'today' }))}'>See all ${todays.length} in Everything</button></p>` : ''}
-      </section>
-      <section aria-labelledby="h-glance">
-        <div class="sec-head"><h2 class="sec" id="h-glance">At a glance</h2></div>
-        <div class="glance">
-          <a class="tile" href="#/everything" data-a="apply-filters" data-f='{}'><span class="n">${open.length}</span><span class="l">Open tasks</span></a>
-          <button type="button" class="tile alt" data-a="apply-filters" data-f='{"due":"overdue"}'><span class="n">${overdue.length}</span><span class="l">Overdue across spaces</span></button>
-          ${widgetTiles}
-          <button type="button" class="tile add" data-a="widgets"><span class="plus">${icon('plus', 14, 2.4)}</span>New widget</button>
-        </div>
-        ${q ? `<figure class="quote"><blockquote>“${esc(q.text)}”</blockquote><figcaption>${esc(q.author)}${q.via ? ' · via <a href="https://zenquotes.io/" target="_blank" rel="noopener">ZenQuotes</a>' : ''}</figcaption></figure>` : ''}
-      </section>
-    </div>`;
-  const panel = detailsPanel() ?? panelShell('Coming up', comingUp(S.tasks.filter((t) => t.status !== 'done')) + pinnedCards());
+    <section aria-labelledby="h-today">
+      <div class="sec-head"><h2 class="sec" id="h-today">${title}</h2>
+        <div class="seg" role="group" aria-label="Whose tasks">${[['me', 'Me'], [other, firstName(other)], ['everyone', 'Everyone']].map(([v, l]) => `<button type="button" data-a="homewho" data-v="${v}" aria-pressed="${S.ui.homeWho === v}">${esc(l)}</button>`).join('')}</div></div>
+      ${S.tasks.length ? `<div class="rows home${who ? '' : ' who'}">${listHtml}</div>${mine.length ? '' : '<p class="empty">Nothing due in the next week. Enjoy it.</p>'}` : '<p class="empty">No tasks yet. Add one with New task, or load sample data in Settings & API.</p>'}
+    </section>`;
+  const team = who ? comingUp(open.filter((t) => t.assignee !== who), 7, 1) : '';
+  const pins = pinnedCards();
+  const quote = q ? `<p class="quote-line">“${esc(q.text)}” ${esc(q.author)}${q.via ? ' <span>via <a href="https://zenquotes.io/" target="_blank" rel="noopener">ZenQuotes</a></span>' : ''}</p>` : '';
+  const panel = detailsPanel() ?? panelShell(who ? 'Coming up' : 'Pinned views', team + (pins ? `<div class="pins">${pins}</div>` : who ? '' : '<p class="muted">Pin a saved view from Everything to see it here.</p>') + quote);
   return { main, panel, title: 'Home' };
 }
 // Small weather line in the Home header (Open-Meteo, New Braunfels).
 function weatherWidget(w) {
-  if (!w) return '<div class="wx" aria-busy="true"><span class="wx-i">' + icon('sun', 22) + '</span><span><b>…</b><small>New Braunfels</small></span></div>';
-  if (w.error) return `<div class="wx"><span class="wx-i">${icon('cloud', 22)}</span><span><b>Weather unavailable</b><small>New Braunfels</small></span></div>`;
+  if (!w) return '<div class="wx" aria-busy="true"><span class="wx-i">' + icon('sun', 18) + '</span><span><b>…</b></span></div>';
+  if (w.error) return `<div class="wx"><span class="wx-i">${icon('cloud', 18)}</span><span><b>Weather unavailable</b></span></div>`;
   const sky = (w.sky || '').toLowerCase();
   const ic = /snow/.test(sky) ? 'snow' : /rain|drizzle|shower|storm|thunder/.test(sky) ? 'rain' : /cloud|overcast|fog/.test(sky) ? 'cloud' : 'sun';
   return `<div class="wx" role="group" aria-label="Weather in ${esc(w.place)}: ${esc(w.sky)}, ${w.temp} degrees, high ${w.high}, low ${w.low}">
-    <span class="wx-i">${icon(ic, 22)}</span><span><b>${w.temp}° ${esc(w.sky)}</b><small>H ${w.high}° · L ${w.low}° · ${esc((w.place || '').replace(/,.*$/, ''))}</small></span></div>`;
+    <span class="wx-i">${icon(ic, 18)}</span><span><b>${w.temp}° ${esc(w.sky)}</b><small>H ${w.high}° L ${w.low}°</small></span></div>`;
 }
-function comingUp(tasks, days = 7) {
+function comingUp(tasks, days = 7, from = 0) {
   let html = '';
-  for (let i = 0; i < days; i++) {
+  for (let i = from; i < from + days; i++) {
     const d = addDays(S.today, i);
     const ts = sortTasks(tasks.filter((t) => t.due === d), { key: 'priority', dir: 1 });
     if (!ts.length) continue;
-    html += `<div class="cu-day"><h3>${esc(fmtDate(d, { weekday: 'short', month: 'short', day: 'numeric' }))}${i === 0 ? ' · Today' : i === 1 ? ' · Tomorrow' : ''}</h3>${ts.map((t) =>
-      `<button type="button" class="cu-item ${colorOf(t.space_id)}" data-a="open-task" data-id="${esc(t.id)}">${avatar(t.assignee)}<span class="bar"></span><span><span class="cu-l">${esc(t.list)}</span><br><span class="cu-t">${esc(t.title)}</span></span></button>`).join('')}</div>`;
+    html += `<div class="cu-day"><h3>${i === 0 ? 'Today' : i === 1 ? 'Tomorrow' : esc(fmtDate(d, { weekday: 'long', month: 'short', day: 'numeric' }))}</h3>${ts.map((t) =>
+      `<button type="button" class="cu-item" data-a="open-task" data-id="${esc(t.id)}" title="${esc(pathOf(t))}">${avatar(t.assignee, 'sm')}<span class="cu-t">${esc(t.title)}</span></button>`).join('')}</div>`;
   }
-  const overdue = tasks.filter((t) => t.due && t.due < S.today).length;
-  return (overdue ? `<p class="muted" style="margin:0 0 8px">${overdue} overdue · <button type="button" class="linkbtn" data-a="apply-filters" data-f='{"due":"overdue"}'>see them</button></p>` : '') +
-    (html || '<p class="muted">Nothing due in the next week.</p>');
+  const overdue = from ? 0 : tasks.filter((t) => t.due && t.due < S.today).length;
+  return (overdue ? `<p class="muted" style="margin:0 0 8px">${overdue} overdue. <button type="button" class="linkbtn" data-a="apply-filters" data-f='{"due":"overdue"}'>See them</button></p>` : '') +
+    (html || `<p class="muted">Nothing ${from ? 'else ' : ''}due in the next week.</p>`);
 }
 function pinnedCards() {
-  return S.views.filter((v) => v.pinned).map((v) => {
-    const ts = sortTasks(filterTasks({ ...DEFAULT_F, ...v.filters }), { key: 'due', dir: 1 });
-    return `<div class="pin-card"><header>${icon('pin', 16)}${esc(v.name)}<small>${ts.length} task${ts.length === 1 ? '' : 's'}</small></header>
-      ${ts.length ? `<ul>${ts.slice(0, 2).map((t) => `<li>${esc(t.title)}</li>`).join('')}</ul>` : '<p class="muted">Nothing here right now.</p>'}
-      <a href="#/everything" data-a="apply-view" data-id="${esc(v.id)}">Open in Everything ${icon('arrow', 14)}</a></div>`;
-  }).join('');
+  return S.views.filter((v) => v.pinned).map((v) =>
+    `<a class="pin-row" href="#/everything" data-a="apply-view" data-id="${esc(v.id)}">${icon('pin', 16)}<span>${esc(v.name)}</span><small>${filterTasks({ ...DEFAULT_F, ...v.filters }).length}</small></a>`).join('');
 }
 actions['apply-filters'] = (el) => { S.ui.filters = { ...DEFAULT_F, ...JSON.parse(el.dataset.f || '{}') }; S.ui.activeView = null; saveUi(); go('#/everything'); };
 actions['apply-view'] = (el) => {
@@ -916,10 +897,6 @@ actions['apply-view'] = (el) => {
   saveUi();
   go('#/everything');
 };
-actions.widgets = (el) => openMenu(el, [{ header: 'Show a saved view as a tile' }, ...S.views.map((v) => ({ label: v.name, value: v.id, checked: S.widgets.includes(v.id) }))], async (id) => {
-  const next = S.widgets.includes(id) ? S.widgets.filter((x) => x !== id) : [...S.widgets, id];
-  try { S.widgets = (await api('PUT', 'widgets', { widgets: next })).widgets; render(); } catch (e) { fail(e); }
-});
 
 // ---------------------------------------------------------------- Everything
 const DD = {
@@ -937,39 +914,41 @@ function screenEverything() {
   const mode = S.ui.evMode;
   const n = filterCount(f);
   const tasks = sortTasks(filterTasks(f), S.ui.sort);
+  const addFor = (g) => (f.group === 'due' && g.key === 'today' ? addTaskRow(`data-due="${S.today}"`) : f.group === 'due' && g.key === 'week' ? addTaskRow(`data-due="${addDays(S.today, 1)}"`)
+    : f.group === 'status' && g.key !== 'done' ? addTaskRow(`data-status="${esc(g.key)}"`) : f.group === 'assignee' && g.key ? addTaskRow(`data-who="${esc(g.key)}"`) : '');
+  const open = S.tasks.filter((t) => t.status !== 'done');
+  const active = S.views.find((v) => v.id === S.ui.activeView);
+  const whoOn = (id) => f.who === id || (f.who === 'me' && id === S.me);
   let body;
   if (mode === 'gallery') body = tasks.length ? galleryHtml(tasks) : '';
   else if (mode === 'kanban') body = boardHtml(sortTasks(filterTasks({ ...f, status: f.status === 'open' ? 'all' : f.status }), S.ui.sort));
-  else body = `<div class="rows">${rowHead()}${groupTasks(tasks, f.group).map((g) => `${g.name ? `<div class="group-h"><span class="dotc ${g.cls}"></span>${esc(g.name)}<span class="count">${g.tasks.length}</span></div>` : ''}${g.tasks.map((t) => rowHtml(t)).join('')}`).join('')}</div>`;
+  else body = `<div class="rows">${rowHead()}${groupTasks(tasks, f.group).map((g) => `${g.name ? groupHead(g) : ''}${g.tasks.map((t) => rowHtml(t)).join('')}${addFor(g)}`).join('')}</div>`;
   if (!tasks.length && mode !== 'kanban') body = `<p class="empty">${S.tasks.length ? 'No tasks match these filters.' : 'No tasks yet. Add one with the plus button.'}</p>`;
   const main = `
-    <header class="ph"><div><h1>Everything</h1><p class="sub">Every task from every space, in one list</p></div>
+    <header class="ph"><div><h1>Everything</h1><p class="sub">${open.length} open task${open.length === 1 ? '' : 's'} across ${S.spaces.length} space${S.spaces.length === 1 ? '' : 's'}</p></div>
       <div class="ph-actions">
-        <button type="button" class="ib" data-a="filters" aria-expanded="${S.ui.filterOpen}" aria-controls="filters" aria-label="Filters${n ? ` (${n} changed)` : ''}" data-tip="Filters">${icon('filter', 20)}${n ? `<span class="badge">${n}</span>` : ''}</button>
-        ${viewIcons(mode, 'everything')}<span class="gap"></span>${newTaskBtn()}
+        <span class="who-f" role="group" aria-label="Show one person’s tasks">${S.people.map((p) => `<button type="button" class="who-b" data-a="who-toggle" data-v="${esc(p.id)}" aria-pressed="${whoOn(p.id)}" aria-label="${esc(p.name)}’s tasks" data-tip="${esc(p.name)}">${avatar(p.id)}</button>`).join('')}</span>
+        <span class="gap"></span><button type="button" class="btn primary" data-a="new-task">${icon('plus', 18)} New task</button>
       </div></header>
     <div class="tabs" role="tablist" aria-label="Saved views">
       ${S.views.map((v) => `<button type="button" class="tab" role="tab" aria-selected="${S.ui.activeView === v.id}" data-a="apply-view" data-id="${esc(v.id)}">${esc(v.name)}${v.pinned ? '<span class="pinned" title="Pinned to Home"></span>' : ''}</button>`).join('')}
-      <button type="button" class="ib" data-a="save-view" aria-label="Save these filters as a new view" data-tip="Save as a view" data-tip-left>${icon('plus', 18)}</button>
+      <div class="tab-tools">
+        <button type="button" class="tool${n ? ' changed' : ''}" data-a="filters" aria-expanded="${S.ui.filterOpen}" aria-controls="filters">${icon('filter', 16)}Filter${n ? ` <b>${n}</b>` : ''}</button>
+        <button type="button" class="tool" data-a="dd" data-f="group" aria-haspopup="menu">${icon('list', 16)}Group <b>${esc((ddOpts('group').find(([v]) => v === (f.group || 'due')) || ddOpts('group')[0])[1])}</b></button>
+        ${viewIcons(mode, 'everything')}
+        ${active ? `<button type="button" class="tool" data-a="pin-view" aria-pressed="${!!active.pinned}">${icon('pin', 16)}${active.pinned ? 'Unpin from Home' : 'Pin to Home'}</button><button type="button" class="ib" data-a="view-more" aria-label="Edit this view" data-tip="Edit view" data-tip-left>${icon('edit', 18)}</button>`
+    : `<button type="button" class="tool${n ? ' save' : ''}" data-a="save-view">${icon(n ? 'check' : 'plus', 16)}Save view</button>`}
+      </div>
     </div>
     <div class="filters" id="filters" ${S.ui.filterOpen ? '' : 'hidden'}>
       <label class="search-in">${icon('search', 16)}<input type="search" placeholder="Filter by name" aria-label="Filter by name" value="${esc(f.q)}" data-in="fq" data-k="fq"></label>
-      ${Object.keys(DD).map((k) => { const cur = ddOpts(k).find(([v]) => v === (f[k] || '')) || ddOpts(k)[0]; return `<button type="button" class="dd ${(f[k] || '') !== (DEFAULT_F[k] || '') ? 'changed' : ''}" data-a="dd" data-f="${k}" aria-haspopup="menu">${DD[k][0]} <b>${esc(cur[1])}</b>${icon('chev', 14)}</button>`; }).join('')}
+      ${Object.keys(DD).filter((k) => k !== 'group').map((k) => { const cur = ddOpts(k).find(([v]) => v === (f[k] || '')) || ddOpts(k)[0]; return `<button type="button" class="dd ${(f[k] || '') !== (DEFAULT_F[k] || '') ? 'changed' : ''}" data-a="dd" data-f="${k}" aria-haspopup="menu">${DD[k][0]} <b>${esc(cur[1])}</b>${icon('chev', 14)}</button>`; }).join('')}
       ${n ? '<button type="button" class="btn ghost" data-a="reset-filters">Reset</button>' : ''}
     </div>
     ${body}`;
-  const open = S.tasks.filter((t) => t.status !== 'done');
-  const maxSpace = Math.max(1, ...S.spaces.map((s) => open.filter((t) => t.space_id === s.id).length));
-  const maxP = Math.max(1, ...S.people.map((p) => open.filter((t) => t.assignee === p.id).length));
-  const active = S.views.find((v) => v.id === S.ui.activeView);
-  const panel = detailsPanel() ?? panelShell('By space', `
-    <div class="panel-section">${S.spaces.map((s) => { const c = open.filter((t) => t.space_id === s.id).length; return `<div class="space-row c-${esc(s.color)}"><span class="dotc c-${esc(s.color)}" style="border-radius:2px"></span><a href="#/space/${esc(s.id)}" style="text-decoration:none">${esc(s.name)}</a><small>${c} open</small></div><div class="bar-track c-${esc(s.color)}"><i style="width:${Math.max(4, c / maxSpace * 100)}%"></i></div>`; }).join('')}</div>
-    <div class="panel-section"><h2 class="sec" style="margin-bottom:12px">Who’s on what</h2>${S.people.map((p) => { const c = open.filter((t) => t.assignee === p.id).length; return `<button type="button" class="person-row c-${{ chachi: 'coral', emily: 'sage', bot: 'tan' }[p.id]}" style="width:100%;border:0;background:none;text-align:left" data-a="apply-filters" data-f='${esc(JSON.stringify({ who: p.id }))}'>${avatar(p.id, 'lg')}<span><span class="pr-name">${esc(p.name)}</span><small>${c} open task${c === 1 ? '' : 's'}</small></span><span class="mini" style="width:${Math.max(6, c / maxP * 24)}px"></span></button>`; }).join('')}</div>
-    <div class="save-card"><h3>${active ? esc(active.name) : 'Save this view'}</h3><p>${active ? (active.pinned ? 'Pinned to Home, so it shows up every morning.' : 'Pin it to Home to see it every morning.') : 'Keep these filters as a tab, and pin it to Home to see it every morning.'}</p>
-      <div class="btns">${active ? `<button type="button" class="btn" data-a="view-more">${icon('edit', 16)} Edit view</button>` : `<button type="button" class="btn primary" data-a="save-view">${icon('check', 16)} Save view</button>`}
-      <button type="button" class="btn" data-a="pin-view" aria-pressed="${!!active?.pinned}">${icon('pin', 16)} ${active?.pinned ? 'Unpin from Home' : 'Pin to Home'}</button></div></div>`);
-  return { main, panel, title: 'Everything' };
+  return { main, panel: detailsPanel() ?? '', title: 'Everything' };
 }
+actions['who-toggle'] = (el) => { const id = el.dataset.v; const on = S.ui.filters.who === id || (S.ui.filters.who === 'me' && id === S.me); S.ui.filters = { ...S.ui.filters, who: on ? '' : id }; S.ui.activeView = null; saveUi(); render(); $(`[data-a="who-toggle"][data-v="${id}"]`)?.focus(); };
 actions.filters = () => { S.ui.filterOpen = !S.ui.filterOpen; saveUi(); render(); if (S.ui.filterOpen) $('[data-k="fq"]')?.focus(); };
 actions['reset-filters'] = () => { S.ui.filters = { ...DEFAULT_F }; S.ui.activeView = null; saveUi(); render(); };
 actions.dd = (el) => {
