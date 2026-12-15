@@ -53,7 +53,7 @@ function mcp_tools(): array
 {
     $task = ['type' => 'string', 'description' => 'Task id, or its exact or partial title if that matches only one task'];
     $date = ['type' => 'string', 'description' => 'YYYY-MM-DD, "today", "tomorrow", or empty to clear'];
-    $status = ['type' => 'string', 'enum' => array_keys(NK_STATUSES)];
+    $status = ['type' => 'string', 'description' => 'One of the list\'s statuses, by name (list_spaces shows each list\'s statuses). Every list has a closed status, "done".'];
     $prio = ['type' => 'string', 'enum' => ['urgent', 'high', 'none']];
     $person = ['type' => 'string', 'enum' => ['chachi', 'emily', 'bot', 'none'], 'description' => 'bot = Nook Bot (you)'];
     $doc = ['type' => 'string', 'description' => 'Doc id, or part of its title if that matches only one doc'];
@@ -81,7 +81,7 @@ function mcp_tools(): array
         ['name' => 'find_tasks', 'title' => 'Find tasks',
             'description' => 'List tasks. Defaults to open tasks (not done). Filter by status, assignee, space, list, priority, due window or text.',
             'inputSchema' => ['type' => 'object', 'properties' => [
-                'status' => ['type' => 'string', 'enum' => ['open', 'all', 'todo', 'in_progress', 'review', 'done']],
+                'status' => ['type' => 'string', 'description' => '"open" (not done, the default), "all", "done", or a status name like "In progress".'],
                 'assignee' => $person, 'space' => $space, 'list' => ['type' => 'string', 'description' => 'List name or id'],
                 'priority' => ['type' => 'string', 'enum' => ['urgent', 'high', 'urgent_high', 'none']],
                 'due' => ['type' => 'string', 'enum' => ['overdue', 'today', 'week', 'later', 'none']],
@@ -92,7 +92,7 @@ function mcp_tools(): array
             'description' => 'One task with its description, fields, subtasks and the full activity (events and comments).',
             'inputSchema' => ['type' => 'object', 'properties' => ['task' => $task], 'required' => ['task']], 'annotations' => $ro],
         ['name' => 'create_task', 'title' => 'Create a task',
-            'description' => 'Add a task to a list. Give subtasks as a list of titles if it has steps.',
+            'description' => 'Add a task to a list. Give subtasks as a list of titles if it has steps. Subtasks are tasks too: each has the same fields as a task in that list (get_task lists them; update_task changes one by its id).',
             'inputSchema' => ['type' => 'object', 'properties' => $taskFields + ['subtasks' => ['type' => 'array', 'items' => ['type' => 'string']]], 'required' => ['title', 'list']],
             'annotations' => $rw],
         ['name' => 'update_task', 'title' => 'Update a task',
@@ -108,8 +108,8 @@ function mcp_tools(): array
             'inputSchema' => ['type' => 'object', 'properties' => ['task' => $task, 'text' => ['type' => 'string']], 'required' => ['task', 'text']],
             'annotations' => $rw],
         ['name' => 'add_subtask', 'title' => 'Add a subtask',
-            'description' => 'Add a checklist step to a task.',
-            'inputSchema' => ['type' => 'object', 'properties' => ['task' => $task, 'title' => ['type' => 'string']], 'required' => ['task', 'title']],
+            'description' => 'Add a subtask to a task. A subtask has the same fields as its parent task (status, assignee, due, custom fields...).',
+            'inputSchema' => ['type' => 'object', 'properties' => ['task' => $task] + $taskFields, 'required' => ['task', 'title']],
             'annotations' => $rw],
         ['name' => 'check_subtask', 'title' => 'Check or uncheck a subtask',
             'description' => 'Tick a subtask done (or undo it). Subtask ids come from get_task.',
@@ -171,7 +171,7 @@ function mcp_task_fields(PDO $db, array $a): array
 function mcp_client(array $l, array $s): array
 {
     $o = ['id' => $l['id'], 'name' => $l['name'], 'folder' => $l['folder'], 'note' => $l['note']];
-    if ($s['kind'] !== 'clients') return $o + ['project_id' => $l['project_id'] ?? '', 'fields' => mcp_layout($l)];
+    if ($s['kind'] !== 'clients') return $o + ['project_id' => $l['project_id'] ?? '', 'statuses' => array_column($l['statuses'], 'name'), 'fields' => mcp_layout($l)];
     $br = nk_branch_of_list(nk_db(), $l);
     if (!$br) return ['id' => $l['id'], 'name' => $l['name'], 'branch' => ''];
     $stages = array_column($br['board']['stages'], 'name', 'id');
@@ -257,7 +257,7 @@ function mcp_call(PDO $db, string $name, array $a): array
             return ['task' => nk_update_task($db, $id, ['status' => 'done'], $bot)];
         })(),
         'comment_on_task' => ['task' => nk_comment($db, nk_find_task($db, $a['task'] ?? '')['id'], $a['text'] ?? '', $bot)],
-        'add_subtask' => ['task' => nk_add_subtask($db, nk_find_task($db, $a['task'] ?? '')['id'], $a['title'] ?? '', $bot)],
+        'add_subtask' => ['task' => mcp_named(nk_add_subtask($db, nk_find_task($db, $a['task'] ?? '')['id'], array_diff_key(mcp_task_fields($db, $a), ['list' => 1, 'space' => 1]), $bot), $db)],
         'check_subtask' => ['task' => nk_update_subtask($db, (string) ($a['subtask_id'] ?? ''), ['done' => !empty($a['done'])], $bot)],
         'delete_task' => ['deleted' => nk_delete_task($db, nk_find_task($db, $a['task'] ?? '')['id'])],
         'list_docs' => ['docs' => nk_docs($db)],

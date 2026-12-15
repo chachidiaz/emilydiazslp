@@ -9,6 +9,11 @@ require_once __DIR__ . '/../../deadlines/lib/auth.php'; // shared lab login (one
 
 const NK_TZ = 'America/Chicago'; // New Braunfels, TX
 const NK_STATUSES = ['todo' => 'To do', 'in_progress' => 'In progress', 'review' => 'Review', 'done' => 'Done'];
+// Each list has its own statuses (lists.statuses), in order. The first is where new tasks start; the one with
+// id "done" is the closed status (it can be renamed, not removed) and always comes last.
+const NK_STATUS_DEFAULT = [['id' => 'todo', 'name' => 'To do', 'color' => 'neutral'], ['id' => 'in_progress', 'name' => 'In progress', 'color' => 'coral'],
+    ['id' => 'review', 'name' => 'Review', 'color' => 'butter'], ['id' => 'done', 'name' => 'Done', 'color' => 'sage']];
+const NK_STATUS_COLORS = ['neutral', 'coral', 'butter', 'tan', 'sage', 'mauve', 'maroon'];
 const NK_PRIORITIES = ['urgent' => 'Urgent', 'high' => 'High', '' => 'None'];
 const NK_PEOPLE = [
     'chachi' => ['id' => 'chachi', 'name' => 'Chachi', 'initial' => 'C', 'role' => 'Admin', 'bot' => false],
@@ -19,7 +24,7 @@ const NK_COVERS = ['gift', 'page', 'envelope', 'camera', 'chart', 'calendar', 'h
 // Icons and colors a space can have (the icon names match the screens' icon set).
 const NK_SPACE_ICONS = ['megaphone', 'people', 'briefcase', 'globe', 'heart', 'star', 'book', 'cal', 'chart', 'gift', 'camera', 'mail', 'chat', 'home', 'spark', 'folder'];
 const NK_SPACE_COLORS = ['coral', 'sage', 'mauve', 'tan', 'maroon', 'butter'];
-const NK_BLOCK_TYPES = ['text', 'heading', 'todo', 'bullet', 'callout', 'divider', 'task'];
+const NK_BLOCK_TYPES = ['text', 'heading', 'todo', 'bullet', 'number', 'toggle', 'callout', 'banner', 'quote', 'pullquote', 'code', 'divider', 'image', 'db', 'task'];
 
 class NkError extends Exception
 {
@@ -115,6 +120,10 @@ function nk_migrate(PDO $db): void
     nk_add_col($db, 'docs', 'list_id', "TEXT NOT NULL DEFAULT ''");
     nk_add_col($db, 'docs', 'project_id', "TEXT NOT NULL DEFAULT ''");
     nk_add_col($db, 'files', 'list_id', "TEXT NOT NULL DEFAULT ''");
+    nk_add_col($db, 'lists', 'statuses', "TEXT NOT NULL DEFAULT ''");
+    nk_add_col($db, 'tasks', 'parent_id', "TEXT NOT NULL DEFAULT ''");
+    nk_add_col($db, 'tasks', 'desc_blocks', "TEXT NOT NULL DEFAULT ''");
+    if (nk_setting($db, 'subtasks_v2') === null) nk_migrate_subtasks($db);
     $hadLayouts = in_array('fields', array_column($db->query('PRAGMA table_info(lists)')->fetchAll(), 'name'), true);
     nk_add_col($db, 'lists', 'fields', "TEXT NOT NULL DEFAULT ''");
     $cols = array_column($db->query('PRAGMA table_info(lists)')->fetchAll(), 'name');
@@ -668,14 +677,71 @@ function nk_person($v, bool $allowEmpty = true): string
     return $v;
 }
 
-function nk_status($v): string
+function nk_list_statuses(array $l): array
 {
-    $v = strtolower(str_replace([' ', '-'], '_', trim((string) $v)));
-    $v = ['to_do' => 'todo', 'open' => 'todo', 'doing' => 'in_progress', 'complete' => 'done', 'completed' => 'done'][$v] ?? $v;
-    if (!isset(NK_STATUSES[$v])) {
-        throw new NkError('Status must be todo, in_progress, review or done.');
+    $raw = $l['statuses'] ?? '';
+    $s = is_array($raw) ? $raw : (($raw === '' || $raw === null) ? null : json_decode($raw, true));
+    return $s ?: NK_STATUS_DEFAULT;
+}
+
+function nk_statuses_of(PDO $db, string $listId): array
+{
+    $st = $db->prepare('SELECT statuses FROM lists WHERE id = ?');
+    $st->execute([$listId]);
+    return nk_list_statuses(['statuses' => (string) $st->fetchColumn()]);
+}
+
+// A status for a task in this list, given its id or name ("In progress", "in_progress", "done", "open", …).
+function nk_status_in(PDO $db, string $listId, $v): string
+{
+    $sts = nk_statuses_of($db, $listId);
+    $raw = trim((string) $v);
+    $norm = fn ($x) => strtolower(str_replace([' ', '-'], '_', trim((string) $x)));
+    foreach ($sts as $s) if ($s['id'] === $raw) return $s['id'];
+    foreach ($sts as $s) if ($norm($s['name']) === $norm($raw)) return $s['id'];
+    $alias = ['to_do' => 'todo', 'open' => 'todo', 'doing' => 'in_progress', 'complete' => 'done', 'completed' => 'done', 'closed' => 'done'][$norm($raw)] ?? $norm($raw);
+    foreach ($sts as $s) if ($s['id'] === $alias) return $s['id'];
+    if ($alias === 'todo') return $sts[0]['id'];
+    throw new NkError('Status must be one of: ' . implode(', ', array_column($sts, 'name')) . '.');
+}
+
+// Where a task lands when it moves to another list: the same status, else one with the same name, else the first.
+function nk_map_status(PDO $db, string $fromList, string $toList, string $status): string
+{
+    $to = nk_statuses_of($db, $toList);
+    if (in_array($status, array_column($to, 'id'), true)) return $status;
+    $name = '';
+    foreach (nk_statuses_of($db, $fromList) as $s) if ($s['id'] === $status) $name = mb_strtolower($s['name']);
+    foreach ($to as $s) if ($name !== '' && mb_strtolower($s['name']) === $name) return $s['id'];
+    return $to[0]['id'];
+}
+
+function nk_status_name(PDO $db, string $listId, string $status): string
+{
+    foreach (nk_statuses_of($db, $listId) as $s) if ($s['id'] === $status) return $s['name'];
+    return NK_STATUSES[$status] ?? $status;
+}
+
+function nk_clean_statuses($v): array
+{
+    $out = [];
+    $names = [];
+    foreach (array_slice((array) $v, 0, 20) as $s) {
+        if (!is_array($s)) $s = ['name' => (string) $s];
+        $name = nk_text($s['name'] ?? '', 40, 'status name', true);
+        if (isset($names[mb_strtolower($name)])) throw new NkError("Two statuses are called \"$name\".");
+        $names[mb_strtolower($name)] = 1;
+        $id = (string) ($s['id'] ?? '');
+        if (!preg_match('/^[a-z0-9_]{2,20}$/', $id)) $id = 's' . substr(nk_uid(), 0, 9);
+        $c = strtolower((string) ($s['color'] ?? 'neutral'));
+        if (!in_array($c, NK_STATUS_COLORS, true) && !preg_match('/^#[0-9a-f]{6}$/', $c)) $c = 'neutral';
+        $out[$id] = ['id' => $id, 'name' => $name, 'color' => $c];
     }
-    return $v;
+    if (!isset($out['done'])) throw new NkError('Keep a closed status (Done). You can rename it.');
+    $done = $out['done'];
+    unset($out['done']);
+    if (!$out) throw new NkError('Add at least one status besides ' . $done['name'] . '.');
+    return [...array_values($out), $done];
 }
 
 function nk_priority($v): string
@@ -1172,7 +1238,7 @@ function nk_list_out(array $r): array
         'note' => $r['note'], 'doc_id' => $r['doc_id'], 'sort' => (int) $r['sort'], 'archived' => (bool) $r['archived'],
         'hide_everything' => (bool) ($r['hide_everything'] ?? 0), 'stage' => $r['stage'] ?? '',
         'record' => json_decode($r['record'] ?? '{}', true) ?: new stdClass(), 'project_id' => $r['project_id'] ?? '',
-        'default_view' => $r['default_view'] ?? '', 'fields' => ($r['fields'] ?? '') === '' ? NK_LAYOUT_DEFAULT : (json_decode($r['fields'], true) ?: [])];
+        'default_view' => $r['default_view'] ?? '', 'statuses' => nk_list_statuses($r), 'fields' => ($r['fields'] ?? '') === '' ? NK_LAYOUT_DEFAULT : (json_decode($r['fields'], true) ?: [])];
 }
 
 function nk_lists(PDO $db, bool $withArchived = false): array
@@ -1253,6 +1319,7 @@ function nk_create_list(PDO $db, array $b): array
     $extra = ['project_id' => (string) ($b['project_id'] ?? '')];
     if (isset($b['fields'])) $extra['fields'] = json_encode(nk_clean_layout($db, $b['fields']));
     if (isset($b['default_view'])) $extra['default_view'] = nk_view_mode($b['default_view']);
+    if (!empty($b['statuses'])) $extra['statuses'] = json_encode(nk_clean_statuses($b['statuses']), JSON_UNESCAPED_UNICODE);
     foreach ($extra as $k => $v) $db->prepare("UPDATE lists SET $k = ? WHERE id = ?")->execute([$v, $id]);
     $l = nk_get_list($db, $id);
     nk_ensure_folder($db, $l['space_id'], $l['folder']);
@@ -1290,6 +1357,14 @@ function nk_update_list(PDO $db, string $id, array $b): array
             $db->prepare("UPDATE lists SET $k = ?, updated_at = ? WHERE id = ?")->execute([$fn($b[$k]), nk_now(), $l['id']]);
         }
     }
+    if (array_key_exists('statuses', $b)) {
+        // Tasks in a status that was taken away move to the first status.
+        $sts = nk_clean_statuses($b['statuses']);
+        $db->prepare('UPDATE lists SET statuses = ?, updated_at = ? WHERE id = ?')->execute([json_encode($sts, JSON_UNESCAPED_UNICODE), nk_now(), $id]);
+        $ids = array_column($sts, 'id');
+        $db->prepare('UPDATE tasks SET status = ?, done_at = NULL, updated_at = ? WHERE list_id = ? AND status NOT IN (' . implode(',', array_fill(0, count($ids), '?')) . ')')
+            ->execute([$sts[0]['id'], nk_now(), $id, ...$ids]);
+    }
     $l = nk_get_list($db, $id);
     nk_ensure_folder($db, $l['space_id'], $l['folder']);
     $space = nk_get_space($db, $l['space_id']);
@@ -1306,6 +1381,13 @@ function nk_update_list(PDO $db, string $id, array $b): array
 
 // ---------- tasks ----------
 
+// A subtask as its parent shows it.
+function nk_sub_brief(array $r): array
+{
+    return ['id' => $r['id'], 'title' => $r['title'], 'done' => $r['status'] === 'done', 'status' => $r['status'],
+        'assignee' => $r['assignee'], 'due' => $r['due'], 'priority' => $r['priority']];
+}
+
 function nk_task_out(array $r, array $subs = [], ?array $lists = null, ?array $spaces = null): array
 {
     $list = $lists[$r['list_id']] ?? null;
@@ -1318,7 +1400,7 @@ function nk_task_out(array $r, array $subs = [], ?array $lists = null, ?array $s
         'platform' => $r['platform'], 'est_hours' => $r['est_hours'] === null ? null : (float) $r['est_hours'],
         'tags' => json_decode($r['tags'], true) ?: [], 'doc_id' => $r['doc_id'], 'cover' => $r['cover'],
         'custom' => json_decode($r['custom'], true) ?: new stdClass(), 'sort' => (float) $r['sort'],
-        'subtasks' => $subs, 'subtasks_done' => $done, 'subtasks_total' => count($subs),
+        'subtasks' => $subs, 'subtasks_done' => $done, 'subtasks_total' => count($subs), 'parent_id' => $r['parent_id'] ?? '',
         'created_by' => $r['created_by'], 'created_at' => $r['created_at'], 'updated_at' => $r['updated_at'], 'done_at' => $r['done_at'],
     ];
 }
@@ -1339,21 +1421,24 @@ function nk_tasks(PDO $db, array $f = []): array
 {
     $lists = nk_index(nk_lists($db, true));
     $spaces = nk_index(nk_spaces($db));
+    $rows = $db->query('SELECT * FROM tasks ORDER BY sort, created_at')->fetchAll();
     $subs = [];
-    foreach ($db->query('SELECT * FROM subtasks ORDER BY sort, rowid')->fetchAll() as $s) {
-        $subs[$s['task_id']][] = ['id' => $s['id'], 'title' => $s['title'], 'done' => (bool) $s['done']];
-    }
+    foreach ($rows as $r) if ($r['parent_id'] !== '') $subs[$r['parent_id']][] = nk_sub_brief($r);
     $out = [];
     $today = nk_today();
     $week = nk_add_days($today, 7);
     $status = (string) ($f['status'] ?? 'open');
-    foreach ($db->query('SELECT * FROM tasks ORDER BY sort, created_at')->fetchAll() as $r) {
+    // Subtasks are tasks with a parent: left out unless asked for ("include" or "only").
+    $sm = (string) ($f['subtasks'] ?? '');
+    foreach ($rows as $r) {
+        if ($sm === 'only' ? $r['parent_id'] === '' : ($sm !== 'include' && $r['parent_id'] !== '')) continue;
         $t = nk_task_out($r, $subs[$r['id']] ?? [], $lists, $spaces);
         if (!isset($lists[$t['list_id']]) || $lists[$t['list_id']]['archived'] && empty($f['list'])) {
             continue;
         }
         if ($status === 'open' && $t['status'] === 'done') continue;
-        if ($status !== 'open' && $status !== 'all' && $status !== '' && $t['status'] !== $status) continue;
+        if ($status !== 'open' && $status !== 'all' && $status !== '' && $t['status'] !== $status
+            && !in_array(mb_strtolower(str_replace('_', ' ', $status)), array_map(fn ($x) => mb_strtolower($x['name']), array_filter($lists[$t['list_id']]['statuses'], fn ($x) => $x['id'] === $t['status'])), true)) continue;
         if (!empty($f['list']) && $t['list_id'] !== $f['list']) continue;
         if (!empty($f['space']) && $t['space_id'] !== $f['space']) continue;
         $who = (string) ($f['who'] ?? $f['assignee'] ?? '');
@@ -1387,11 +1472,17 @@ function nk_get_task(PDO $db, string $id, bool $withActivity = false): array
     if (!$r) {
         throw new NkError('No task with that id.', 404);
     }
-    $st = $db->prepare('SELECT * FROM subtasks WHERE task_id = ? ORDER BY sort, rowid');
+    $st = $db->prepare('SELECT * FROM tasks WHERE parent_id = ? ORDER BY sort, created_at');
     $st->execute([$id]);
-    $subs = array_map(fn ($s) => ['id' => $s['id'], 'title' => $s['title'], 'done' => (bool) $s['done']], $st->fetchAll());
+    $subs = array_map('nk_sub_brief', $st->fetchAll());
     $t = nk_task_out($r, $subs, nk_index(nk_lists($db, true)), nk_index(nk_spaces($db)));
     if ($withActivity) {
+        $t['desc_blocks'] = ($r['desc_blocks'] ?? '') !== '' ? (json_decode($r['desc_blocks'], true) ?: []) : nk_text_to_blocks($r['description']);
+        if ($t['parent_id'] !== '') {
+            $ps = $db->prepare('SELECT title FROM tasks WHERE id = ?');
+            $ps->execute([$t['parent_id']]);
+            $t['parent_title'] = (string) $ps->fetchColumn();
+        }
         $st = $db->prepare('SELECT * FROM activity WHERE task_id = ? ORDER BY created_at, rowid');
         $st->execute([$id]);
         $t['activity'] = $st->fetchAll();
@@ -1411,7 +1502,7 @@ function nk_find_task(PDO $db, $ref): array
     if ($st->fetchColumn()) {
         return nk_get_task($db, $ref);
     }
-    $all = nk_tasks($db, ['status' => 'all']);
+    $all = nk_tasks($db, ['status' => 'all', 'subtasks' => 'include']);
     $exact = array_values(array_filter($all, fn ($t) => mb_strtolower($t['title']) === mb_strtolower($ref)));
     $hits = $exact ?: array_values(array_filter($all, fn ($t) => str_contains(mb_strtolower($t['title']), mb_strtolower($ref))));
     if (count($hits) === 1) {
@@ -1428,8 +1519,16 @@ function nk_shape_task(PDO $db, array $b, bool $creating): array
 {
     $o = [];
     if ($creating || array_key_exists('title', $b)) $o['title'] = nk_text($b['title'] ?? '', 200, 'task title', true);
-    if (array_key_exists('description', $b)) $o['description'] = nk_text($b['description'], 8000, 'description');
-    if (array_key_exists('status', $b)) $o['status'] = nk_status($b['status']);
+    if (array_key_exists('desc_blocks', $b)) {
+        // The description as blocks (rich text); the plain description follows it, for search and Nook Bot.
+        $blocks = nk_clean_blocks($b['desc_blocks']);
+        $o['desc_blocks'] = json_encode($blocks, JSON_UNESCAPED_UNICODE);
+        $o['description'] = mb_substr(nk_blocks_to_text($blocks), 0, 8000);
+    } elseif (array_key_exists('description', $b)) {
+        $o['description'] = nk_text($b['description'], 8000, 'description');
+        $o['desc_blocks'] = '';
+    }
+    if (array_key_exists('status', $b)) $o['status'] = (string) $b['status']; // checked against the list in create/update
     if (array_key_exists('priority', $b)) $o['priority'] = nk_priority($b['priority']);
     if (array_key_exists('assignee', $b)) $o['assignee'] = nk_person($b['assignee']);
     if (array_key_exists('due', $b)) $o['due'] = nk_date($b['due']);
@@ -1477,11 +1576,22 @@ function nk_shape_task(PDO $db, array $b, bool $creating): array
     return $o;
 }
 
-function nk_create_task(PDO $db, array $b, string $by): array
+function nk_create_task(PDO $db, array $b, string $by, bool $log = true): array
 {
+    $parent = null;
+    $pref = (string) ($b['parent_id'] ?? $b['parent'] ?? '');
+    if ($pref !== '') {
+        // A subtask lives in its parent's list. Subtasks don't have subtasks of their own.
+        $parent = nk_find_task($db, $pref);
+        if ($parent['parent_id'] !== '') throw new NkError('A subtask can’t have subtasks. Add it to "' . $parent['title'] . '"’s parent instead.');
+        $b['list_id'] = $parent['list_id'];
+        unset($b['list'], $b['space']);
+    }
     $o = nk_shape_task($db, $b, true);
+    $o['status'] = isset($o['status']) ? nk_status_in($db, $o['list_id'], $o['status']) : nk_statuses_of($db, $o['list_id'])[0]['id'];
+    if ($parent) $o['parent_id'] = $parent['id'];
     if (isset($o['custom'])) $o['custom'] = json_encode((object) array_filter($o['custom'], fn ($v) => $v !== '' && $v !== []), JSON_UNESCAPED_UNICODE);
-    $o += ['description' => '', 'status' => 'todo', 'priority' => '', 'assignee' => '',
+    $o += ['description' => '', 'priority' => '', 'assignee' => '',
         'due' => null, 'platform' => '', 'est_hours' => null, 'tags' => '[]', 'doc_id' => null, 'cover' => '', 'custom' => '{}'];
     $now = nk_now();
     $o['id'] = nk_uid();
@@ -1496,20 +1606,33 @@ function nk_create_task(PDO $db, array $b, string $by): array
     $cols = array_keys($o);
     $db->prepare('INSERT INTO tasks (' . implode(', ', $cols) . ') VALUES (' . implode(', ', array_fill(0, count($cols), '?')) . ')')
         ->execute(array_values($o));
-    foreach ((array) ($b['subtasks'] ?? []) as $s) {
-        nk_add_subtask($db, $o['id'], is_array($s) ? ($s['title'] ?? '') : $s, $by, false);
+    if (!$parent) {
+        foreach ((array) ($b['subtasks'] ?? []) as $s) {
+            nk_create_task($db, (is_array($s) ? $s : ['title' => $s]) + ['parent_id' => $o['id']], $by, false);
+        }
     }
     nk_add_activity($db, $by, 'event', 'created this task', $o['id']);
+    if ($parent && $log) {
+        nk_add_activity($db, $by, 'event', 'added subtask "' . $o['title'] . '"', $parent['id']);
+        $db->prepare('UPDATE tasks SET updated_at = ? WHERE id = ?')->execute([nk_now(), $parent['id']]);
+    }
     return nk_get_task($db, $o['id'], true);
 }
 
 function nk_update_task(PDO $db, string $id, array $b, string $by): array
 {
     $before = nk_get_task($db, $id);
+    $pq = $db->prepare('SELECT desc_blocks FROM tasks WHERE id = ?');
+    $pq->execute([$id]);
+    $prevDesc = (string) $pq->fetchColumn();
+    if ($before['parent_id'] !== '') unset($b['list_id'], $b['list'], $b['space']); // a subtask follows its parent's list
     $o = nk_shape_task($db, $b, false);
     if (!$o) {
         return nk_get_task($db, $id, true);
     }
+    $listTo = $o['list_id'] ?? $before['list_id'];
+    if (isset($o['status'])) $o['status'] = nk_status_in($db, $listTo, $o['status']);
+    elseif ($listTo !== $before['list_id']) $o['status'] = nk_map_status($db, $before['list_id'], $listTo, $before['status']);
     if (isset($o['custom'])) {
         // File fields: keep only files that belong to this task; delete the ones taken off.
         $byId = nk_index(nk_fields($db));
@@ -1536,7 +1659,22 @@ function nk_update_task(PDO $db, string $id, array $b, string $by): array
     $o['updated_at'] = nk_now();
     $sets = implode(', ', array_map(fn ($k) => "$k = ?", array_keys($o)));
     $db->prepare("UPDATE tasks SET $sets WHERE id = ?")->execute([...array_values($o), $id]);
+    if ($listTo !== $before['list_id']) {
+        // Its subtasks move with it.
+        $st = $db->prepare('SELECT id, status FROM tasks WHERE parent_id = ?');
+        $st->execute([$id]);
+        foreach ($st->fetchAll() as $c) {
+            $db->prepare('UPDATE tasks SET list_id = ?, status = ?, updated_at = ? WHERE id = ?')
+                ->execute([$listTo, nk_map_status($db, $before['list_id'], $listTo, $c['status']), nk_now(), $c['id']]);
+        }
+    }
     $after = nk_get_task($db, $id);
+    if (isset($o['desc_blocks'])) {
+        $was = nk_block_mentions(json_decode($prevDesc ?: '[]', true) ?: []);
+        foreach (array_diff(nk_block_mentions(json_decode($o['desc_blocks'], true) ?: []), $was) as $p) {
+            nk_add_activity($db, $by, 'event', 'mentioned ' . NK_PEOPLE[$p]['name'] . ' in the description', $id);
+        }
+    }
     foreach (nk_describe_changes($db, $before, $after) as $line) {
         nk_add_activity($db, $by, 'event', $line, $id);
     }
@@ -1546,7 +1684,7 @@ function nk_update_task(PDO $db, string $id, array $b, string $by): array
 function nk_describe_changes(PDO $db, array $a, array $b): array
 {
     $out = [];
-    if ($a['status'] !== $b['status']) $out[] = $b['status'] === 'done' ? 'marked this done' : 'moved this to ' . NK_STATUSES[$b['status']];
+    if ($a['status'] !== $b['status']) $out[] = $b['status'] === 'done' ? 'marked this done' : 'moved this to ' . nk_status_name($db, $b['list_id'], $b['status']);
     if ($a['priority'] !== $b['priority']) $out[] = 'set priority to ' . NK_PRIORITIES[$b['priority']];
     if ($a['assignee'] !== $b['assignee']) $out[] = $b['assignee'] ? 'assigned this to ' . NK_PEOPLE[$b['assignee']]['name'] : 'unassigned this';
     if ($a['due'] !== $b['due']) $out[] = $b['due'] ? 'set the due date to ' . (new DateTimeImmutable($b['due']))->format('D, M j') : 'cleared the due date';
@@ -1559,8 +1697,8 @@ function nk_describe_changes(PDO $db, array $a, array $b): array
 function nk_delete_task(PDO $db, string $id): array
 {
     $t = nk_get_task($db, $id);
+    foreach ($t['subtasks'] as $s) nk_delete_task($db, $s['id']);
     $db->prepare('DELETE FROM tasks WHERE id = ?')->execute([$id]);
-    $db->prepare('DELETE FROM subtasks WHERE task_id = ?')->execute([$id]);
     $db->prepare('DELETE FROM activity WHERE task_id = ?')->execute([$id]);
     $st = $db->prepare('SELECT * FROM files WHERE task_id = ?');
     $st->execute([$id]);
@@ -1570,40 +1708,47 @@ function nk_delete_task(PDO $db, string $id): array
 
 function nk_add_subtask(PDO $db, string $taskId, $title, string $by, bool $log = true): array
 {
-    nk_get_task($db, $taskId);
-    $title = nk_text($title, 200, 'subtask', true);
-    $st = $db->prepare('SELECT COALESCE(MAX(sort), 0) + 1 FROM subtasks WHERE task_id = ?');
-    $st->execute([$taskId]);
-    $id = nk_uid();
-    $db->prepare('INSERT INTO subtasks (id, task_id, title, done, sort) VALUES (?, ?, ?, 0, ?)')->execute([$id, $taskId, $title, (int) $st->fetchColumn()]);
-    $db->prepare('UPDATE tasks SET updated_at = ? WHERE id = ?')->execute([nk_now(), $taskId]);
-    if ($log) {
-        nk_add_activity($db, $by, 'event', 'added subtask "' . $title . '"', $taskId);
-    }
-    return nk_get_task($db, $taskId, true);
+    $b = is_array($title) ? $title : ['title' => $title];
+    nk_create_task($db, $b + ['parent_id' => $taskId], $by, $log);
+    return nk_get_task($db, nk_find_task($db, $taskId)['id'], true);
 }
 
+// The old subtask calls: title, done (true moves it to the closed status, false to the first) or delete.
+// Returns the parent task.
 function nk_update_subtask(PDO $db, string $subId, array $b, string $by): array
 {
-    $st = $db->prepare('SELECT * FROM subtasks WHERE id = ?');
-    $st->execute([$subId]);
-    $s = $st->fetch();
-    if (!$s) {
-        throw new NkError('No subtask with that id.', 404);
-    }
+    $s = nk_get_task($db, $subId);
+    if ($s['parent_id'] === '') throw new NkError('That task isn’t a subtask.', 404);
     if (!empty($b['delete'])) {
-        $db->prepare('DELETE FROM subtasks WHERE id = ?')->execute([$subId]);
-        return nk_get_task($db, $s['task_id'], true);
+        nk_delete_task($db, $subId);
+        nk_add_activity($db, $by, 'event', 'deleted subtask "' . $s['title'] . '"', $s['parent_id']);
+        return nk_get_task($db, $s['parent_id'], true);
     }
-    if (array_key_exists('title', $b)) {
-        $db->prepare('UPDATE subtasks SET title = ? WHERE id = ?')->execute([nk_text($b['title'], 200, 'subtask', true), $subId]);
+    $o = array_intersect_key($b, array_flip(['title', 'status', 'priority', 'assignee', 'due', 'custom', 'desc_blocks', 'description', 'tags']));
+    if (array_key_exists('done', $b) && (bool) $b['done'] !== ($s['status'] === 'done')) $o['status'] = $b['done'] ? 'done' : nk_statuses_of($db, $s['list_id'])[0]['id'];
+    if ($o) nk_update_task($db, $subId, $o, $by);
+    if (isset($o['status']) && ($o['status'] === 'done') !== ($s['status'] === 'done')) {
+        nk_add_activity($db, $by, 'event', ($o['status'] === 'done' ? 'checked off "' : 'unchecked "') . $s['title'] . '"', $s['parent_id']);
     }
-    if (array_key_exists('done', $b) && (bool) $b['done'] !== (bool) $s['done']) {
-        $db->prepare('UPDATE subtasks SET done = ? WHERE id = ?')->execute([$b['done'] ? 1 : 0, $subId]);
-        nk_add_activity($db, $by, 'event', ($b['done'] ? 'checked off "' : 'unchecked "') . $s['title'] . '"', $s['task_id']);
+    $db->prepare('UPDATE tasks SET updated_at = ? WHERE id = ?')->execute([nk_now(), $s['parent_id']]);
+    return nk_get_task($db, $s['parent_id'], true);
+}
+
+// One-time: the old checklist subtasks become tasks with a parent (same ids, same list).
+function nk_migrate_subtasks(PDO $db): void
+{
+    $db->beginTransaction();
+    $rows = $db->query('SELECT s.*, t.list_id, t.created_by, t.created_at FROM subtasks s JOIN tasks t ON t.id = s.task_id ORDER BY s.sort, s.rowid')->fetchAll();
+    $ins = $db->prepare("INSERT OR IGNORE INTO tasks (id, list_id, title, description, status, priority, assignee, due, platform, est_hours, tags, doc_id, cover, custom, sort,
+        created_by, created_at, updated_at, done_at, parent_id) VALUES (?, ?, ?, '', ?, '', '', NULL, '', NULL, '[]', NULL, '', '{}', ?, ?, ?, ?, ?, ?)");
+    foreach ($rows as $r) {
+        $first = nk_statuses_of($db, $r['list_id'])[0]['id'];
+        $ins->execute([$r['id'], $r['list_id'], $r['title'], $r['done'] ? 'done' : $first, (float) $r['sort'], $r['created_by'], $r['created_at'], nk_now(),
+            $r['done'] ? nk_now() : null, $r['task_id']]);
     }
-    $db->prepare('UPDATE tasks SET updated_at = ? WHERE id = ?')->execute([nk_now(), $s['task_id']]);
-    return nk_get_task($db, $s['task_id'], true);
+    $db->exec('DELETE FROM subtasks');
+    nk_set_setting($db, 'subtasks_v2', '1');
+    $db->commit();
 }
 
 function nk_comment(PDO $db, string $taskId, $text, string $by): array
@@ -1615,6 +1760,50 @@ function nk_comment(PDO $db, string $taskId, $text, string $by): array
 
 // ---------- docs ----------
 
+// Rich text inside a block: bold, italic, underline, strike, inline code, links, line breaks and @mentions.
+// Anything else is unwrapped to its text.
+function nk_clean_html(string $html): string
+{
+    if ($html === '' || !str_contains($html, '<') && !str_contains($html, '&')) return $html;
+    $doc = new DOMDocument();
+    libxml_use_internal_errors(true);
+    $doc->loadHTML('<?xml encoding="utf-8"?><div id="r">' . $html . '</div>', LIBXML_NONET);
+    libxml_clear_errors();
+    $root = $doc->getElementById('r');
+    if (!$root) return htmlspecialchars(strip_tags($html), ENT_QUOTES);
+    $walk = function (DOMNode $n) use (&$walk): string {
+        $out = '';
+        foreach ($n->childNodes as $c) {
+            if ($c instanceof DOMText) { $out .= htmlspecialchars($c->nodeValue, ENT_QUOTES | ENT_HTML5); continue; }
+            if (!$c instanceof DOMElement) continue;
+            $tag = strtolower($c->tagName);
+            $tag = ['strong' => 'b', 'em' => 'i', 'strike' => 's', 'del' => 's'][$tag] ?? $tag;
+            if ($tag === 'br') { $out .= '<br>'; continue; }
+            if (in_array($tag, ['script', 'style', 'template', 'iframe', 'object', 'svg'], true)) continue;
+            if ($tag === 'span' && str_contains(' ' . $c->getAttribute('class') . ' ', ' mention ')) {
+                $p = $c->getAttribute('data-person');
+                if (isset(NK_PEOPLE[$p])) $out .= '<span class="mention" data-person="' . $p . '" contenteditable="false">@' . htmlspecialchars(NK_PEOPLE[$p]['name'], ENT_QUOTES) . '</span>';
+                continue;
+            }
+            $inner = $walk($c);
+            if (in_array($tag, ['b', 'i', 'u', 's', 'code'], true)) { $out .= $inner === '' ? '' : "<$tag>$inner</$tag>"; continue; }
+            if ($tag === 'a') {
+                $href = trim($c->getAttribute('href'));
+                $out .= preg_match('#^(https?://|mailto:|\#/)#i', $href) ? '<a href="' . htmlspecialchars($href, ENT_QUOTES) . '" target="_blank" rel="noopener">' . $inner . '</a>' : $inner;
+                continue;
+            }
+            $out .= ($tag === 'div' || $tag === 'p') && $out !== '' ? '<br>' . $inner : $inner;
+        }
+        return $out;
+    };
+    return preg_replace('#(<br>)+$#', '', $walk($root));
+}
+
+function nk_html_text(string $html): string
+{
+    return html_entity_decode(strip_tags(str_replace('<br>', "\n", $html)), ENT_QUOTES | ENT_HTML5, 'UTF-8');
+}
+
 function nk_clean_blocks($blocks): array
 {
     $out = [];
@@ -1624,12 +1813,63 @@ function nk_clean_blocks($blocks): array
         }
         $type = in_array($b['type'] ?? '', NK_BLOCK_TYPES, true) ? $b['type'] : 'text';
         $o = ['id' => preg_match('/^[a-z0-9]{4,20}$/', (string) ($b['id'] ?? '')) ? $b['id'] : nk_uid(), 'type' => $type];
-        if ($type !== 'divider') $o['text'] = nk_text($b['text'] ?? '', 4000, 'text');
+        if (!in_array($type, ['divider', 'image', 'db'], true)) {
+            if ($type !== 'code' && isset($b['html']) && $b['html'] !== '') {
+                $o['html'] = mb_substr(nk_clean_html((string) $b['html']), 0, 20000);
+                $o['text'] = mb_substr(nk_html_text($o['html']), 0, 8000);
+                if ($o['html'] === htmlspecialchars($o['text'], ENT_QUOTES | ENT_HTML5)) unset($o['html']);
+            } else {
+                $o['text'] = mb_substr((string) ($b['text'] ?? ''), 0, $type === 'code' ? 20000 : 8000);
+            }
+        }
+        $indent = (int) ($b['indent'] ?? 0);
+        if ($indent > 0) $o['indent'] = min(4, $indent);
         if ($type === 'todo') $o['done'] = !empty($b['done']);
         if ($type === 'task') $o['task_id'] = (string) ($b['task_id'] ?? '');
+        if ($type === 'heading') {
+            $o['level'] = max(1, min(3, (int) ($b['level'] ?? 1)));
+            if (!empty($b['toggle'])) $o['toggle'] = true;
+        }
+        if ($type === 'toggle' || !empty($o['toggle'])) $o['open'] = !array_key_exists('open', $b) || !empty($b['open']);
+        if (in_array($type, ['callout', 'banner'], true)) {
+            $c = strtolower((string) ($b['color'] ?? ''));
+            $o['color'] = in_array($c, NK_STATUS_COLORS, true) ? $c : ($type === 'banner' ? 'coral' : 'butter');
+        }
+        if ($type === 'code') $o['lang'] = mb_substr(preg_replace('/[^a-z0-9+#.-]/i', '', (string) ($b['lang'] ?? '')), 0, 20);
+        if ($type === 'image') {
+            $o['file_id'] = preg_match('/^[a-z0-9]{4,20}$/', (string) ($b['file_id'] ?? '')) ? $b['file_id'] : '';
+            $o['caption'] = nk_text($b['caption'] ?? '', 300, 'caption');
+            $o['width'] = in_array($b['width'] ?? '', ['small', 'medium', 'full'], true) ? $b['width'] : 'full';
+        }
+        if ($type === 'db') $o['list_id'] = preg_match('/^[a-z0-9_-]{1,40}$/i', (string) ($b['list_id'] ?? '')) ? $b['list_id'] : '';
         $out[] = $o;
     }
     return array_slice($out, 0, 2000);
+}
+
+// People @mentioned in blocks.
+function nk_block_mentions(array $blocks): array
+{
+    $who = [];
+    foreach ($blocks as $b) {
+        if (preg_match_all('/data-person="([a-z]+)"/', (string) ($b['html'] ?? ''), $m)) foreach ($m[1] as $p) $who[$p] = 1;
+    }
+    return array_keys($who);
+}
+
+// An image put into a doc or a task description. Served behind the lab login, like file fields.
+function nk_add_upload(PDO $db, array $file, string $by): array
+{
+    if (($file['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_OK) throw new NkError("The picture didn't upload. Pictures can be up to 20 MB.");
+    if ($file['size'] > 20 * 1024 * 1024) throw new NkError('That picture is over 20 MB.');
+    $mime = (new finfo(FILEINFO_MIME_TYPE))->file($file['tmp_name']) ?: '';
+    if (!in_array($mime, ['image/jpeg', 'image/png', 'image/gif', 'image/webp'], true)) throw new NkError('Pick a JPG, PNG, GIF or WebP picture.');
+    $name = mb_substr(preg_replace('/[\x00-\x1f\/\\\\]+/', '', (string) ($file['name'] ?? 'picture')) ?: 'picture', 0, 120);
+    $id = nk_uid();
+    if (!move_uploaded_file($file['tmp_name'], nk_files_dir() . '/' . $id)) throw new NkError("Couldn't save the picture on the server.", 500);
+    $db->prepare('INSERT INTO files (id, task_id, list_id, field_id, name, mime, size, path, created_by, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
+        ->execute([$id, '', '', '_img', $name, $mime, (int) $file['size'], $id, $by, nk_now()]);
+    return ['id' => $id, 'name' => $name, 'mime' => $mime, 'size' => (int) $file['size']];
 }
 
 // Turn plain text (as a bot would write it) into blocks: "# " heading, "- " bullet, "[ ] "/"[x] " to-do,
@@ -1641,7 +1881,8 @@ function nk_text_to_blocks(string $text): array
         $t = trim($line);
         if ($t === '') continue;
         if ($t === '---') $blocks[] = ['type' => 'divider'];
-        elseif (preg_match('/^#{1,6}\s+(.*)$/', $t, $m)) $blocks[] = ['type' => 'heading', 'text' => $m[1]];
+        elseif (preg_match('/^(#{1,6})\s+(.*)$/', $t, $m)) $blocks[] = ['type' => 'heading', 'text' => $m[2], 'level' => min(3, strlen($m[1]))];
+        elseif (preg_match('/^\d+[.)]\s+(.*)$/', $t, $m)) $blocks[] = ['type' => 'number', 'text' => $m[1]];
         elseif (preg_match('/^[-*]\s+\[( |x|X)\]\s+(.*)$/', $t, $m) || preg_match('/^\[( |x|X)\]\s+(.*)$/', $t, $m)) $blocks[] = ['type' => 'todo', 'text' => $m[2], 'done' => strtolower($m[1]) === 'x'];
         elseif (preg_match('/^[-*•]\s+(.*)$/', $t, $m)) $blocks[] = ['type' => 'bullet', 'text' => $m[1]];
         elseif (preg_match('/^>\s*(.*)$/', $t, $m)) $blocks[] = ['type' => 'callout', 'text' => $m[1]];
@@ -1655,10 +1896,13 @@ function nk_blocks_to_text(array $blocks): string
     $lines = [];
     foreach ($blocks as $b) {
         $lines[] = match ($b['type']) {
-            'heading' => '# ' . $b['text'], 'bullet' => '- ' . $b['text'], 'todo' => '[' . (!empty($b['done']) ? 'x' : ' ') . '] ' . $b['text'],
+            'heading' => str_repeat('#', $b['level'] ?? 1) . ' ' . $b['text'], 'bullet' => '- ' . $b['text'], 'number' => '1. ' . $b['text'],
+            'toggle' => '▸ ' . $b['text'], 'quote', 'pullquote' => '" ' . $b['text'], 'banner' => '> ' . $b['text'], 'code' => "```\n" . $b['text'] . "\n```",
+            'image' => '(picture' . (($b['caption'] ?? '') !== '' ? ': ' . $b['caption'] : '') . ')', 'db' => '(list ' . ($b['list_id'] ?? '') . ')', 'todo' => '[' . (!empty($b['done']) ? 'x' : ' ') . '] ' . $b['text'],
             'callout' => '> ' . $b['text'], 'divider' => '---', 'task' => '(linked task ' . ($b['task_id'] ?? '') . ') ' . $b['text'],
-            default => $b['text'],
+            default => $b['text'] ?? '',
         };
+        if (!empty($b['indent']) && $lines) $lines[count($lines) - 1] = str_repeat('  ', $b['indent']) . end($lines);
     }
     return implode("\n", $lines);
 }
@@ -1764,6 +2008,7 @@ function nk_update_doc(PDO $db, string $id, array $b, string $by): array
     if (!empty($b['append_text'])) $blocks = array_merge($blocks ?? $d['blocks'], nk_text_to_blocks((string) $b['append_text']));
     if ($blocks !== null) {
         $sets['blocks'] = json_encode($blocks, JSON_UNESCAPED_UNICODE);
+        foreach (array_diff(nk_block_mentions($blocks), nk_block_mentions($d['blocks'])) as $p) $what[] = 'mentioned ' . NK_PEOPLE[$p]['name'];
         // Name the section that changed, like "edited Checklist".
         $section = nk_changed_section($d['blocks'], $blocks);
         $what[] = $section ? 'edited ' . $section : 'edited this doc';
@@ -2046,6 +2291,7 @@ function nk_boot(PDO $db): array
         'lists' => nk_lists($db),
         'folders' => nk_folders($db),
         'tasks' => nk_tasks($db, ['status' => 'all']),
+        'subtasks' => nk_tasks($db, ['status' => 'all', 'subtasks' => 'only']),
         'docs' => nk_docs($db),
         'views' => nk_views($db, nk_me()),
         'projects' => nk_projects($db),

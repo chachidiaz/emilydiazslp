@@ -78,6 +78,8 @@ const ICONS = {
   menu: 'M4 7h16M4 12h16M4 17h16',
   logout: 'M14.5 4H19a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1h-4.5M10 8l-4 4 4 4M6 12h10',
   sub: 'M7 4v8a3 3 0 0 0 3 3h8.5M15.5 12l3 3-3 3',
+  grip: circle(9, 6, 1.2) + circle(15, 6, 1.2) + circle(9, 12, 1.2) + circle(15, 12, 1.2) + circle(9, 18, 1.2) + circle(15, 18, 1.2),
+  bulb: 'M9 18h6M10 21h4M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2.1h5c0-.9.4-1.6 1-2.1A6 6 0 0 0 12 3z',
   spark: 'M12 3.5l2 5.5 5.5 2-5.5 2-2 5.5-2-5.5-5.5-2 5.5-2z',
   arrow: 'M5 12h14M13 6l6 6-6 6',
   edit: 'M4 20h4L19 9l-4-4L4 16zM13.5 6.5l4 4',
@@ -107,8 +109,35 @@ const COVERS = {
 };
 const COVER_NAMES = { gift: 'Gift boxes', page: 'Web page', envelope: 'Envelope', camera: 'Camera', chart: 'Chart', calendar: 'Calendar', heart: 'Heart', star: 'Star' };
 
-const STATUSES = [['todo', 'To do'], ['in_progress', 'In progress'], ['review', 'Review'], ['done', 'Done']];
-const STATUS_NAME = Object.fromEntries(STATUSES);
+// Each list has its own statuses ({id, name, color}), in order, with "done" (the closed one) always last.
+// Lists that never changed theirs use these. Views that mix lists match statuses by name.
+const STATUS_DEF = [{ id: 'todo', name: 'To do', color: 'neutral' }, { id: 'in_progress', name: 'In progress', color: 'coral' }, { id: 'review', name: 'Review', color: 'butter' }, { id: 'done', name: 'Done', color: 'sage' }];
+const ST_COLORS = [['neutral', 'Cream'], ['coral', 'Coral'], ['butter', 'Butter'], ['tan', 'Tan'], ['sage', 'Sage'], ['mauve', 'Mauve'], ['maroon', 'Maroon']];
+const BUILT_ST = new Set(STATUS_DEF.map((x) => x.id));
+const statusesOf = (listId) => { const l = S.lists.find((x) => x.id === listId); return l?.statuses?.length ? l.statuses : STATUS_DEF; };
+const stOf = (t) => statusesOf(t.list_id).find((x) => x.id === t.status) || STATUS_DEF.find((x) => x.id === t.status) || { id: t.status, name: t.status || 'To do', color: 'neutral' };
+const statusName = (t) => stOf(t).name;
+const stKey = (x) => (BUILT_ST.has(x.id) ? x.id : 'n:' + x.name.toLowerCase());
+const statusKeyOf = (t) => stKey(stOf(t));
+const stIdx = (t) => (t.status === 'done' ? 99 : Math.max(0, statusesOf(t.list_id).findIndex((x) => x.id === t.status)));
+const firstStatus = (listId) => statusesOf(listId)[0].id;
+// The statuses of several lists, merged: same id or same name is one column. Done comes last.
+function statusUnion(listIds) {
+  const m = new Map();
+  const ids = [...new Set(listIds.filter(Boolean))];
+  (ids.length ? ids : ['']).forEach((id) => statusesOf(id).forEach((x) => {
+    const k = stKey(x);
+    if (!m.has(k)) m.set(k, { key: k, names: [x.name], color: x.color });
+    else if (!m.get(k).names.includes(x.name)) m.get(k).names.push(x.name);
+  }));
+  const all = [...m.values()].map((u) => ({ ...u, name: u.names.join(' / ') }));
+  return [...all.filter((u) => u.key !== 'done'), ...all.filter((u) => u.key === 'done')];
+}
+// A status key from a mixed view, as one of this list's status ids (or null when the list has no such status).
+const resolveStatus = (listId, key) => statusesOf(listId).find((x) => x.id === key || stKey(x) === key)?.id || null;
+const stColorCls = (c) => (isHex(c) ? '' : 'sc-' + (c || 'neutral'));
+const stDot = (c) => `<span class="sdot ${stColorCls(c)}"${isHex(c) ? ` style="--sc:${c}"` : ''} aria-hidden="true"></span>`;
+const STATUSES = STATUS_DEF.map((x) => [x.id, x.name]);
 const PRIOS = [['urgent', 'Urgent'], ['high', 'High'], ['', 'None']];
 const PRIO_NAME = { urgent: 'Urgent', high: 'High', '': 'None' };
 // Icons and colors a space can have (same lists as the server's NK_SPACE_ICONS and NK_SPACE_COLORS).
@@ -180,14 +209,14 @@ addEventListener('resize', () => { if (document.querySelector('.shell')) sbSet(s
 
 function applyBoot(b) {
   Object.assign(S, { me: b.me, today: b.today, people: b.people, spaces: b.spaces, lists: b.lists, folders: b.folders || [], tasks: b.tasks, docs: b.docs, views: b.views, widgets: b.widgets, seen: b.seen_at || {},
-    fields: b.fields || [], fieldNames: b.field_names || {}, favorites: b.favorites || [], projects: b.projects || [], templates: b.field_templates || [] });
+    fields: b.fields || [], fieldNames: b.field_names || {}, favorites: b.favorites || [], projects: b.projects || [], templates: b.field_templates || [], subs: b.subtasks || [] });
 }
 
 // ---------------------------------------------------------------- lookups and formatting
 const person = (id) => S.people.find((p) => p.id === id);
 const space = (id) => S.spaces.find((s) => s.id === id);
 const list = (id) => S.lists.find((l) => l.id === id);
-const task = (id) => S.tasks.find((t) => t.id === id);
+const task = (id) => S.tasks.find((t) => t.id === id) || (S.subs || []).find((t) => t.id === id);
 const doc = (id) => S.docs.find((d) => d.id === id);
 const project = (id) => S.projects.find((p) => p.id === id);
 const folder = (id) => S.folders.find((f) => f.id === id);
@@ -223,7 +252,10 @@ function ago(iso) {
   if (s < 604800) return Math.floor(s / 86400) + ' days ago';
   return new Date(iso).toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: TZ });
 }
-const statusPill = (s, solid = false, attrs = '') => `<span class="pill ${solid ? 'solid ' : ''}${esc(s)}" ${attrs}>${esc(STATUS_NAME[s])}</span>`;
+function statusPill(t, solid = false, attrs = '') {
+  const x = typeof t === 'string' ? (STATUS_DEF.find((y) => y.id === t) || { id: t, name: t, color: 'neutral' }) : stOf(t);
+  return `<span class="pill st ${solid ? 'solid ' : ''}${stColorCls(x.color)}"${isHex(x.color) ? ` style="--sc:${x.color}"` : ''} ${attrs}>${esc(x.name)}</span>`;
+}
 const prioPill = (p) => (p ? `<span class="pill ${esc(p)}">${esc(PRIO_NAME[p])}</span>` : '<span class="dash" aria-label="No priority">–</span>');
 const tagPill = (t) => { let h = 0; for (const c of t) h = (h * 31 + c.charCodeAt(0)) >>> 0; return `<span class="pill tag t${(h % 4) + 1}">${esc(t)}</span>`; };
 const pathOf = (t) => [space(t.space_id)?.name, list(t.list_id)?.name || t.list].filter(Boolean).join(' › ');
@@ -252,7 +284,7 @@ function fieldDefs() {
     created_at: (t) => (t.created_at || '').slice(0, 10), updated_at: (t) => (t.updated_at || '').slice(0, 10),
   };
   const opts = {
-    status: () => STATUSES, priority: () => PRIOS.filter(([k]) => k), assignee: () => S.people.map((p) => [p.id, p.name]),
+    status: () => statusUnion(S.lists.map((l) => l.id)).flatMap((u) => S.lists.flatMap((l) => statusesOf(l.id).filter((x) => stKey(x) === u.key).map((x) => [x.id, x.name]))).filter((p, i, a) => a.findIndex((q) => q[0] === p[0]) === i), priority: () => PRIOS.filter(([k]) => k), assignee: () => S.people.map((p) => [p.id, p.name]),
     list: () => S.lists.map((l) => [l.id, l.name]), space: () => S.spaces.map((x) => [x.id, x.name]), doc: () => S.docs.map((d) => [d.id, d.title]),
   };
   return [
@@ -308,13 +340,12 @@ function ruleOk(t, r) {
 const ruleText = (r) => { const d = fieldDef(r.f); if (!d) return ''; const op = (OPS[d.type] || OPS.text).find(([k]) => k === r.op)?.[1] || r.op; return `${d.label} ${op}${noValue(r.op) ? '' : ' ' + (showVal(d, d.type === 'number' ? r.v : r.v) || '“”')}`; };
 
 // ---------------------------------------------------------------- tasks: filter, sort, group
-const STATUS_ORDER = { todo: 0, in_progress: 1, review: 2, done: 3 };
 const PRIO_ORDER = { urgent: 0, high: 1, '': 2 };
 function filterTasks(f, base = S.tasks) {
   const week = addDays(S.today, 7);
   return base.filter((t) => {
     if (f.status === 'open' && t.status === 'done') return false;
-    if (f.status && f.status !== 'open' && f.status !== 'all' && t.status !== f.status) return false;
+    if (f.status && f.status !== 'open' && f.status !== 'all' && t.status !== f.status && statusKeyOf(t) !== f.status) return false;
     const who = f.who === 'me' ? S.me : f.who;
     if (who && who !== 'anyone' && (who === 'none' ? t.assignee !== '' : t.assignee !== who)) return false;
     if (f.space && t.space_id !== f.space) return false;
@@ -335,7 +366,7 @@ function filterTasks(f, base = S.tasks) {
 function cmpDue(a, b) { return (a.due || '9999') < (b.due || '9999') ? -1 : (a.due || '9999') > (b.due || '9999') ? 1 : 0; }
 function sortTasks(arr, { key, dir }) {
   const by = {
-    status: (a, b) => STATUS_ORDER[a.status] - STATUS_ORDER[b.status],
+    status: (a, b) => stIdx(a) - stIdx(b),
     priority: (a, b) => PRIO_ORDER[a.priority] - PRIO_ORDER[b.priority],
     assignee: (a, b) => (firstName(a.assignee) || '~').localeCompare(firstName(b.assignee) || '~'),
     due: cmpDue,
@@ -364,13 +395,13 @@ function dueGroup(t) {
 function groupTasks(arr, by) {
   const G = {
     due: [['overdue', 'Overdue', 'c-mauve'], ['today', 'Today', 'c-coral'], ['week', 'Next 7 days', 'c-tan'], ['later', 'Later', 'c-sage'], ['none', 'No due date', 'c-sage']],
-    status: STATUSES.map(([k, n], i) => [k, n, ['c-sage', 'c-coral', 'c-tan', 'c-maroon'][i]]),
+    status: statusUnion(arr.map((t) => t.list_id)).map((u) => [u.key, u.name, 'c-' + ({ neutral: 'sage', butter: 'tan' }[u.color] || (isHex(u.color) ? 'sage' : u.color))]),
     space: S.spaces.map((s) => [s.id, s.name, 'c-' + cn(s.color)]),
     assignee: [...S.people.map((p) => [p.id, p.name, { chachi: 'c-coral', emily: 'c-sage', bot: 'c-tan' }[p.id]]), ['', 'Unassigned', 'c-sage']],
     priority: PRIOS.map(([k, n], i) => [k, k ? n : 'No priority', ['c-mauve', 'c-coral', 'c-sage'][i]]),
   }[by];
   if (!G) return genericGroups(arr, by);
-  const keyOf = { due: dueGroup, status: (t) => t.status, space: (t) => t.space_id, assignee: (t) => t.assignee, priority: (t) => t.priority }[by];
+  const keyOf = { due: dueGroup, status: statusKeyOf, space: (t) => t.space_id, assignee: (t) => t.assignee, priority: (t) => t.priority }[by];
   let groups = G.map(([key, name, cls]) => ({ key, name, cls, tasks: arr.filter((t) => keyOf(t) === key) })).filter((g) => g.tasks.length);
   if (by === 'due' && sc().sort.key === 'due' && sc().sort.dir < 0) groups = groups.reverse();
   return groups;
@@ -684,6 +715,8 @@ function panelShell(title, body, { wide = false, key } = {}) {
 // ---------------------------------------------------------------- render
 let focusKey = null;
 function render() {
+  edSyncAll();
+  const ec = edCapture();
   S.route = parseRoute();
   closeMenu();
   const r = S.route;
@@ -702,6 +735,7 @@ function render() {
   const want = focusKey || fk;
   focusKey = null;
   if (want) { const el = $(`[data-k="${CSS.escape(want)}"]`); if (el) { el.focus({ preventScroll: true }); if (el.setSelectionRange && el.value != null && el.type !== 'date' && el.type !== 'number') el.setSelectionRange(el.value.length, el.value.length); } }
+  else if (ec) edRestore(ec);
   afterRender[r.name]?.();
   autosize();
 }
@@ -710,11 +744,14 @@ function renderPanel() {
   const p = $('#panel');
   if (!fn || !p) return render();
   const fk = document.activeElement?.dataset?.k;
+  edSyncAll();
+  const ec = edCapture();
   const { panel } = fn(S.route, true);
   const tmp = document.createElement('div');
   tmp.innerHTML = panel || '';
   p.replaceWith(tmp.firstElementChild || document.createComment(''));
   if (fk) $(`[data-k="${CSS.escape(fk)}"]`)?.focus({ preventScroll: true });
+  else if (ec) edRestore(ec);
   autosize();
 }
 const afterRender = {};
@@ -741,12 +778,48 @@ async function loadTask(id) {
 const renderPanelOrAll = () => (S.route.name === 'task' ? render() : renderPanel());
 
 // ---------------------------------------------------------------- task mutations
+// Top-level tasks live in S.tasks, subtasks in S.subs. A parent carries short briefs of its subtasks.
+const subBrief = (t) => ({ id: t.id, title: t.title, done: t.status === 'done', status: t.status, assignee: t.assignee, due: t.due, priority: t.priority });
 function upsert(t) {
   const slim = { ...t };
   delete slim.activity;
-  const i = S.tasks.findIndex((x) => x.id === t.id);
-  if (i >= 0) S.tasks[i] = slim; else S.tasks.push(slim);
+  const arr = t.parent_id ? S.subs : S.tasks;
+  const i = arr.findIndex((x) => x.id === t.id);
+  if (i >= 0) arr[i] = { ...arr[i], ...slim }; else arr.push(slim);
+  const typing = descTimers[t.id] && S.full[t.id]?.desc_blocks; // keep what's being typed in the description
   if (t.activity) S.full[t.id] = t; else if (S.full[t.id]) S.full[t.id] = { ...S.full[t.id], ...slim };
+  if (typing && S.full[t.id]) S.full[t.id].desc_blocks = typing;
+  if (t.parent_id) {
+    [S.tasks.find((x) => x.id === t.parent_id), S.full[t.parent_id]].forEach((p) => {
+      if (!p?.subtasks) return;
+      const j = p.subtasks.findIndex((x) => x.id === t.id);
+      if (j >= 0) p.subtasks[j] = subBrief(t); else p.subtasks.push(subBrief(t));
+      p.subtasks_total = p.subtasks.length;
+      p.subtasks_done = p.subtasks.filter((x) => x.done).length;
+    });
+  } else if (Array.isArray(t.subtasks)) {
+    const ids = new Set(t.subtasks.map((x) => x.id));
+    S.subs = S.subs.filter((x) => x.parent_id !== t.id || ids.has(x.id));
+    t.subtasks.forEach((b) => {
+      const ex = S.subs.find((x) => x.id === b.id);
+      const { done, ...rest } = b; // eslint-disable-line no-unused-vars
+      if (ex) Object.assign(ex, rest);
+      else S.subs.push({ tags: [], custom: {}, platform: '', est_hours: null, cover: '', ...rest, list_id: t.list_id, space_id: t.space_id, list: t.list, parent_id: t.id });
+      if (S.full[b.id]) Object.assign(S.full[b.id], rest);
+    });
+  }
+}
+// Forget a deleted task (and its subtasks), and drop it from its parent's list.
+function dropTask(t) {
+  S.tasks = S.tasks.filter((x) => x.id !== t.id);
+  S.subs = S.subs.filter((x) => x.id !== t.id && x.parent_id !== t.id);
+  delete S.full[t.id];
+  if (t.parent_id) [S.tasks.find((x) => x.id === t.parent_id), S.full[t.parent_id]].forEach((p) => {
+    if (!p?.subtasks) return;
+    p.subtasks = p.subtasks.filter((x) => x.id !== t.id);
+    p.subtasks_total = p.subtasks.length;
+    p.subtasks_done = p.subtasks.filter((x) => x.done).length;
+  });
 }
 async function patchTask(id, fields, { quiet = false } = {}) {
   const before = task(id) ? { ...task(id) } : null;
@@ -771,7 +844,7 @@ async function toggleDone(id) {
   const t = task(id);
   if (!t) return;
   const prev = t.status;
-  const next = prev === 'done' ? 'todo' : 'done';
+  const next = prev === 'done' ? firstStatus(t.list_id) : 'done';
   await patchTask(id, { status: next });
   if (next === 'done') toast('Marked done: ' + t.title, false, () => patchTask(id, { status: prev }));
 }
@@ -780,7 +853,8 @@ function newDraft(extra = {}) {
   let listId = extra.list_id || (r.name === 'list' ? r.id : '') || (r.name === 'space' ? S.lists.find((l) => l.space_id === r.id)?.id : '') ||
     (r.name === 'project' && project(r.id) ? listsOfProject(project(r.id))[0]?.id : '') || (r.name === 'folder' && folder(r.id) ? (tasksOfFolder(folder(r.id))[0]?.list_id || listsOfFolder(folder(r.id))[0]?.id) : '') ||
     (r.q.task && task(r.q.task)?.list_id) || (list(S.ui.lastList) ? S.ui.lastList : '') || S.lists[0]?.id || '';
-  S.draft = { id: '', title: '', description: '', status: 'todo', priority: '', assignee: r.name === 'home' && S.ui.homeWho === 'emily' ? 'emily' : S.me, due: null, platform: '', est_hours: null, tags: [], doc_id: null, cover: '', custom: {}, subtasks: [], ...extra, list_id: listId };
+  const st = (extra.status && resolveStatus(listId, extra.status)) || firstStatus(listId);
+  S.draft = { id: '', title: '', description: '', desc_blocks: [], priority: '', assignee: r.name === 'home' && S.ui.homeWho === 'emily' ? 'emily' : S.me, due: null, platform: '', est_hours: null, tags: [], doc_id: null, cover: '', custom: {}, subtasks: [], ...extra, list_id: listId, status: st };
   S.ui.panel[panelKey()] = true;
   if (S.route.name === 'task') { go('#/list/' + listId + '/list'); }
   focusKey = 'td-title';
@@ -791,8 +865,10 @@ async function createDraft() {
   const title = ($('[data-k="td-title"]')?.value || d.title).trim();
   if (!title) { toast('Give the task a title first.', true); $('[data-k="td-title"]')?.focus(); return; }
   if (!d.list_id) { toast('Pick a list for the task.', true); return; }
-  const body = { ...d, title, description: $('[data-k="td-desc"]')?.value ?? d.description };
-  delete body.id; delete body.subtasks;
+  edSyncAll();
+  const body = { ...d, title };
+  delete body.id; delete body.subtasks; delete body.description;
+  if (!(d.desc_blocks || []).some((b) => b.text || b.html || !['text', 'heading', 'bullet', 'number', 'todo', 'toggle', 'callout', 'banner', 'quote', 'pullquote', 'code'].includes(b.type))) delete body.desc_blocks;
   try {
     const { task: t } = await api('POST', 'tasks', body);
     upsert(t);
@@ -998,7 +1074,7 @@ const COL_W = { status: '100px', priority: '80px', assignee: '64px', due: '96px'
 const colW = (k) => COL_W[k] || ({ number: '90px', checkbox: '64px', date: '96px', person: '64px', tags: '150px' }[fieldDef(k)?.type] || '140px');
 const dash = '<span class="dash" aria-label="Empty">–</span>';
 function cellHtml(t, k) {
-  if (k === 'status') return `<span class="cx c-status">${statusPill(t.status)}</span>`;
+  if (k === 'status') return `<span class="cx c-status">${statusPill(t)}</span>`;
   if (k === 'priority') return `<span class="cx c-pri">${prioPill(t.priority)}</span>`;
   if (k === 'assignee') return `<span class="cx c-who">${avatar(t.assignee)}</span>`;
   if (k === 'due') return t.due ? `<span class="cx r-due${isOver(t) ? ' over' : ''}">${esc(dueLabel(t.due))}</span>` : '<span class="cx r-due none">No date</span>';
@@ -1027,11 +1103,11 @@ function rowHtml(t, { path = true, home = false, who = false, cols = null } = {}
   const row = `<div class="trow${sel}${t.status === 'done' ? ' is-done' : ''}" role="button" tabindex="0" data-a="open-task" data-id="${esc(t.id)}" aria-label="${esc(t.title)}">
     <button type="button" class="check" role="checkbox" aria-checked="${t.status === 'done'}" data-a="check" data-id="${esc(t.id)}" aria-label="${t.status === 'done' ? 'Mark not done' : 'Mark done'}: ${esc(t.title)}"></button>
     <div class="r-main"><span class="r-title">${esc(t.title)}</span>${extras.length ? `<span class="r-path">${extras.join(' · ')}</span>` : ''}</div>
-    ${cols ? cols.map((k) => cellHtml(t, k)).join('') : home ? `<span class="c-one">${t.priority ? prioPill(t.priority) : t.status !== 'todo' ? statusPill(t.status) : ''}</span>${who ? `<span class="c-who">${avatar(t.assignee)}</span>` : ''}${due}` : `<span class="c-status">${statusPill(t.status)}</span><span class="c-pri">${prioPill(t.priority)}</span><span class="c-who">${avatar(t.assignee)}</span>${due}`}
+    ${cols ? cols.map((k) => cellHtml(t, k)).join('') : home ? `<span class="c-one">${t.priority ? prioPill(t.priority) : t.status !== firstStatus(t.list_id) ? statusPill(t) : ''}</span>${who ? `<span class="c-who">${avatar(t.assignee)}</span>` : ''}${due}` : `<span class="c-status">${statusPill(t)}</span><span class="c-pri">${prioPill(t.priority)}</span><span class="c-who">${avatar(t.assignee)}</span>${due}`}
   </div>`;
   if (!cols || !open || !t.subtasks?.length) return row;
-  return row + t.subtasks.map((x) => `<div class="trow srow${x.done ? ' is-done' : ''}" role="button" tabindex="0" data-a="open-task" data-id="${esc(t.id)}" aria-label="Subtask of ${esc(t.title)}: ${esc(x.title)}">
-    <span></span><div class="r-main"><button type="button" class="check sm" role="checkbox" aria-checked="${x.done}" data-a="row-sub-check" data-id="${esc(t.id)}" data-sid="${esc(x.id)}" aria-label="Done: ${esc(x.title)}"></button><span class="r-title">${esc(x.title)}</span></div></div>`).join('');
+  return row + t.subtasks.map((x) => `<div class="trow srow${x.done ? ' is-done' : ''}${S.route.q.task === x.id ? ' sel' : ''}" role="button" tabindex="0" data-a="open-task" data-id="${esc(x.id)}" aria-label="Subtask of ${esc(t.title)}: ${esc(x.title)}">
+    <span></span><div class="r-main"><button type="button" class="check sm" role="checkbox" aria-checked="${x.done}" data-a="row-sub-check" data-id="${esc(t.id)}" data-sid="${esc(x.id)}" aria-label="Done: ${esc(x.title)}"></button><span class="r-title">${esc(x.title)}</span>${x.status !== 'done' && x.status !== firstStatus(t.list_id) ? statusPill({ ...x, list_id: t.list_id }) : ''}${x.assignee ? avatar(x.assignee, 'sm') : ''}${x.due ? `<span class="r-due${x.due < S.today && !x.done ? ' over' : ''}">${esc(dueLabel(x.due))}</span>` : ''}</div></div>`).join('');
 }
 const addTaskRow = (attrs = '') => `<button type="button" class="addtask" data-a="new-task" ${attrs}>${icon('plus', 18)}Add task</button>`;
 const groupHead = (g) => `<div class="group-h"><span class="dotc ${g.cls}"></span>${esc(g.name)}<span class="count">${g.tasks.length}</span></div>`;
@@ -1067,28 +1143,86 @@ function cardFoot(t) {
 }
 function galleryHtml(tasks) {
   return `<div class="gallery">${tasks.map((t) => `<div class="gcard${S.route.q.task === t.id ? ' sel' : ''}" role="button" tabindex="0" data-a="open-task" data-id="${esc(t.id)}" aria-label="${esc(t.title)}">
-    ${coverHtml(t)}<div class="gbody"><div>${statusPill(t.status, true)}</div><div class="gtitle">${esc(t.title)}</div>${t.tags.length ? `<div class="tags">${t.tags.map(tagPill).join('')}${t.est_hours ? tagPill(t.est_hours + ' hrs') : ''}</div>` : ''}${cardFoot(t)}</div></div>`).join('')}
+    ${coverHtml(t)}<div class="gbody"><div>${statusPill(t, true)}</div><div class="gtitle">${esc(t.title)}</div>${t.tags.length ? `<div class="tags">${t.tags.map(tagPill).join('')}${t.est_hours ? tagPill(t.est_hours + ' hrs') : ''}</div>` : ''}${cardFoot(t)}</div></div>`).join('')}
     <button type="button" class="addtile" data-a="new-task">${icon('plus', 18)} Add task</button></div>`;
 }
 function boardHtml(tasks) {
-  return `<div class="board-wrap"><div class="board">${STATUSES.map(([st, name]) => {
-    const col = tasks.filter((t) => t.status === st);
-    return `<section class="col ${st}" data-status="${st}" aria-label="${name}">
-      <div class="col-h">${name}<span class="count">${col.length}</span><button type="button" class="ib" data-a="new-task" data-status="${st}" aria-label="Add a task to ${name}" data-tip="Add task" data-tip-left>${icon('plus', 16)}</button></div>
+  const lids = tasks.map((t) => t.list_id);
+  if (S.route.name === 'list') lids.unshift(S.route.id);
+  const one = S.route.name === 'list' ? S.route.id : '';
+  return `<div class="board-wrap"><div class="board">${statusUnion(lids).map((u) => {
+    const col = tasks.filter((t) => statusKeyOf(t) === u.key);
+    return `<section class="col ${stColorCls(u.color)}" data-status="${esc(u.key)}" aria-label="${esc(u.name)}">
+      <div class="col-h">${stDot(u.color)}${esc(u.name)}<span class="count">${col.length}</span><button type="button" class="ib" data-a="new-task" data-status="${esc(u.key)}" aria-label="Add a task to ${esc(u.name)}" data-tip="Add task" data-tip-left>${icon('plus', 16)}</button></div>
       ${col.map((t) => `<div class="kcard${S.route.q.task === t.id ? ' sel' : ''}" draggable="true" role="button" tabindex="0" data-a="open-task" data-id="${esc(t.id)}" aria-label="${esc(t.title)}">
         <button type="button" class="ib kmenu" data-a="status-menu" data-id="${esc(t.id)}" aria-label="Change status of ${esc(t.title)}" data-tip="Change status" data-tip-left>${icon('more', 18)}</button>
         ${t.tags.length || t.est_hours ? `<div class="tags">${t.tags.map(tagPill).join('')}${t.est_hours ? tagPill(t.est_hours + ' hrs') : ''}</div>` : ''}
         <div class="ktitle">${esc(t.title)}</div>${cardFoot(t)}</div>`).join('')}
-      ${!col.length && st === 'done' ? '<div class="dropzone">Drag a card here</div>' : ''}
+      ${!col.length && u.key === 'done' ? '<div class="dropzone">Drag a card here</div>' : ''}
     </section>`;
-  }).join('')}</div></div>`;
+  }).join('')}${one ? `<button type="button" class="col-edit" data-a="edit-statuses" data-list="${esc(one)}">${icon('edit', 16)} Edit statuses</button>` : ''}</div></div>`;
 }
-actions['status-menu'] = (el) => openMenu(el, [{ header: 'Move to' }, ...STATUSES.map(([v, l]) => ({ label: l, value: v, checked: task(el.dataset.id)?.status === v }))], (v) => patchTask(el.dataset.id, { status: v }));
+const statusItems = (listId, curSt) => [...statusesOf(listId).map((x) => ({ label: x.name, value: x.id, checked: curSt === x.id, icon: stDot(x.color) })), { sep: true }, { label: 'Edit statuses…', value: '@edit', icon: icon('edit', 16) }];
+actions['status-menu'] = (el) => {
+  const t = task(el.dataset.id);
+  if (!t) return;
+  openMenu(el, [{ header: 'Move to' }, ...statusItems(t.list_id, t.status)], (v) => (v === '@edit' ? editStatuses(t.list_id) : patchTask(t.id, { status: v })));
+};
+actions['edit-statuses'] = (el) => editStatuses(el.dataset.list || S.route.id);
+// Edit a list's statuses: rename, recolor, reorder, add, delete. Done stays last (it's what closes a task).
+function editStatuses(listId) {
+  const l = list(listId);
+  if (!l) return;
+  const rows = statusesOf(listId).map((x) => ({ ...x }));
+  const d = dialog(`<form class="stedit"><h2>Statuses in ${esc(l.name)}</h2>
+    <p>Tasks move through these in order. The last one closes a task: rename it if you like, but it stays last.</p>
+    <div class="st-rows"></div>
+    <button type="button" class="btn dashed" data-add>${icon('plus', 16)} Add a status</button>
+    <div class="row"><button type="button" class="btn ghost" data-x>Cancel</button><button class="btn primary">Save statuses</button></div></form>`);
+  const form = $('form', d), box = $('.st-rows', d);
+  const draw = (focusSel) => {
+    box.innerHTML = rows.map((x, i) => `<div class="st-row" data-i="${i}">
+      <button type="button" class="st-sw" data-sw aria-label="Color of ${esc(x.name || 'this status')}: ${esc(ST_COLORS.find(([c]) => c === x.color)?.[1] || 'custom')}" aria-haspopup="menu">${stDot(x.color)}</button>
+      <input value="${esc(x.name)}" maxlength="40" required aria-label="Status name" data-name placeholder="Status name">
+      ${x.id === 'done' ? '<span class="st-lock">Closes the task</span>' : `<span class="st-tools"><button type="button" class="ib" data-up aria-label="Move ${esc(x.name)} up" ${i === 0 ? 'disabled' : ''}>${icon('up', 16)}</button><button type="button" class="ib" data-down aria-label="Move ${esc(x.name)} down" ${i >= rows.length - 2 ? 'disabled' : ''}>${icon('down', 16)}</button><button type="button" class="ib" data-del aria-label="Delete ${esc(x.name || 'this status')}">${icon('trash', 16)}</button></span>`}</div>`).join('');
+    if (focusSel) $(focusSel, box)?.focus();
+  };
+  draw();
+  box.addEventListener('input', (e) => { const r = e.target.closest('.st-row'); if (r && e.target.matches('[data-name]')) rows[+r.dataset.i].name = e.target.value; });
+  box.addEventListener('click', (e) => {
+    const b = e.target.closest('button');
+    if (!b) return;
+    const i = +b.closest('.st-row').dataset.i;
+    if (b.matches('[data-sw]')) return openMenu(b, ST_COLORS.map(([v, n]) => ({ label: n, value: v, checked: rows[i].color === v, icon: stDot(v) })), (v) => { rows[i].color = v; draw(`.st-row[data-i="${i}"] [data-sw]`); });
+    if (b.matches('[data-up]') && i > 0) { [rows[i - 1], rows[i]] = [rows[i], rows[i - 1]]; return draw(`.st-row[data-i="${i - 1}"] [data-up]`); }
+    if (b.matches('[data-down]') && i < rows.length - 2) { [rows[i + 1], rows[i]] = [rows[i], rows[i + 1]]; return draw(`.st-row[data-i="${i + 1}"] [data-down]`); }
+    if (b.matches('[data-del]')) {
+      if (rows.filter((x) => x.id !== 'done').length < 2) return toast('Keep at least one status besides ' + rows[rows.length - 1].name + '.', true);
+      rows.splice(i, 1);
+      return draw(`.st-row[data-i="${Math.max(0, i - 1)}"] [data-name]`);
+    }
+  });
+  $('[data-add]', d).onclick = () => { if (rows.length >= 20) return toast('A list can have up to 20 statuses.', true); rows.splice(rows.length - 1, 0, { id: '', name: '', color: 'tan' }); draw(`.st-row[data-i="${rows.length - 2}"] [data-name]`); };
+  $('[data-x]', d).onclick = closeDialog;
+  form.onsubmit = async (e) => {
+    e.preventDefault();
+    const keep = new Set(rows.map((x) => x.id).filter(Boolean));
+    const moving = [...S.tasks, ...S.subs].filter((t) => t.list_id === l.id && !keep.has(t.status)).length;
+    const names = rows.map((x) => x.name.trim().toLowerCase());
+    if (names.some((n, i) => names.indexOf(n) !== i)) return toast('Two statuses have the same name.', true);
+    try {
+      await api('PATCH', 'lists/' + l.id, { statuses: rows.map((x) => ({ ...(x.id ? { id: x.id } : {}), name: x.name.trim(), color: x.color })) });
+      closeDialog();
+      await reload();
+      toast(moving ? `Statuses saved. ${moving} task${moving === 1 ? '' : 's'} moved to ${statusesOf(l.id)[0].name}.` : 'Statuses saved');
+    } catch (err) { fail(err); }
+  };
+}
 // Kanban drag and drop
 let dragId = null;
 document.addEventListener('dragstart', (e) => { const c = e.target.closest?.('.kcard'); if (!c) return; dragId = c.dataset.id; e.dataTransfer.setData('text/plain', dragId); e.dataTransfer.effectAllowed = 'move'; c.classList.add('dragging'); });
 document.addEventListener('dragover', (e) => { const col = e.target.closest?.('.col'); if (!col || !dragId) return; e.preventDefault(); $$('.col.over').forEach((c) => c !== col && c.classList.remove('over')); col.classList.add('over'); });
-document.addEventListener('drop', (e) => { const col = e.target.closest?.('.col'); if (!col || !dragId) return; e.preventDefault(); const id = dragId; dragId = null; col.classList.remove('over'); if (col.dataset.stage) { if (list(id)?.stage !== col.dataset.stage) saveClient(id, { stage: col.dataset.stage }); return; } if (task(id)?.status !== col.dataset.status) patchTask(id, { status: col.dataset.status }); });
+document.addEventListener('drop', (e) => { const col = e.target.closest?.('.col'); if (!col || !dragId) return; e.preventDefault(); const id = dragId; dragId = null; col.classList.remove('over'); if (col.dataset.stage) { if (list(id)?.stage !== col.dataset.stage) saveClient(id, { stage: col.dataset.stage }); return; } const t = task(id); if (!t) return; const st = resolveStatus(t.list_id, col.dataset.status); if (!st) return toast(list(t.list_id)?.name + ' has no ' + (col.getAttribute('aria-label') || 'such') + ' status.', true); if (st !== t.status) patchTask(id, { status: st }); });
 document.addEventListener('dragend', () => { dragId = null; $$('.dragging, .col.over').forEach((x) => x.classList.remove('dragging', 'over')); });
 
 // ---------------------------------------------------------------- Home
@@ -1216,7 +1350,7 @@ actions['view-all'] = () => { setSc({ filters: { ...LIST_F }, sort: { key: 'due'
 const DD = {
   who: [() => label('assignee'), [['', 'Anyone'], ['me', 'Me'], ['chachi', 'Chachi'], ['emily', 'Emily'], ['bot', 'Nook Bot'], ['none', 'Nobody']]],
   space: [() => label('space'), () => [['', 'All'], ...S.spaces.map((s) => [s.id, s.name])]],
-  status: [() => label('status'), [['open', 'Not done'], ['todo', 'To do'], ['in_progress', 'In progress'], ['review', 'Review'], ['done', 'Done'], ['all', 'Any']]],
+  status: [() => label('status'), () => [['open', 'Not done'], ...statusUnion(S.lists.map((l) => l.id)).map((u) => [u.key, u.name]), ['all', 'Any']]],
   due: [() => label('due'), [['', 'Any'], ['overdue', 'Overdue'], ['today', 'Today'], ['week', 'Next 7 days'], ['later', 'Later'], ['none', 'No date']]],
   priority: [() => label('priority'), [['', 'Any'], ['urgent_high', 'Urgent & high'], ['urgent', 'Urgent'], ['high', 'High'], ['none', 'None']]],
   group: ['Group', () => [...fieldDefs().filter((d) => d.key !== 'title' && d.key !== 'cover' && (!scopeKey() || d.key !== 'list')).map((d) => [d.key, d.label]), ['none', 'No groups']]],
@@ -1601,7 +1735,7 @@ actions['list-more'] = (el) => {
   const l = list(S.route.id);
   const cs = space(l.space_id)?.kind === 'clients';
   openMenu(el, [{ label: cs ? 'Rename client' : 'Rename list', value: 'name' }, { label: l.note ? 'Edit note' : 'Add a note', value: 'note' }, { label: cs ? 'Move to another branch' : 'Move to a folder or project', value: 'folder' }, { label: l.doc_id ? 'Change linked doc' : 'Link a doc', value: 'doc' }, { label: 'Move to another space', value: 'move' }, { sep: true },
-    { label: 'Fields', value: 'fields', hint: 'Add, remove or change this list’s fields' }, { label: 'Default view', value: 'dview', hint: VIEW_NAME[l.default_view || 'list'] }, { sep: true },
+    { label: 'Fields', value: 'fields', hint: 'Add, remove or change this list’s fields' }, { label: 'Statuses', value: 'statuses', hint: statusesOf(l.id).map((x) => x.name).join(', ') }, { label: 'Default view', value: 'dview', hint: VIEW_NAME[l.default_view || 'list'] }, { sep: true },
     { label: isFav('list', l.id) ? 'Remove from favorites' : 'Add to favorites', value: 'fav' },
     { label: l.hide_everything ? 'Show in Everything' : 'Hide from Everything', value: 'hide', hint: l.hide_everything ? '' : 'Its tasks stay here and on Home' }, { sep: true }, { label: 'Archive list', value: 'archive', danger: true }], async (a) => {
     const save = async (f) => { try { const { list: n } = await api('PATCH', 'lists/' + l.id, f); Object.assign(l, n); render(); } catch (e) { fail(e); } };
@@ -1610,6 +1744,7 @@ actions['list-more'] = (el) => {
     if (a === 'folder' && cs) openMenu($('[data-a="list-more"]'), [{ header: 'Move to branch' }, ...branchesOf(l.space_id).map((b) => ({ label: b.name, value: b.id, checked: b.name === l.folder, icon: icon('branch', 16) }))], (v) => save({ branch: v }).then(() => toast('Moved to ' + folder(v)?.name)));
     if (a === 'folder' && !cs) { const now = inProject(l) ? 'p:' + l.project_id : l.folder ? 'f:' + l.folder : ''; openMenu($('[data-a="list-more"]'), placesIn(l.space_id).map((x) => ({ label: x.label, value: x.v, checked: x.v === now, icon: x.ic ? icon(x.ic, 16) : '' })), (v) => save(placeBody(v))); }
     if (a === 'fields') listFieldsDialog(l);
+    if (a === 'statuses') editStatuses(l.id);
     if (a === 'dview') defaultViewMenu($('[data-a="list-more"]'), 'lists', l);
     if (a === 'doc') actions['list-doc']($('[data-a="list-more"]'));
     if (a === 'fav') toggleFav('list', l.id);
@@ -2012,7 +2147,7 @@ function taskFields(t) {
   const lab = (k, name) => `<span class="fl" id="${fid(k)}"><span class="fl-n">${esc(name)}</span><button type="button" class="fmore" data-a="fld-menu" data-f="${esc(k)}" aria-label="${esc(name)} field options" data-tip="Field options">${icon('more', 14)}</button></span>`;
   const inp = (k, type, v, ch, extra = '') => `<input class="fin" type="${type}" value="${esc(v)}" placeholder="Add" data-ch="${ch}" data-k="td-${esc(k)}" aria-labelledby="${fid(k)}" ${extra}>`;
   const B = {
-    status: () => lab('status', label('status')) + `<button type="button" class="fbtn" data-a="td-status" aria-labelledby="${fid('status')}" aria-haspopup="menu">${statusPill(t.status, true)}${icon('chev', 14)}</button>`,
+    status: () => lab('status', label('status')) + `<button type="button" class="fbtn" data-a="td-status" aria-labelledby="${fid('status')}" aria-haspopup="menu">${statusPill(t, true)}${icon('chev', 14)}</button>`,
     priority: () => lab('priority', label('priority')) + `<button type="button" class="fbtn" data-a="td-prio" aria-labelledby="${fid('priority')}" aria-haspopup="menu">${t.priority ? prioPill(t.priority) : '<span>None</span>'}${icon('chev', 14)}</button>`,
     assignee: () => lab('assignee', label('assignee')) + `<button type="button" class="fbtn" data-a="td-assignee" aria-labelledby="${fid('assignee')}" aria-haspopup="menu">${avatar(t.assignee, 'sm')}<span>${esc(firstName(t.assignee) || 'Nobody')}</span>${icon('chev', 14)}</button>`,
     due: () => lab('due', label('due')) + inp('due', 'date', t.due || '', 'td-due'),
@@ -2044,23 +2179,47 @@ function taskFields(t) {
   };
   const rows = layoutOf(l).map((k) => (k.startsWith('cf:') ? cf(S.fields.find((f) => 'cf:' + f.id === k)) : B[k]())).join('');
   return `<div class="fields">
-    <span class="fl" id="fl-list"><span class="fl-n">${esc(label('list'))}</span></span><button type="button" class="fbtn" data-a="td-list" aria-labelledby="fl-list" aria-haspopup="menu"><span>${esc(l?.name || 'Pick a list')}</span>${icon('chev', 14)}</button>
+    <span class="fl" id="fl-list"><span class="fl-n">${esc(label('list'))}</span></span>${t.parent_id ? `<span class="fro" aria-labelledby="fl-list">${esc(l?.name || '')} <small>(same as its parent)</small></span>` : `<button type="button" class="fbtn" data-a="td-list" aria-labelledby="fl-list" aria-haspopup="menu"><span>${esc(l?.name || 'Pick a list')}</span>${icon('chev', 14)}</button>`}
     ${rows}
   </div>
   ${l ? `<div class="td-fieldtools"><button type="button" class="btn dashed" data-a="fld-add" aria-haspopup="menu">${icon('plus', 16)} Add field</button><button type="button" class="btn ghost small" data-a="list-fields">${icon('edit', 15)} Edit fields</button><button type="button" class="btn ghost small" data-a="fld-tpl" aria-haspopup="menu">${icon('layers', 15)} Templates</button></div>
   <p class="td-fieldnote">Fields show on every task in ${esc(l.name)}.</p>` : ''}
   <datalist id="platforms">${PLATFORMS.map((x) => `<option value="${x}">`).join('')}</datalist>`;
 }
+function descEditor(t, draft) {
+  const id = draft ? 'draft' : t.id;
+  if (!draft && !S.full[t.id]?.desc_blocks) return `<div class="td-desc loading" aria-busy="true">${t.description ? esc(t.description) : '<span class="muted">Loading…</span>'}</div>`;
+  const E = edGet('desc:' + id);
+  return `<div class="td-desc">${edHtml('desc:' + id, E.blocks, { label: 'Description', ph: 'Add a description. Type / for blocks, @ to mention someone', add: false })}</div>`;
+}
+function subRows(t) {
+  return t.subtasks.map((b) => {
+    const s = { ...b, ...(task(b.id) || {}), list_id: t.list_id };
+    const sid = esc(s.id);
+    return `<div class="sub${s.status === 'done' ? ' done' : ''}">
+      <button type="button" class="check" role="checkbox" aria-checked="${s.status === 'done'}" data-a="sub-check" data-sid="${sid}" aria-label="Done: ${esc(s.title)}"></button>
+      <input class="st" value="${esc(s.title)}" aria-label="Subtask" data-ch="sub-title" data-sid="${sid}" data-k="sub-${sid}" maxlength="200">
+      <span class="sub-f">
+        <button type="button" class="sub-b" data-a="sub-status" data-sid="${sid}" aria-label="Status: ${esc(statusName(s))}" aria-haspopup="menu">${statusPill(s)}</button>
+        <button type="button" class="sub-b" data-a="sub-who" data-sid="${sid}" aria-label="Assignee: ${esc(firstName(s.assignee) || 'nobody')}" aria-haspopup="menu" data-tip="${esc(firstName(s.assignee) || 'Assign')}">${s.assignee ? avatar(s.assignee, 'sm') : `<span class="av sm empty">${icon('people', 13)}</span>`}</button>
+        <label class="sub-due${s.due && s.due < S.today && s.status !== 'done' ? ' over' : ''}"><span class="sr">Due date</span><input type="date" value="${esc(s.due || '')}" data-ch="sub-due" data-sid="${sid}"></label>
+        <button type="button" class="ib" data-a="open-task" data-id="${sid}" aria-label="Open ${esc(s.title)}" data-tip="Open subtask" data-tip-left>${icon('expand', 16)}</button>
+        <button type="button" class="ib del" data-a="sub-del" data-sid="${sid}" aria-label="Delete subtask ${esc(s.title)}" data-tip="Delete" data-tip-left>${icon('x', 16)}</button>
+      </span></div>`;
+  }).join('');
+}
 function taskDetails(t, mode, draft = false) {
-  const head = `<textarea class="td-title auto" rows="1" placeholder="Task title" aria-label="Title" data-ch="td-title" data-key="td-title" data-k="td-title" maxlength="200">${esc(t.title)}</textarea>
-    <textarea class="td-desc auto" rows="1" placeholder="Add a description" aria-label="Description" data-ch="td-desc" data-k="td-desc">${esc(t.description)}</textarea>`;
+  const parent = t.parent_id ? task(t.parent_id) : null;
+  const up = t.parent_id ? `<button type="button" class="td-parent" data-a="open-task" data-id="${esc(t.parent_id)}">${icon('sub', 15)} Subtask of <b>${esc(parent?.title || t.parent_title || 'a task')}</b></button>` : '';
+  const head = `${up}<textarea class="td-title auto" rows="1" placeholder="${t.parent_id ? 'Subtask title' : 'Task title'}" aria-label="Title" data-ch="td-title" data-key="td-title" data-k="td-title" maxlength="200">${esc(t.title)}</textarea>
+    ${descEditor(t, draft)}`;
   if (draft) {
     return `<div class="td" data-id="">${head}${taskFields(t)}
       <p class="draft-note">Press Enter in the title, or Create task, to add it.</p>
       <div style="display:flex;gap:10px"><button type="button" class="btn primary" data-a="draft-create">Create task</button><button type="button" class="btn ghost" data-a="td-close">Cancel</button></div></div>`;
   }
-  const subs = `<div class="td-h">Subtasks<small>${t.subtasks_done} of ${t.subtasks_total}</small></div>
-    ${t.subtasks.map((s) => `<div class="sub${s.done ? ' done' : ''}"><button type="button" class="check" role="checkbox" aria-checked="${s.done}" data-a="sub-check" data-sid="${esc(s.id)}" aria-label="Done: ${esc(s.title)}"></button><input class="st" value="${esc(s.title)}" aria-label="Subtask" data-ch="sub-title" data-sid="${esc(s.id)}" data-k="sub-${esc(s.id)}" maxlength="200"><button type="button" class="ib del" data-a="sub-del" data-sid="${esc(s.id)}" aria-label="Delete subtask ${esc(s.title)}" data-tip="Delete" data-tip-left>${icon('x', 16)}</button></div>`).join('')}
+  const subs = t.parent_id ? '' : `<div class="td-h">Subtasks<small>${t.subtasks_done} of ${t.subtasks_total}</small></div>
+    <div class="subs">${subRows(t)}</div>
     <label class="subadd">${icon('plus', 16)}<span class="sr">Add a subtask</span><input placeholder="Add a subtask" data-key="sub-add" data-k="sub-add" maxlength="200"></label>`;
   const acts = t.activity ? t.activity.map((a) => a.kind === 'comment'
     ? `<div class="act">${avatar(a.person, 'sm')}<div class="bubble ${esc(a.person)}"><b>${esc(firstName(a.person))}</b>${esc(a.text)}<time datetime="${esc(a.created_at)}">${esc(ago(a.created_at))}</time></div></div>`
@@ -2068,7 +2227,7 @@ function taskDetails(t, mode, draft = false) {
   const activity = `<div class="td-h">Activity</div>${acts}
     <div class="comment-box"><textarea class="auto" rows="1" placeholder="Comment or @mention…" aria-label="Write a comment" data-key="comment" data-k="comment" maxlength="4000"></textarea><button type="button" class="ib" data-a="comment-send" aria-label="Send comment" data-tip="Send" data-tip-left>${icon('send', 18)}</button></div>`;
   if (mode === 'full') {
-    return `<div class="td" data-id="${esc(t.id)}">${taskTop(t, 'full')}<div class="td-full" style="margin-top:12px"><div>${head}${subs}${activity}</div><div class="fieldbox">${taskFields(t)}</div></div></div>`;
+    return `<div class="td td-page" data-id="${esc(t.id)}">${taskTop(t, 'full')}<div class="td-stack">${head}<section class="fieldbox" aria-label="Fields">${taskFields(t)}</section>${subs}${activity}</div></div>`;
   }
   return `<div class="td" data-id="${esc(t.id)}">${head}${taskFields(t)}${subs}${activity}</div>`;
 }
@@ -2090,11 +2249,15 @@ function screenTaskFull(r) {
 
 const tdId = (el) => el.closest('.td')?.dataset.id ?? (S.route.q.task || (S.route.name === 'task' ? S.route.id : '') || '');
 function setField(el, fields, quiet = false) {
-  if (S.draft && !tdId(el)) { Object.assign(S.draft, fields); return renderPanel(); }
+  if (S.draft && !tdId(el)) {
+    Object.assign(S.draft, fields);
+    if (fields.list_id && !statusesOf(fields.list_id).some((x) => x.id === S.draft.status)) S.draft.status = firstStatus(fields.list_id);
+    return renderPanel();
+  }
   return patchTask(tdId(el), fields, { quiet });
 }
 const cur = (el) => (S.draft && !tdId(el) ? S.draft : S.full[tdId(el)] || task(tdId(el)));
-actions['td-status'] = (el) => openMenu(el, STATUSES.map(([v, l]) => ({ label: l, value: v, checked: cur(el).status === v })), (v) => setField(el, { status: v }));
+actions['td-status'] = (el) => { const t = cur(el); openMenu(el, statusItems(t.list_id, t.status), (v) => (v === '@edit' ? editStatuses(t.list_id) : setField(el, { status: v }))); };
 actions['td-prio'] = (el) => openMenu(el, PRIOS.map(([v, l]) => ({ label: l, value: v, checked: cur(el).priority === v })), (v) => setField(el, { priority: v }));
 actions['td-assignee'] = (el) => openMenu(el, [...S.people.map((p) => ({ label: p.name, value: p.id, checked: cur(el).assignee === p.id, icon: avatar(p.id, 'sm') })), { label: 'Nobody', value: '', checked: !cur(el).assignee }], (v) => setField(el, { assignee: v }));
 actions['td-list'] = (el) => openMenu(el, S.spaces.flatMap((s) => [{ header: s.name }, ...S.lists.filter((l) => l.space_id === s.id).map((l) => ({ label: l.name, value: l.id, hint: l.folder, checked: cur(el).list_id === l.id }))]), (v) => setField(el, { list_id: v }), { search: 'Find a list' });
@@ -2171,12 +2334,11 @@ actions['td-cf-upload'] = (el) => {
 };
 async function reloadFields() { try { const r = await api('GET', 'fields'); S.fields = r.fields; S.fieldNames = r.field_names || S.fieldNames; renderPanelOrAll(); } catch { /* fine */ } }
 changes['td-title'] = (el) => { if (!cur(el)) return; if (S.draft && !tdId(el)) { S.draft.title = el.value; return; } if (el.value.trim() && el.value.trim() !== cur(el).title) setField(el, { title: el.value.trim() }); else el.value = cur(el).title; };
-changes['td-desc'] = (el) => { if (!cur(el)) return; if (S.draft && !tdId(el)) { S.draft.description = el.value; return; } if (el.value !== cur(el).description) setField(el, { description: el.value }, true); };
 changes['td-due'] = (el) => cur(el) && setField(el, { due: el.value || null });
 changes['td-platform'] = (el) => cur(el) && setField(el, { platform: el.value.trim() }, true);
 changes['td-hours'] = (el) => cur(el) && setField(el, { est_hours: el.value === '' ? null : Number(el.value) }, true);
 keys['td-title'] = (el, e) => { if (e.key === 'Enter') { e.preventDefault(); if (S.draft && !tdId(el)) { S.draft.title = el.value; createDraft(); } else el.blur(); } };
-actions['draft-create'] = () => { const d = $('[data-k="td-desc"]'); if (d) S.draft.description = d.value; createDraft(); };
+actions['draft-create'] = () => createDraft();
 actions['td-close'] = () => { const wasFull = S.route.name === 'task'; const t = task(S.route.id); S.draft = null; if (wasFull && t) return go('#/list/' + t.list_id + '/list'); go(withTask(null)); };
 actions['td-full'] = (el) => { S.back = location.hash; go('#/task/' + tdId(el)); };
 actions['td-side'] = (el) => { const t = task(tdId(el)); go(S.back && S.back.includes(t.id) ? S.back : '#/list/' + t.list_id + '/list?task=' + t.id); };
@@ -2186,7 +2348,7 @@ actions['td-more'] = (el) => {
     if (a === 'copy') { await navigator.clipboard?.writeText(location.origin + BASE + '#/list/' + t.list_id + '/list?task=' + t.id); toast('Link copied'); }
     if (a === 'list') go('#/list/' + t.list_id + '/list?task=' + t.id);
     if (a === 'delete' && await confirmBox('Delete “' + t.title + '”?', 'Its subtasks and comments go too. This can’t be undone.')) {
-      try { await api('DELETE', 'tasks/' + t.id); S.tasks = S.tasks.filter((x) => x.id !== t.id); delete S.full[t.id]; toast('Task deleted'); if (S.route.name === 'task') go('#/list/' + t.list_id + '/list'); else go(withTask(null)); } catch (e) { fail(e); }
+      try { await api('DELETE', 'tasks/' + t.id); dropTask(t); toast(t.parent_id ? 'Subtask deleted' : 'Task deleted'); if (t.parent_id) go(S.route.name === 'task' ? '#/task/' + t.parent_id : withTask(t.parent_id)); else if (S.route.name === 'task') go('#/list/' + t.list_id + '/list'); else go(withTask(null)); } catch (e) { fail(e); }
     }
   });
 };
@@ -2196,6 +2358,9 @@ async function subCall(method, path, body, keyAfter) {
 // Update the subtask counts in rows and cards without redrawing the panel.
 function refreshRows() { const k = document.activeElement?.dataset?.k; const sy = scrollY; const p = $('#panel'); render(); scrollTo(0, sy); if (k) $(`[data-k="${CSS.escape(k)}"]`)?.focus({ preventScroll: true }); void p; }
 actions['sub-check'] = (el) => { const t = cur(el); const s = t.subtasks.find((x) => x.id === el.dataset.sid); subCall('PATCH', 'subtasks/' + s.id, { done: !s.done }); };
+actions['sub-status'] = (el) => { const t = cur(el); const s = task(el.dataset.sid) || t.subtasks.find((x) => x.id === el.dataset.sid); openMenu(el, statusItems(t.list_id, s?.status), (v) => (v === '@edit' ? editStatuses(t.list_id) : subCall('PATCH', 'subtasks/' + el.dataset.sid, { status: v }))); };
+actions['sub-who'] = (el) => { const s = task(el.dataset.sid) || {}; openMenu(el, [...S.people.map((p) => ({ label: p.name, value: p.id, checked: s.assignee === p.id, icon: avatar(p.id, 'sm') })), { label: 'Nobody', value: '', checked: !s.assignee }], (v) => subCall('PATCH', 'subtasks/' + el.dataset.sid, { assignee: v })); };
+changes['sub-due'] = (el) => subCall('PATCH', 'subtasks/' + el.dataset.sid, { due: el.value || null });
 actions['sub-del'] = (el) => subCall('PATCH', 'subtasks/' + el.dataset.sid, { delete: true });
 changes['sub-title'] = (el) => { if (el.value.trim()) subCall('PATCH', 'subtasks/' + el.dataset.sid, { title: el.value.trim() }); };
 keys['sub-add'] = (el, e) => { if (e.key === 'Enter' && el.value.trim()) { e.preventDefault(); const v = el.value.trim(); el.value = ''; subCall('POST', 'tasks/' + tdId(el) + '/subtasks', { title: v }, 'sub-add'); } };
@@ -2228,26 +2393,6 @@ function docSearchResults() {
   const hits = S.docs.filter((d) => d.title.toLowerCase().includes(q));
   return hits.length ? docRows(hits, true) : '<p class="empty">No docs match.</p>';
 }
-function blockHtml(b) {
-  const del = `<button type="button" class="ib bdel" data-a="blk-del" data-bid="${esc(b.id)}" aria-label="Delete this block" data-tip="Delete block" data-tip-left>${icon('trash', 16)}</button>`;
-  if (b.type === 'divider') return `<div class="blk divider" data-bid="${esc(b.id)}" data-type="divider"><hr>${del}</div>`;
-  if (b.type === 'task') {
-    const t = task(b.task_id);
-    return `<div class="blk task" data-bid="${esc(b.id)}" data-type="task">${t ? `<a class="taskchip ${colorOf(t.space_id)}" href="#/docs/${esc(S.route.id || curDoc()?.id)}?task=${esc(t.id)}">${esc(t.title)} ${statusPill(t.status)}</a>` : `<span class="taskchip">${esc(b.text || 'A task that was deleted')}</span>`}${del}</div>`;
-  }
-  const ph = { heading: 'Heading', bullet: 'List item', todo: 'To-do', callout: 'Callout', text: 'Type / for blocks' }[b.type];
-  const label = { heading: 'Heading', bullet: 'Bulleted item', todo: 'To-do', callout: 'Callout', text: 'Text' }[b.type];
-  return `<div class="blk ${b.type}${b.type === 'todo' && b.done ? ' done' : ''}" data-bid="${esc(b.id)}" data-type="${b.type}">
-    ${b.type === 'todo' ? `<button type="button" class="check sq" role="checkbox" aria-checked="${!!b.done}" data-a="blk-check" data-bid="${esc(b.id)}" aria-label="Done"></button>` : ''}
-    <div contenteditable="true" spellcheck="true" role="textbox" aria-label="${label}" data-ph="${ph}">${esc(b.text)}</div>${b.type !== 'text' ? del : ''}</div>`;
-}
-function renderEditor(focusId, offset) {
-  const D = curDoc();
-  const ed = $('#editor');
-  if (!D || !ed) return;
-  ed.innerHTML = D.blocks.map(blockHtml).join('') + '<button type="button" class="btn ghost addblock" data-a="blk-add">' + icon('plus', 16) + ' Add a block</button>';
-  if (focusId) { const el = $(`.blk[data-bid="${CSS.escape(focusId)}"] [contenteditable]`, ed); if (el) setCaret(el, offset ?? el.textContent.length); }
-}
 function caretOffset(el) {
   const s = getSelection();
   if (!s.rangeCount || !el.contains(s.anchorNode)) return 0;
@@ -2269,11 +2414,8 @@ function setCaret(el, off) {
 function syncFromDom() {
   const D = curDoc();
   if (!D) return;
-  $$('#editor .blk').forEach((el) => {
-    const b = D.blocks.find((x) => x.id === el.dataset.bid);
-    const ce = $('[contenteditable]', el);
-    if (b && ce) b.text = ce.textContent.replace(/​/g, '');
-  });
+  const root = edRoot('doc');
+  if (root) edSync(root);
   const ti = $('[data-doc-title]');
   if (ti) D.title = ti.value.trim() || 'Untitled';
 }
@@ -2339,30 +2481,25 @@ function screenDocs(r, panelOnly) {
     : !D ? '<p class="muted doc">Opening the doc…</p>'
     : `<article class="doc solo">${meta}
       <textarea class="doc-title auto" rows="1" data-doc-title aria-label="Doc title" maxlength="160">${esc(D.title)}</textarea>
-      <div class="editor" id="editor" aria-label="Doc content">${D.blocks.map(blockHtml).join('')}<button type="button" class="btn ghost addblock" data-a="blk-add">${icon('plus', 16)} Add a block</button></div></article>`;
+      ${edHtml('doc', D.blocks, { label: 'Doc content' })}</article>`;
   let panel = detailsPanel();
   if (!panel) {
     const heads = D ? D.blocks.filter((b) => b.type === 'heading' && b.text.trim()) : [];
     const linked = D?.linked_tasks || [];
     panel = panelShell('In this doc', D ? `
       <nav class="toc panel-section" aria-label="Headings">${heads.length ? heads.map((b) => `<a href="#" data-a="toc" data-bid="${esc(b.id)}">${esc(b.text)}</a>`).join('') : '<p class="muted">Add a heading (type /) and it shows up here.</p>'}</nav>
-      <div class="panel-section"><h2 class="sec" style="margin-bottom:14px">Linked tasks</h2>${linked.length ? linked.map((t) => { const lt = task(t.id) || t; return `<div class="ltask ${colorOf(lt.space_id)}" role="button" tabindex="0" data-a="open-task" data-id="${esc(lt.id)}"><div class="tt"><b>${esc(lt.title)}</b><small>${esc(STATUS_NAME[lt.status])}${lt.due ? ' · ' + esc(dueLabel(lt.due)) : ''}</small></div>${lt.priority ? prioPill(lt.priority) : ''}${avatar(lt.assignee, 'sm')}<button type="button" class="check" role="checkbox" aria-checked="${lt.status === 'done'}" data-a="check" data-id="${esc(lt.id)}" aria-label="Mark done: ${esc(lt.title)}"></button></div>`; }).join('') : '<p class="muted">Type / and pick “Link a task”, or link this doc from a task.</p>'}</div>
+      <div class="panel-section"><h2 class="sec" style="margin-bottom:14px">Linked tasks</h2>${linked.length ? linked.map((t) => { const lt = task(t.id) || t; return `<div class="ltask ${colorOf(lt.space_id)}" role="button" tabindex="0" data-a="open-task" data-id="${esc(lt.id)}"><div class="tt"><b>${esc(lt.title)}</b><small>${esc(statusName(lt))}${lt.due ? ' · ' + esc(dueLabel(lt.due)) : ''}</small></div>${lt.priority ? prioPill(lt.priority) : ''}${avatar(lt.assignee, 'sm')}<button type="button" class="check" role="checkbox" aria-checked="${lt.status === 'done'}" data-a="check" data-id="${esc(lt.id)}" aria-label="Mark done: ${esc(lt.title)}"></button></div>`; }).join('') : '<p class="muted">Type / and pick “Link a task”, or link this doc from a task.</p>'}</div>
       <div class="panel-section"><h2 class="sec" style="margin-bottom:12px">Recent edits</h2>${(D.edits || []).slice(0, 6).map((a) => `<div class="edit-row">${avatar(a.person, 'sm')}<div><b>${esc(firstName(a.person))}</b> ${esc(a.text)}<small>${esc(ago(a.created_at))}</small></div></div>`).join('') || '<p class="muted">No edits yet.</p>'}</div>` : '<p class="muted">Opening the doc…</p>');
   }
   return { main, panel, title: D ? D.title : 'Docs' };
 }
 afterRender.docs = () => {
-  const ed = $('#editor');
   const ti = $('[data-doc-title]');
   if (ti) {
     ti.addEventListener('input', () => { autosize(); scheduleSave(); });
-    ti.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); const f = $('#editor [contenteditable]'); f ? setCaret(f, 0) : actions['blk-add'](); } });
+    ti.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); const f = $('.editor[data-ed="doc"] .bt'); f ? setCaret(f, 0) : actions['blk-add']($('.editor[data-ed="doc"] .addblock')); } });
     if (S.focusDocTitle) { S.focusDocTitle = false; ti.focus(); ti.select(); }
   }
-  if (!ed) return;
-  ed.addEventListener('input', onEditorInput);
-  ed.addEventListener('keydown', onEditorKey);
-  ed.addEventListener('paste', onEditorPaste);
 };
 inputs.docq = (el) => { S.docFilter = el.value; const box = $('#docresults'); if (box) box.innerHTML = docSearchResults(); };
 actions['doc-search'] = () => { S.docSearch = !S.docSearch; if (!S.docSearch) S.docFilter = ''; focusKey = S.docSearch ? 'docq' : null; render(); };
@@ -2395,134 +2532,542 @@ actions['doc-more'] = (el) => {
     } catch (e) { fail(e); }
   });
 };
-actions.toc = (el) => { const b = $(`.blk[data-bid="${CSS.escape(el.dataset.bid)}"]`); if (b) { b.scrollIntoView({ behavior: 'smooth', block: 'center' }); const c = $('[contenteditable]', b); if (c) setCaret(c, c.textContent.length); } };
-actions['blk-check'] = (el) => { syncFromDom(); const b = curDoc().blocks.find((x) => x.id === el.dataset.bid); b.done = !b.done; renderEditor(); scheduleSave(); $(`[data-a="blk-check"][data-bid="${CSS.escape(b.id)}"]`)?.focus(); };
-actions['blk-del'] = (el) => { syncFromDom(); const D = curDoc(); const i = D.blocks.findIndex((x) => x.id === el.dataset.bid); D.blocks.splice(i, 1); if (!D.blocks.length) D.blocks.push({ id: uid(), type: 'text', text: '' }); renderEditor(D.blocks[Math.max(0, i - 1)].id); scheduleSave(); };
-actions['blk-add'] = () => { syncFromDom(); const D = curDoc(); const last = D.blocks[D.blocks.length - 1]; if (last && last.type === 'text' && !last.text) return renderEditor(last.id, 0); const b = { id: uid(), type: 'text', text: '' }; D.blocks.push(b); renderEditor(b.id, 0); scheduleSave(); };
+actions.toc = (el) => { const b = $(`.editor[data-ed="doc"] .blk[data-bid="${CSS.escape(el.dataset.bid)}"]`); if (b) { b.scrollIntoView({ behavior: 'smooth', block: 'center' }); const c = $('.bt', b); if (c) setCaret(c, c.textContent.length); } };
+// ---------------------------------------------------------------- Rich editor (docs and task descriptions)
+// A block list edited in place. Editors are named: "doc" (the open doc), "desc:<task id>" or "desc:draft".
+// Each block is { id, type, text, html?, indent?, ... }: html holds bold, italic, links and @mentions (the server
+// cleans it), text is the plain version. Toggles hide the blocks indented under them.
+const BLK = {
+  text: ['Text', 'T', 'var(--neutral)'], h1: ['Heading 1', 'H1', 'var(--coral-tint)'], h2: ['Heading 2', 'H2', 'var(--coral-tint)'], h3: ['Heading 3', 'H3', 'var(--coral-tint)'],
+  bullet: ['Bulleted list', '•', 'var(--butter-tint)'], number: ['Numbered list', '1.', 'var(--butter-tint)'], todo: ['Checklist', '✓', 'var(--sage-tint)'],
+  toggle: ['Toggle list', '▸', 'var(--mauve-tint)'], th: ['Toggle heading', '▸H', 'var(--mauve-tint)'], quote: ['Quote', '“', 'var(--neutral)'],
+  pullquote: ['Pull quote', '❝', 'var(--neutral)'], callout: ['Callout', '!', 'var(--butter-tint)'], banner: ['Banner', '▬', 'var(--coral-tint)'],
+  code: ['Code block', '</>', 'var(--sage-tint)'], divider: ['Divider', '—', 'var(--neutral)'], image: ['Image', '▣', 'var(--sage-tint)'],
+  db: ['Database (a list’s tasks)', '▦', 'var(--sage-tint)'], task: ['Link a task', '↗', 'var(--sage-tint)'], mention: ['Mention someone', '@', 'var(--coral-tint)'],
+};
+const TEXTY = ['text', 'heading', 'bullet', 'number', 'todo', 'toggle', 'callout', 'banner', 'quote', 'pullquote'];
+const BCOLORS = [['butter', 'Butter'], ['coral', 'Coral'], ['sage', 'Sage'], ['mauve', 'Mauve'], ['tan', 'Tan'], ['maroon', 'Maroon'], ['neutral', 'Cream']];
+const blkKey = (b) => (b.type === 'heading' ? (b.toggle ? 'th' : 'h' + (b.level || 1)) : b.type);
+const isToggle = (b) => b.type === 'toggle' || (b.type === 'heading' && b.toggle);
+const descTimers = {};
+function edGet(edId) {
+  if (!edId) return null;
+  if (edId === 'doc') { const D = curDoc(); return D ? { blocks: D.blocks, save: scheduleSave } : null; }
+  if (edId.startsWith('desc:')) {
+    const id = edId.slice(5), t = id === 'draft' ? S.draft : S.full[id];
+    if (!t) return null;
+    if (!Array.isArray(t.desc_blocks)) t.desc_blocks = [];
+    if (!t.desc_blocks.length) t.desc_blocks.push({ id: uid(), type: 'text', text: '' });
+    return { blocks: t.desc_blocks, save: () => (id === 'draft' ? null : saveDescSoon(id)) };
+  }
+  return null;
+}
+function saveDescSoon(id) {
+  clearTimeout(descTimers[id]);
+  descTimers[id] = setTimeout(() => saveDesc(id), 800);
+}
+async function saveDesc(id) {
+  clearTimeout(descTimers[id]);
+  delete descTimers[id];
+  const t = S.full[id];
+  if (!t) return;
+  $$(`.editor[data-ed="desc:${CSS.escape(id)}"]`).forEach(edSync);
+  try {
+    const { task: n } = await api('PATCH', 'tasks/' + id, { desc_blocks: t.desc_blocks });
+    const local = S.full[id]?.desc_blocks;
+    upsert(n);
+    if (S.full[id] && local && descTimers[id]) S.full[id].desc_blocks = local; // still typing: keep what's on screen
+  } catch (e) { fail(e); }
+}
+const flushDescs = () => Object.keys(descTimers).forEach((id) => saveDesc(id));
+addEventListener('hashchange', flushDescs, true);
+addEventListener('beforeunload', (e) => { if (Object.keys(descTimers).length) { flushDescs(); e.preventDefault(); } });
 
-const SLASH = [['heading', 'Heading', 'H'], ['todo', 'To-do', '✓'], ['bullet', 'Bulleted list', '•'], ['callout', 'Callout', '!'], ['divider', 'Divider', '—'], ['task', 'Link a task', '↗']];
-const SLASH_BG = { heading: 'var(--coral-tint)', todo: 'var(--sage-tint)', bullet: 'var(--butter-tint)', callout: 'var(--mauve-tint)', divider: 'var(--neutral)', task: 'var(--sage-tint)' };
-let slashFor = null;
-function openSlash(blkEl, q) {
-  const items = [{ header: 'Blocks' }, ...SLASH.filter(([, l]) => !q || l.toLowerCase().includes(q.toLowerCase())).map(([v, l, i]) => ({ label: l, value: v, icon: `<span class="ico" style="background:${SLASH_BG[v]}">${i}</span>` }))];
-  if (items.length === 1) { closeMenu(); slashFor = null; return; }
-  slashFor = blkEl.dataset.bid;
-  const ms = openMenu(blkEl, items, (v) => pickSlash(slashFor, v), { keepFocus: true, onClose: () => { slashFor = null; } });
+// ---- drawing
+function edHtml(edId, blocks, opts = {}) {
+  return `<div class="editor${opts.cls ? ' ' + opts.cls : ''}${opts.add === false ? ' noadd' : ''}" data-ed="${esc(edId)}"${opts.ph ? ` data-ph="${esc(opts.ph)}"` : ''} role="group" aria-label="${esc(opts.label || 'Content')}">${edInner(edId, blocks, opts)}</div>`;
+}
+function edInner(edId, blocks, opts = {}) {
+  const last = blocks[blocks.length - 1];
+  if (!last || !(TEXTY.includes(last.type) || last.type === 'code')) blocks.push({ id: uid(), type: 'text', text: '' }); // always end on a line you can type in
+  let hideBelow = null;
+  const runs = {};
+  const out = [];
+  blocks.forEach((b, i) => {
+    const ind = b.indent || 0;
+    if (hideBelow !== null && ind > hideBelow) return;
+    hideBelow = null;
+    Object.keys(runs).forEach((k) => { if (+k > ind) delete runs[k]; });
+    if (b.type === 'number') runs[ind] = (runs[ind] || 0) + 1; else delete runs[ind];
+    out.push(blockHtml(b, { n: runs[ind], first: i === 0, ph: i === 0 && blocks.length === 1 ? opts.ph : '' }));
+    if (isToggle(b) && b.open === false) hideBelow = ind;
+  });
+  return out.join('') + (opts.add !== false ? `<button type="button" class="btn ghost addblock" data-a="blk-add">${icon('plus', 16)} Add a block</button>` : '');
+}
+function richOf(b) { return b.html != null && b.html !== '' ? b.html : esc(b.text || ''); }
+function dbHtml(b) {
+  const l = list(b.list_id);
+  if (!l) return `<div class="bdb empty" contenteditable="false"><button type="button" class="btn ghost" data-a="db-pick" data-bid="${esc(b.id)}">${icon('grid', 16)} Pick a list to show</button></div>`;
+  const ts = sortTasks(S.tasks.filter((t) => t.list_id === l.id), { key: 'status', dir: 1 });
+  return `<div class="bdb" contenteditable="false"><div class="bdb-h">${icon('grid', 16)}<a href="#/list/${esc(l.id)}">${esc(l.name)}</a><small>${ts.length} task${ts.length === 1 ? '' : 's'}</small>
+      <button type="button" class="btn ghost small" data-a="db-new" data-list="${esc(l.id)}">${icon('plus', 14)} New task</button></div>
+    ${ts.length ? ts.slice(0, 50).map((t) => `<div class="bdb-row${t.status === 'done' ? ' is-done' : ''}" role="button" tabindex="0" data-a="open-task" data-id="${esc(t.id)}"><span class="bdb-t">${esc(t.title)}</span>${statusPill(t)}${avatar(t.assignee, 'sm')}<span class="bdb-d">${t.due ? esc(dueLabel(t.due)) : ''}</span></div>`).join('') : '<p class="muted bdb-none">No tasks in this list yet.</p>'}</div>`;
+}
+function blockHtml(b, ctx = {}) {
+  const ind = b.indent || 0;
+  const k = blkKey(b);
+  const handle = `<button type="button" class="bh" data-a="blk-menu" data-bid="${esc(b.id)}" aria-label="Block options" data-tip="Drag or click for options" data-tip-left tabindex="-1">${icon('grip', 16)}</button>`;
+  const wrap = (inner, extra = '') => `<div class="blk t-${k}${extra}" data-bid="${esc(b.id)}" data-type="${b.type}" style="--ind:${ind}">${handle}${inner}</div>`;
+  if (b.type === 'divider') return wrap('<hr>');
+  if (b.type === 'task') {
+    const t = task(b.task_id);
+    return wrap(t ? `<a class="taskchip ${colorOf(t.space_id)}" href="${esc(withTask(t.id))}" contenteditable="false">${esc(t.title)} ${statusPill(t)}</a>` : `<span class="taskchip">${esc(b.text || 'A task that was deleted')}</span>`);
+  }
+  if (b.type === 'image') {
+    return wrap(b.file_id ? `<figure class="bimg w-${esc(b.width || 'full')}" contenteditable="false"><img src="${fileUrl(b.file_id)}" alt="${esc(b.caption || 'Picture')}" loading="lazy">
+      <figcaption contenteditable="true" data-cap data-ph="Add a caption" spellcheck="true">${esc(b.caption || '')}</figcaption></figure>`
+      : `<div class="bimg empty" contenteditable="false"><button type="button" class="btn ghost" data-a="img-pick" data-bid="${esc(b.id)}">${icon('image', 18)} Upload a picture</button><small class="muted">or paste or drop one here</small></div>`);
+  }
+  if (b.type === 'db') return wrap(dbHtml(b));
+  if (b.type === 'code') return wrap(`<pre class="bt" contenteditable="true" spellcheck="false" role="textbox" aria-multiline="true" aria-label="Code" data-ph="Code">${esc(b.text || '')}</pre>${b.lang ? `<span class="blang">${esc(b.lang)}</span>` : ''}`);
+  const label = BLK[k]?.[0] || 'Text';
+  const ph = ctx.ph || { h1: 'Heading 1', h2: 'Heading 2', h3: 'Heading 3', th: 'Toggle heading', bullet: 'List item', number: 'List item', todo: 'To-do', toggle: 'Toggle', callout: 'Callout', banner: 'Banner', quote: 'Quote', pullquote: 'Pull quote', text: 'Type / for blocks, @ to mention' }[k];
+  let pre = '';
+  if (b.type === 'bullet') pre = `<span class="bul" aria-hidden="true"></span>`;
+  if (b.type === 'number') pre = `<span class="num" aria-hidden="true">${ctx.n || 1}.</span>`;
+  if (b.type === 'todo') pre = `<button type="button" class="check sq" role="checkbox" aria-checked="${!!b.done}" data-a="blk-check" data-bid="${esc(b.id)}" aria-label="Done"></button>`;
+  if (isToggle(b)) pre = `<button type="button" class="tg" data-a="blk-toggle" data-bid="${esc(b.id)}" aria-expanded="${b.open !== false}" aria-label="${b.open !== false ? 'Collapse' : 'Expand'}">${icon('chev', 16, 2.4)}</button>`;
+  if (b.type === 'callout') pre = `<span class="ci" aria-hidden="true">${icon('bulb', 18)}</span>`;
+  const col = b.type === 'callout' || b.type === 'banner' ? ` bc-${esc(b.color || (b.type === 'banner' ? 'coral' : 'butter'))}` : '';
+  return wrap(`${pre}<div class="bt" contenteditable="true" spellcheck="true" role="textbox" aria-label="${esc(label)}" data-ph="${esc(ph)}">${richOf(b)}</div>`, (b.type === 'todo' && b.done ? ' done' : '') + col + (isToggle(b) && b.open === false ? ' shut' : ''));
+}
+function edRoot(edId) { return $(`.editor[data-ed="${CSS.escape(edId)}"]`); }
+function edRender(edId, focusId, offset) {
+  const root = edRoot(edId), E = edGet(edId);
+  if (!root || !E) return;
+  root.innerHTML = edInner(edId, E.blocks, { add: !root.classList.contains('noadd'), ph: root.dataset.ph });
+  if (focusId) { const el = $(`.blk[data-bid="${CSS.escape(focusId)}"] .bt`, root); if (el) setCaret(el, offset ?? el.textContent.length); }
+}
+const edRenderAll = () => $$('.editor[data-ed]').forEach((r) => edRender(r.dataset.ed));
+
+// ---- reading what's on screen back into the blocks
+function cleanRich(html) { return html.replace(/<br>$/, '').replace(/&nbsp;/g, ' ').replace(/\u200b/g, ''); }
+function edSync(root) {
+  const E = edGet(root?.dataset.ed);
+  if (!E) return;
+  $$('.blk', root).forEach((el) => {
+    const b = E.blocks.find((x) => x.id === el.dataset.bid);
+    if (!b) return;
+    const ce = $(':scope > .bt', el);
+    if (ce) {
+      if (b.type === 'code') b.text = ce.innerText.replace(/\n$/, '');
+      else { const h = cleanRich(ce.innerHTML); b.text = ce.innerText.replace(/\u200b/g, '').replace(/\n$/, ''); if (/[<&]/.test(h) && (b.text.trim() || /class="mention"/.test(h))) b.html = h; else delete b.html; }
+    }
+    const cap = $('[data-cap]', el);
+    if (cap) b.caption = cap.textContent;
+  });
+}
+const edSyncAll = () => $$('.editor[data-ed]').forEach(edSync);
+function edCapture() {
+  const a = document.activeElement;
+  const ce = a?.closest?.('.editor[data-ed] .bt');
+  if (!ce) return null;
+  return { ed: ce.closest('.editor').dataset.ed, bid: ce.closest('.blk').dataset.bid, off: caretOffset(ce) };
+}
+function edRestore(c) {
+  if (!c) return;
+  const el = $(`.editor[data-ed="${CSS.escape(c.ed)}"] .blk[data-bid="${CSS.escape(c.bid)}"] .bt`);
+  if (el) setCaret(el, c.off);
+}
+function edCtx(el) {
+  const root = el.closest?.('.editor[data-ed]');
+  if (!root) return null;
+  const E = edGet(root.dataset.ed);
+  if (!E) return null;
+  const blkEl = el.closest('.blk');
+  const i = blkEl ? E.blocks.findIndex((x) => x.id === blkEl.dataset.bid) : -1;
+  return { root, edId: root.dataset.ed, E, blocks: E.blocks, blkEl, i, b: E.blocks[i] };
+}
+function edChanged(c, focusId, off) { if (focusId !== undefined) edRender(c.edId, focusId, off); c.E.save?.(); }
+
+// ---- turning a block into another kind
+function setType(c, b, v) {
+  const keep = { id: b.id, text: b.text || '', html: b.html, indent: b.indent };
+  Object.keys(b).forEach((x) => delete b[x]);
+  Object.assign(b, keep);
+  if (b.html == null) delete b.html;
+  if (!b.indent) delete b.indent;
+  if (/^h[123]$/.test(v)) Object.assign(b, { type: 'heading', level: +v[1] });
+  else if (v === 'th') Object.assign(b, { type: 'heading', level: 2, toggle: true, open: true });
+  else if (v === 'toggle') Object.assign(b, { type: 'toggle', open: true });
+  else if (v === 'todo') Object.assign(b, { type: 'todo', done: false });
+  else if (v === 'callout') Object.assign(b, { type: 'callout', color: 'butter' });
+  else if (v === 'banner') Object.assign(b, { type: 'banner', color: 'coral' });
+  else if (v === 'code') { Object.assign(b, { type: 'code', lang: '' }); delete b.html; }
+  else b.type = v;
+}
+function addAfter(c, i, nb) { c.blocks.splice(i + 1, 0, nb); return nb; }
+function pickBlock(c, v) {
+  const { b, i } = c;
+  if (!b) return;
+  if (TEXTY.includes(b.type) && /^\/[^\n]{0,24}$/.test(b.text || '')) { b.text = ''; delete b.html; }
+  const empty = !b.text;
+  const target = () => (empty && TEXTY.includes(b.type) ? b : addAfter(c, i, { id: uid(), type: 'text', text: '', indent: b.indent }));
+  if (v === 'divider') { const t = target(); Object.keys(t).forEach((x) => x !== 'id' && x !== 'indent' && delete t[x]); t.type = 'divider'; const nb = addAfter(c, c.blocks.indexOf(t), { id: uid(), type: 'text', text: '', indent: b.indent }); return edChanged(c, nb.id, 0); }
+  if (v === 'image') { const t = target(); Object.keys(t).forEach((x) => x !== 'id' && x !== 'indent' && delete t[x]); Object.assign(t, { type: 'image', file_id: '', caption: '', width: 'full' }); edChanged(c, null); return pickImage(c.edId, t.id); }
+  if (v === 'db') {
+    edRender(c.edId);
+    const anchor = $(`.blk[data-bid="${CSS.escape(b.id)}"]`, c.root) || c.root;
+    return openMenu(anchor, S.spaces.flatMap((s) => [{ header: s.name }, ...S.lists.filter((l) => l.space_id === s.id).map((l) => ({ label: l.name, value: l.id, hint: l.folder }))]), (lid) => {
+      const t = target(); Object.keys(t).forEach((x) => x !== 'id' && x !== 'indent' && delete t[x]); Object.assign(t, { type: 'db', list_id: lid });
+      const nb = addAfter(c, c.blocks.indexOf(t), { id: uid(), type: 'text', text: '', indent: b.indent });
+      edChanged(c, nb.id, 0);
+    }, { search: 'Find a list' });
+  }
+  if (v === 'task') {
+    edRender(c.edId);
+    const anchor = $(`.blk[data-bid="${CSS.escape(b.id)}"]`, c.root) || c.root;
+    return openMenu(anchor, sortTasks(S.tasks, { key: 'due', dir: 1 }).map((t) => ({ label: t.title, value: t.id, hint: pathOf(t) + (t.status === 'done' ? ' · done' : '') })), (tid) => {
+      const t = target(); Object.keys(t).forEach((x) => x !== 'id' && x !== 'indent' && delete t[x]); Object.assign(t, { type: 'task', task_id: tid, text: task(tid)?.title || '' });
+      const nb = addAfter(c, c.blocks.indexOf(t), { id: uid(), type: 'text', text: '', indent: b.indent });
+      edChanged(c, nb.id, 0);
+    }, { search: 'Find a task' });
+  }
+  if (v === 'mention') { edRender(c.edId, b.id); const ce = $(`.blk[data-bid="${CSS.escape(b.id)}"] .bt`, c.root); if (ce) openMention(ce, false); return; }
+  setType(c, b, v);
+  edChanged(c, b.id, (b.text || '').length);
+}
+
+// ---- the / menu and the @ menu, typed into without leaving the block
+let edMenu = null;
+function openSlash(ce, q) {
+  const keys = Object.keys(BLK).filter((v) => !q || BLK[v][0].toLowerCase().includes(q.toLowerCase()) || v.startsWith(q.toLowerCase()));
+  if (!keys.length) { if (edMenu) closeMenu(); edMenu = null; return; }
+  edMenu = { kind: 'slash', ce };
+  const ms = openMenu(ce.closest('.blk'), [{ header: 'Blocks' }, ...keys.map((v) => ({ label: BLK[v][0], value: v, icon: `<span class="ico" style="background:${BLK[v][2]}">${esc(BLK[v][1])}</span>` }))], (v) => {
+    edMenu = null;
+    const c = edCtx(ce);
+    if (!c) return;
+    edSync(c.root);
+    pickBlock(c, v);
+  }, { keepFocus: true, onClose: () => { edMenu = null; } });
   ms.setActive(0);
 }
-function pickSlash(bid, type) {
-  slashFor = null;
-  syncFromDom();
-  const D = curDoc();
-  const i = D.blocks.findIndex((x) => x.id === bid);
-  const b = D.blocks[i];
-  if (!b) return;
-  b.text = b.text.replace(/^\/\S*\s?/, '');
-  if (type === 'divider') {
-    b.type = 'divider'; delete b.text;
-    const nb = { id: uid(), type: 'text', text: '' };
-    D.blocks.splice(i + 1, 0, nb);
-    renderEditor(nb.id, 0);
-  } else if (type === 'task') {
-    renderEditor(bid, 0);
-    const anchor = $(`.blk[data-bid="${CSS.escape(bid)}"]`);
-    openMenu(anchor, sortTasks(S.tasks, { key: 'due', dir: 1 }).map((t) => ({ label: t.title, value: t.id, hint: pathOf(t) + (t.status === 'done' ? ' · done' : '') })), (tid) => {
-      const t = task(tid);
-      Object.assign(b, { type: 'task', task_id: tid, text: t.title });
-      const nb = { id: uid(), type: 'text', text: '' };
-      D.blocks.splice(D.blocks.indexOf(b) + 1, 0, nb);
-      renderEditor(nb.id, 0);
-      scheduleSave();
-    }, { search: 'Find a task' });
-    return;
-  } else {
-    b.type = type;
-    if (type === 'todo') b.done = false; else delete b.done;
-    renderEditor(bid, b.text.length);
-  }
-  scheduleSave();
+function openMention(ce, typedAt = true) {
+  const sel = getSelection();
+  if (!sel.rangeCount) return;
+  const at = sel.getRangeAt(0).cloneRange();
+  edMenu = { kind: 'mention', ce };
+  const ms = openMenu(ce.closest('.blk'), [{ header: 'Mention' }, ...S.people.map((p) => ({ label: p.name, value: p.id, icon: avatar(p.id, 'sm') }))], (pid) => {
+    edMenu = null;
+    ce.focus();
+    const r = at.cloneRange();
+    if (typedAt && r.startContainer.nodeType === 3 && r.startOffset > 0) r.setStart(r.startContainer, r.startOffset - 1);
+    r.deleteContents();
+    const span = document.createElement('span');
+    span.className = 'mention';
+    span.dataset.person = pid;
+    span.contentEditable = 'false';
+    span.textContent = '@' + (person(pid)?.name || pid);
+    const sp = document.createTextNode('\u00a0');
+    r.insertNode(sp);
+    r.insertNode(span);
+    const after = document.createRange();
+    after.setStartAfter(sp);
+    after.collapse(true);
+    sel.removeAllRanges();
+    sel.addRange(after);
+    const c = edCtx(ce);
+    if (c) { edSync(c.root); c.E.save?.(); }
+  }, { keepFocus: true, onClose: () => { edMenu = null; } });
+  ms.setActive(0);
 }
-function onEditorInput(e) {
-  const blkEl = e.target.closest('.blk');
-  if (!blkEl) return;
-  syncFromDom();
-  const D = curDoc();
-  const b = D.blocks.find((x) => x.id === blkEl.dataset.bid);
-  if (b && b.type === 'text') {
-    const shortcuts = [[/^#{1,3} /, 'heading'], [/^[-*] /, 'bullet'], [/^\[ ?\] /, 'todo'], [/^> /, 'callout']];
-    for (const [re, type] of shortcuts) {
-      if (re.test(b.text)) { b.text = b.text.replace(re, ''); b.type = type; if (type === 'todo') b.done = false; renderEditor(b.id, 0); scheduleSave(); return; }
+
+// ---- typing
+function edInput(e) {
+  const ce = e.target.closest?.('.editor[data-ed] .bt');
+  if (!ce) { const cap = e.target.closest?.('.editor[data-ed] [data-cap]'); if (cap) { const c = edCtx(cap); if (c) { edSync(c.root); c.E.save?.(); } } return; }
+  const c = edCtx(ce);
+  if (!c?.b) return;
+  edSync(c.root);
+  const b = c.b;
+  if (b.type === 'text' && !b.html) {
+    const sc = [[/^### /, 'h3'], [/^## /, 'h2'], [/^# /, 'h1'], [/^[-*] /, 'bullet'], [/^1[.)] /, 'number'], [/^\[ ?\] /, 'todo'], [/^> /, 'callout'], [/^" /, 'quote'], [/^```$/, 'code']];
+    for (const [re, v] of sc) {
+      if (re.test(b.text)) { b.text = b.text.replace(re, ''); setType(c, b, v); return edChanged(c, b.id, 0); }
     }
-    if (b.text === '---') { b.type = 'divider'; delete b.text; const nb = { id: uid(), type: 'text', text: '' }; D.blocks.splice(D.blocks.indexOf(b) + 1, 0, nb); renderEditor(nb.id, 0); scheduleSave(); return; }
-    if (/^\/\S*$/.test(b.text)) openSlash(blkEl, b.text.slice(1));
-    else if (slashFor) { closeMenu(); slashFor = null; }
-  } else if (slashFor) { closeMenu(); slashFor = null; }
-  scheduleSave();
-}
-function onEditorKey(e) {
-  const ce = e.target.closest('[contenteditable]');
-  if (!ce) return;
-  const blkEl = ce.closest('.blk');
-  const D = curDoc();
-  const i = D.blocks.findIndex((x) => x.id === blkEl.dataset.bid);
-  const b = D.blocks[i];
-  if (slashFor === b.id && menuState) {
-    if (e.key === 'ArrowDown') { e.preventDefault(); return menuState.setActive(menuState.active + 1); }
-    if (e.key === 'ArrowUp') { e.preventDefault(); return menuState.setActive(menuState.active - 1); }
-    if (e.key === 'Enter' || e.key === 'Tab') { e.preventDefault(); return menuState.pickActive(); }
-    if (e.key === 'Escape') { e.preventDefault(); slashFor = null; return closeMenu(); }
+    if (b.text === '---') { b.text = ''; c.b = b; return pickBlock(c, 'divider'); }
   }
-  const editables = () => $$('#editor [contenteditable]');
+  if (TEXTY.includes(b.type) && /^\/[^\n]{0,24}$/.test(b.text)) openSlash(ce, b.text.slice(1).trim());
+  else if (edMenu?.kind === 'slash') { closeMenu(); edMenu = null; }
+  if (e.inputType === 'insertText' && e.data === '@' && b.type !== 'code') {
+    const sel = getSelection(), n = sel.anchorNode, o = sel.anchorOffset;
+    const before = n?.nodeType === 3 ? n.textContent.slice(0, o - 1) : '';
+    if (!before || /\s$/.test(before)) openMention(ce);
+  } else if (edMenu?.kind === 'mention' && e.inputType !== 'insertText') { closeMenu(); edMenu = null; }
+  c.E.save?.();
+}
+function splitTail(ce) {
+  const sel = getSelection();
+  if (!sel.rangeCount) return '';
+  const r = sel.getRangeAt(0);
+  r.deleteContents();
+  const tail = document.createRange();
+  tail.setStart(r.startContainer, r.startOffset);
+  tail.setEnd(ce, ce.childNodes.length);
+  const d = document.createElement('div');
+  d.appendChild(tail.extractContents());
+  return cleanRich(d.innerHTML);
+}
+const htmlText = (h) => { const d = document.createElement('div'); d.innerHTML = h.replace(/<br>/g, '\n'); return d.textContent; };
+function edKey(e) {
+  const ce = e.target.closest?.('.editor[data-ed] .bt');
+  const cap = e.target.closest?.('.editor[data-ed] [data-cap]');
+  if (cap && e.key === 'Enter') { e.preventDefault(); cap.blur(); return; }
+  if (!ce) return;
+  const c = edCtx(ce);
+  if (!c?.b) return;
+  const b = c.b, i = c.i;
+  if (edMenu && menuState) {
+    if (e.key === 'ArrowDown') { e.preventDefault(); e.stopPropagation(); return menuState.setActive(menuState.active + 1); }
+    if (e.key === 'ArrowUp') { e.preventDefault(); e.stopPropagation(); return menuState.setActive(menuState.active - 1); }
+    if (e.key === 'Enter' || e.key === 'Tab') { e.preventDefault(); e.stopPropagation(); return menuState.pickActive(); }
+    if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); edMenu = null; return closeMenu(); }
+  }
+  const mod = e.metaKey || e.ctrlKey;
+  if (mod && e.key.toLowerCase() === 'k') { e.preventDefault(); e.stopPropagation(); return fmt('link'); }
+  if (mod && e.key.toLowerCase() === 'e' && b.type !== 'code') { e.preventDefault(); e.stopPropagation(); return fmt('code'); }
+  if (mod && e.shiftKey && e.key.toLowerCase() === 'x') { e.preventDefault(); e.stopPropagation(); return fmt('strike'); }
   const sel = getSelection();
   const collapsed = sel.isCollapsed;
-  if (e.key === 'Enter') {
-    e.preventDefault();
-    syncFromDom();
+  if (e.key === 'Tab') {
+    e.preventDefault(); e.stopPropagation();
+    edSync(c.root);
     const off = caretOffset(ce);
-    const text = b.text;
-    if ((b.type === 'bullet' || b.type === 'todo') && !text) { b.type = 'text'; delete b.done; renderEditor(b.id, 0); return scheduleSave(); }
-    b.text = text.slice(0, off);
-    const nb = { id: uid(), type: ['bullet', 'todo'].includes(b.type) ? b.type : 'text', text: text.slice(off) };
+    const nInd = Math.max(0, Math.min(4, (b.indent || 0) + (e.shiftKey ? -1 : 1)));
+    if (nInd) b.indent = nInd; else delete b.indent;
+    return edChanged(c, b.id, off);
+  }
+  if (e.key === 'Enter' && b.type === 'code' && !mod) { e.preventDefault(); document.execCommand('insertText', false, '\n'); return; }
+  if (e.key === 'Enter' && e.shiftKey) { e.preventDefault(); document.execCommand('insertLineBreak'); return; }
+  if (e.key === 'Enter') {
+    e.preventDefault(); e.stopPropagation();
+    edSync(c.root);
+    const listy = ['bullet', 'number', 'todo', 'toggle', 'quote'].includes(b.type);
+    if (listy && !b.text.trim() && !b.html) {
+      if (b.indent) { b.indent -= 1; if (!b.indent) delete b.indent; } else setType(c, b, 'text');
+      return edChanged(c, b.id, 0);
+    }
+    const tail = splitTail(ce);
+    edSync(c.root);
+    const nb = { id: uid(), type: ['bullet', 'number', 'todo'].includes(b.type) ? b.type : 'text', text: htmlText(tail) };
+    if (nb.text && /[<&]/.test(tail)) nb.html = tail;
+    let ind = b.indent || 0;
+    if (isToggle(b) && b.open !== false) ind += 1;
+    if (ind) nb.indent = Math.min(4, ind);
     if (nb.type === 'todo') nb.done = false;
-    D.blocks.splice(i + 1, 0, nb);
-    renderEditor(nb.id, 0);
-    return scheduleSave();
+    c.blocks.splice(i + 1, 0, nb);
+    return edChanged(c, nb.id, 0);
   }
   if (e.key === 'Backspace' && collapsed && caretOffset(ce) === 0) {
-    syncFromDom();
-    if (b.type !== 'text') { e.preventDefault(); b.type = 'text'; delete b.done; renderEditor(b.id, 0); return scheduleSave(); }
+    edSync(c.root);
+    if (b.type !== 'text') { e.preventDefault(); setType(c, b, 'text'); return edChanged(c, b.id, 0); }
+    if (b.indent) { e.preventDefault(); b.indent -= 1; if (!b.indent) delete b.indent; return edChanged(c, b.id, 0); }
     if (i > 0) {
       e.preventDefault();
-      const p = D.blocks[i - 1];
-      if (p.type === 'divider' || p.type === 'task') { D.blocks.splice(i - 1, 1); renderEditor(b.id, 0); }
-      else { const off = p.text.length; p.text += b.text; D.blocks.splice(i, 1); renderEditor(p.id, off); }
-      return scheduleSave();
+      const p = c.blocks[i - 1];
+      if (!TEXTY.includes(p.type) && p.type !== 'code') { c.blocks.splice(i - 1, 1); return edChanged(c, b.id, 0); }
+      const off = (p.text || '').length;
+      if (p.type === 'code') p.text = (p.text || '') + (b.text || '');
+      else { const h = richOf(p) + richOf(b); p.text = (p.text || '') + (b.text || ''); if (/[<&]/.test(h)) p.html = h; }
+      c.blocks.splice(i, 1);
+      return edChanged(c, p.id, off);
     }
   }
-  if (e.key === 'ArrowUp' && collapsed && caretOffset(ce) === 0) { const all = editables(); const k = all.indexOf(ce); if (k > 0) { e.preventDefault(); setCaret(all[k - 1], all[k - 1].textContent.length); } else { e.preventDefault(); $('[data-doc-title]')?.focus(); } }
-  if (e.key === 'ArrowDown' && collapsed && caretOffset(ce) === ce.textContent.length) { const all = editables(); const k = all.indexOf(ce); if (k < all.length - 1) { e.preventDefault(); setCaret(all[k + 1], 0); } }
+  const all = () => $$('.bt', c.root);
+  if (e.key === 'ArrowUp' && collapsed && caretOffset(ce) === 0) { const a = all(), k = a.indexOf(ce); if (k > 0) { e.preventDefault(); setCaret(a[k - 1], a[k - 1].textContent.length); } else if (c.edId === 'doc') { e.preventDefault(); $('[data-doc-title]')?.focus(); } }
+  if (e.key === 'ArrowDown' && collapsed && caretOffset(ce) === ce.textContent.length) { const a = all(), k = a.indexOf(ce); if (k < a.length - 1) { e.preventDefault(); setCaret(a[k + 1], 0); } }
 }
-function onEditorPaste(e) {
-  const ce = e.target.closest('[contenteditable]');
+function edPaste(e) {
+  const ce = e.target.closest?.('.editor[data-ed] .bt, .editor[data-ed] [data-cap]');
   if (!ce) return;
+  const c = edCtx(ce);
+  if (!c) return;
+  const files = [...(e.clipboardData?.files || [])].filter((f) => f.type.startsWith('image/'));
+  if (files.length && c.b) { e.preventDefault(); return files.forEach((f) => uploadInto(c.edId, c.b.id, f)); }
   e.preventDefault();
   const text = (e.clipboardData || window.clipboardData).getData('text/plain').replace(/\r/g, '');
   const lines = text.split('\n');
+  if (c.b?.type === 'code' || ce.matches('[data-cap]') || lines.length === 1) { document.execCommand('insertText', false, ce.matches('[data-cap]') ? text.replace(/\n/g, ' ') : text); return; }
   document.execCommand('insertText', false, lines[0]);
-  if (lines.length > 1) {
-    syncFromDom();
-    const D = curDoc();
-    const i = D.blocks.findIndex((x) => x.id === ce.closest('.blk').dataset.bid);
-    const add = lines.slice(1).filter((l) => l.trim()).map((l) => {
-      const m = l.match(/^\s*(#{1,3} |[-*•] |\[( |x)\] |> )?(.*)$/);
-      const kind = !m[1] ? 'text' : m[1].startsWith('#') ? 'heading' : m[1].startsWith('[') ? 'todo' : m[1].startsWith('>') ? 'callout' : 'bullet';
-      return { id: uid(), type: kind, text: m[3], ...(kind === 'todo' ? { done: m[2] === 'x' } : {}) };
-    });
-    D.blocks.splice(i + 1, 0, ...add);
-    renderEditor(add.length ? add[add.length - 1].id : null);
-  }
-  scheduleSave();
+  edSync(c.root);
+  const add = lines.slice(1).filter((l) => l.trim()).map((l) => {
+    const m = l.match(/^(\s*)(#{1,3} |[-*•] |\d+[.)] |\[( |x)\] |> )?(.*)$/);
+    const mk = m[2] || '';
+    const type = !mk ? 'text' : mk.startsWith('#') ? 'heading' : mk.startsWith('[') ? 'todo' : mk.startsWith('>') ? 'callout' : /^\d/.test(mk) ? 'number' : 'bullet';
+    const nb = { id: uid(), type, text: m[4] };
+    if (type === 'heading') nb.level = mk.trim().length;
+    if (type === 'todo') nb.done = m[3] === 'x';
+    if (type === 'callout') nb.color = 'butter';
+    const ind = Math.min(4, Math.floor(m[1].replace(/\t/g, '  ').length / 2));
+    if (ind) nb.indent = ind;
+    return nb;
+  });
+  c.blocks.splice(c.i + 1, 0, ...add);
+  edChanged(c, add.length ? add[add.length - 1].id : null);
 }
+document.addEventListener('input', edInput);
+document.addEventListener('keydown', edKey, true);
+document.addEventListener('paste', edPaste);
+
+// ---- pictures
+async function uploadImage(file) {
+  const fd = new FormData();
+  fd.append('file', file);
+  return (await api('POST', 'uploads', fd)).file;
+}
+async function uploadInto(edId, afterId, file) {
+  const E = edGet(edId);
+  if (!E) return;
+  const i = E.blocks.findIndex((x) => x.id === afterId);
+  const cur = E.blocks[i];
+  // Fill the block it was dropped on when that is an image block or an empty line; otherwise add one after it.
+  const reuse = cur && (cur.type === 'image' || (TEXTY.includes(cur.type) && !cur.text));
+  const nb = reuse ? cur : { id: uid() };
+  const keep = { caption: nb.type === 'image' ? nb.caption || '' : '', width: nb.type === 'image' ? nb.width || 'full' : 'full', was: nb.type === 'image' ? nb.file_id || '' : '' };
+  Object.keys(nb).forEach((x) => x !== 'id' && x !== 'indent' && delete nb[x]);
+  Object.assign(nb, { type: 'image', file_id: keep.was, caption: keep.caption, width: keep.width });
+  if (!reuse) E.blocks.splice(i + 1, 0, nb);
+  edRender(edId);
+  toast('Uploading ' + file.name + '…');
+  try { const f = await uploadImage(file); nb.file_id = f.id; toast('Picture added'); } catch (err) { fail(err); }
+  edRender(edId);
+  E.save?.();
+}
+function pickImage(edId, bid) {
+  const inp = document.createElement('input');
+  inp.type = 'file';
+  inp.accept = 'image/jpeg,image/png,image/webp,image/gif';
+  inp.onchange = () => { if (inp.files[0]) uploadInto(edId, bid, inp.files[0]); };
+  inp.click();
+}
+document.addEventListener('dragover', (e) => { if (e.target.closest?.('.editor[data-ed]') && [...(e.dataTransfer?.types || [])].includes('Files')) e.preventDefault(); });
+document.addEventListener('drop', (e) => {
+  const root = e.target.closest?.('.editor[data-ed]');
+  const files = [...(e.dataTransfer?.files || [])].filter((f) => f.type.startsWith('image/'));
+  if (!root || !files.length) return;
+  e.preventDefault();
+  edSync(root);
+  const blk = e.target.closest('.blk');
+  const E = edGet(root.dataset.ed);
+  const after = blk?.dataset.bid || E?.blocks[E.blocks.length - 1]?.id;
+  files.forEach((f) => uploadInto(root.dataset.ed, after, f));
+});
+
+// ---- the formatting bar over selected text
+const FMT = [['bold', 'B', 'Bold (Ctrl+B)'], ['italic', 'I', 'Italic (Ctrl+I)'], ['underline', 'U', 'Underline (Ctrl+U)'], ['strike', 'S', 'Strikethrough'], ['code', '</>', 'Inline code (Ctrl+E)'], ['link', icon('link', 15), 'Link (Ctrl+K)'], ['mention', '@', 'Mention someone']];
+let fmtBar = null;
+function fmtShow() {
+  const sel = getSelection();
+  const ce = sel.rangeCount && !sel.isCollapsed ? (sel.anchorNode?.parentElement || sel.anchorNode)?.closest?.('.editor[data-ed] .bt') : null;
+  if (!ce || ce.tagName === 'PRE') { if (fmtBar) fmtBar.hidden = true; return; }
+  if (!fmtBar) {
+    fmtBar = document.createElement('div');
+    fmtBar.className = 'fmtbar';
+    fmtBar.setAttribute('role', 'toolbar');
+    fmtBar.setAttribute('aria-label', 'Text formatting');
+    fmtBar.innerHTML = FMT.map(([k, l, t]) => `<button type="button" data-fmt="${k}" aria-label="${esc(t)}" title="${esc(t)}" class="f-${k}">${l}</button>`).join('');
+    fmtBar.addEventListener('mousedown', (e) => e.preventDefault());
+    fmtBar.addEventListener('click', (e) => { const b = e.target.closest('[data-fmt]'); if (b) fmt(b.dataset.fmt); });
+    document.body.append(fmtBar);
+  }
+  fmtBar.hidden = false;
+  const r = sel.getRangeAt(0).getBoundingClientRect();
+  fmtBar.style.left = Math.max(8, Math.min(innerWidth - fmtBar.offsetWidth - 8, r.left + r.width / 2 - fmtBar.offsetWidth / 2)) + 'px';
+  fmtBar.style.top = Math.max(8, r.top - fmtBar.offsetHeight - 8) + scrollY + 'px';
+}
+document.addEventListener('selectionchange', () => requestAnimationFrame(fmtShow));
+async function fmt(k) {
+  const sel = getSelection();
+  if (!sel.rangeCount) return;
+  const ce = (sel.anchorNode?.parentElement || sel.anchorNode)?.closest?.('.editor[data-ed] .bt');
+  if (!ce) return;
+  if (k === 'bold' || k === 'italic' || k === 'underline') document.execCommand(k);
+  else if (k === 'strike') document.execCommand('strikeThrough');
+  else if (k === 'code') { const t = sel.toString(); if (t) document.execCommand('insertHTML', false, '<code>' + esc(t) + '</code>'); }
+  else if (k === 'mention') { if (!sel.isCollapsed) sel.collapseToEnd(); return openMention(ce, false); }
+  else if (k === 'link') {
+    const r = sel.getRangeAt(0).cloneRange();
+    const url = await ask('Add a link', 'Web address', 'https://', { okLabel: 'Add link', placeholder: 'https://…' });
+    ce.focus();
+    sel.removeAllRanges();
+    sel.addRange(r);
+    if (url && /^(https?:\/\/|mailto:)\S+/i.test(url.trim())) {
+      if (r.collapsed) document.execCommand('insertHTML', false, `<a href="${esc(url.trim())}">${esc(url.trim())}</a>`);
+      else document.execCommand('createLink', false, url.trim());
+    } else if (url) toast('Links start with https:// or mailto:', true);
+  }
+  const c = edCtx(ce);
+  if (c) { edSync(c.root); c.E.save?.(); }
+  fmtShow();
+}
+
+// ---- block buttons
+const ctxOf = (el) => { const c = edCtx(el); if (c) edSync(c.root); return c; };
+actions['blk-check'] = (el) => { const c = ctxOf(el); if (!c?.b) return; c.b.done = !c.b.done; edChanged(c, null); edRender(c.edId); $(`[data-a="blk-check"][data-bid="${CSS.escape(c.b.id)}"]`)?.focus(); };
+actions['blk-toggle'] = (el) => { const c = ctxOf(el); if (!c?.b) return; c.b.open = c.b.open === false; edRender(c.edId); c.E.save?.(); $(`[data-a="blk-toggle"][data-bid="${CSS.escape(c.b.id)}"]`)?.focus(); };
+actions['blk-add'] = (el) => {
+  const c = ctxOf(el);
+  if (!c) return;
+  const last = c.blocks[c.blocks.length - 1];
+  if (last && last.type === 'text' && !last.text && !last.html) return edRender(c.edId, last.id, 0);
+  const nb = { id: uid(), type: 'text', text: '' };
+  c.blocks.push(nb);
+  edChanged(c, nb.id, 0);
+};
+actions['img-pick'] = (el) => { const c = ctxOf(el); if (c?.b) pickImage(c.edId, c.b.id); };
+actions['db-pick'] = (el) => { const c = ctxOf(el); if (c?.b) { c.b.type = 'text'; pickBlock(c, 'db'); } };
+actions['db-new'] = async (el) => {
+  const title = await ask('New task in ' + (list(el.dataset.list)?.name || 'this list'), 'Task title', '', { okLabel: 'Add task' });
+  if (!title) return;
+  try { const { task: t } = await api('POST', 'tasks', { title, list_id: el.dataset.list, assignee: S.me }); upsert(t); edSyncAll(); edRenderAll(); toast('Added: ' + title); } catch (e) { fail(e); }
+};
+actions['blk-menu'] = (el) => {
+  const c = ctxOf(el);
+  if (!c?.b) return;
+  const b = c.b;
+  const items = [];
+  if (TEXTY.includes(b.type) || b.type === 'code') items.push({ header: 'Turn into' }, ...['text', 'h1', 'h2', 'h3', 'th', 'bullet', 'number', 'todo', 'toggle', 'quote', 'pullquote', 'callout', 'banner', 'code'].map((v) => ({ label: BLK[v][0], value: 't:' + v, checked: blkKey(b) === v })));
+  if (b.type === 'callout' || b.type === 'banner') items.push({ header: 'Color' }, ...BCOLORS.map(([v, l]) => ({ label: l, value: 'c:' + v, checked: b.color === v, icon: `<span class="swatch-dot bc-${v}"></span>` })));
+  if (b.type === 'image' && b.file_id) items.push({ header: 'Size' }, ...[['small', 'Small'], ['medium', 'Medium'], ['full', 'Full width']].map(([v, l]) => ({ label: l, value: 'w:' + v, checked: (b.width || 'full') === v })), { label: 'Replace picture', value: 'img' });
+  if (b.type === 'code') items.push({ label: 'Language…', value: 'lang', hint: b.lang || 'none' });
+  if (b.type === 'db') items.push({ label: 'Show another list', value: 'db' });
+  items.push({ sep: true });
+  if (c.i > 0) items.push({ label: 'Move up', value: 'up' });
+  if (c.i < c.blocks.length - 1) items.push({ label: 'Move down', value: 'down' });
+  items.push({ label: 'Indent', value: 'in' }, ...(b.indent ? [{ label: 'Outdent', value: 'out' }] : []), { label: 'Duplicate', value: 'dup' }, { label: 'Delete block', value: 'del', danger: true });
+  openMenu(el, items, async (v) => {
+    const i = c.blocks.indexOf(b);
+    if (v.startsWith('t:')) { setType(c, b, v.slice(2)); return edChanged(c, b.id); }
+    if (v.startsWith('c:')) { b.color = v.slice(2); return edChanged(c, null), edRender(c.edId); }
+    if (v.startsWith('w:')) { b.width = v.slice(2); edRender(c.edId); return c.E.save?.(); }
+    if (v === 'img') return pickImage(c.edId, b.id);
+    if (v === 'db') { b.type = 'text'; b.text = ''; c.i = i; c.b = b; return pickBlock(c, 'db'); }
+    if (v === 'lang') { const l = await ask('Code language', 'Language (shown on the block)', b.lang || '', { placeholder: 'e.g. html, css, js' }); if (l !== null && l !== undefined) { b.lang = l.trim().slice(0, 20); edRender(c.edId); c.E.save?.(); } return; }
+    if (v === 'up' || v === 'down') { const j = v === 'up' ? i - 1 : i + 1; [c.blocks[i], c.blocks[j]] = [c.blocks[j], c.blocks[i]]; return edChanged(c, TEXTY.includes(b.type) ? b.id : null); }
+    if (v === 'in' || v === 'out') { const n = Math.max(0, Math.min(4, (b.indent || 0) + (v === 'in' ? 1 : -1))); if (n) b.indent = n; else delete b.indent; edRender(c.edId); return c.E.save?.(); }
+    if (v === 'dup') { const nb = JSON.parse(JSON.stringify(b)); nb.id = uid(); c.blocks.splice(i + 1, 0, nb); edRender(c.edId); return c.E.save?.(); }
+    if (v === 'del') { c.blocks.splice(i, 1); if (!c.blocks.length) c.blocks.push({ id: uid(), type: 'text', text: '' }); edRender(c.edId, c.blocks[Math.max(0, i - 1)].id); return c.E.save?.(); }
+  });
+};
+// Clicking the empty space under the last block puts the cursor there.
+document.addEventListener('mousedown', (e) => {
+  const root = e.target.classList?.contains('editor') && e.target.dataset.ed ? e.target : null;
+  if (!root) return;
+  const a = $$('.bt', root);
+  const last = a[a.length - 1];
+  if (last && e.clientY > last.getBoundingClientRect().bottom) { e.preventDefault(); setCaret(last, last.textContent.length); }
+});
 
 // ---------------------------------------------------------------- Settings & API
 // ---------------------------------------------------------------- Fields: the shared library, each list's fields, templates
