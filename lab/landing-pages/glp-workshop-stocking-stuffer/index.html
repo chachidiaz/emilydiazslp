@@ -333,6 +333,11 @@ a{color:inherit}
 .ic__clock i{font-style:normal;font-weight:900;color:#A9BD93}
 .sale-over .ic{display:none}
 @media (max-width:520px){.ic{padding:10px 12px;border-radius:20px}.ic__lbl{width:100%;text-align:center}.sale-note{font-size:16px}}
+.dl-note[hidden]{display:none}
+.dl-note{background:#743E5A;color:#FFFBFD;font-family:Poppins,sans-serif}
+.dl-note p{max-width:1140px;margin:0 auto;padding:10px 24px;display:flex;align-items:center;justify-content:center;gap:10px;font-size:15px;line-height:1.35;font-weight:600;text-align:center}
+.dl-note svg{flex:none;width:20px;height:20px}
+@media (max-width:520px){.dl-note p{font-size:14px;padding:9px 16px}}
 .has-deco{position:relative;overflow-x:clip}
 .has-deco > .wrap{position:relative;z-index:1}
 .deco{position:absolute;pointer-events:none;user-select:none;height:auto;z-index:2}
@@ -358,6 +363,12 @@ a{color:inherit}
   <symbol id="i-tick" viewBox="0 0 512 512"><path d="M173.898 439.404l-166.4-166.4c-9.997-9.997-9.997-26.206 0-36.204l36.203-36.204c9.997-9.998 26.207-9.998 36.204 0L192 312.69 432.095 72.596c9.997-9.997 26.207-9.997 36.204 0l36.203 36.204c9.997 9.997 9.997 26.206 0 36.204l-294.4 294.401c-9.998 9.997-26.207 9.997-36.204-.001z"/></symbol>
   <symbol id="i-caret" viewBox="0 0 192 512"><path d="M0 384.662V127.338c0-17.818 21.543-26.741 34.142-14.142l128.662 128.662c7.81 7.81 7.81 20.474 0 28.284L34.142 398.804C21.543 411.404 0 402.48 0 384.662z"/></symbol>
 </svg>
+
+<!-- Shown only to opt-in form signups (?optin=1) -->
+<div class="dl-note" id="dl-note" role="status" hidden>
+<p><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="M3.5 7.5 12 13l8.5-5.5"/></svg>Your download is waiting in your inbox</p>
+</div>
+<script>if(/[?&]optin=1(&|$)/.test(location.search))document.getElementById('dl-note').hidden=false;</script>
 
 <!-- Stocking stuffer announcement bar. The end time is the sale-ends meta tag in <head>. -->
 <section class="ss-bar" id="ss-bar" aria-label="The AAC Stocking Stuffer Sale">
