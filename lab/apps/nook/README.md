@@ -21,6 +21,14 @@ App: `/apps/nook/` · MCP: `/apps/nook/mcp` · API: `/apps/nook/api/…` (fallba
   Filter has "Add filter" rules on any field (built-in or custom); Group and Sort work on any field
   too, and a saved view keeps its rules, grouping and sort. Lists hidden from Everything (list "…"
   menu) are left out here and in pinned view counts; "N lists hidden" in the header shows them again.
+- **Client boards**: a space can be a client board (pick "Client board" when making a space, or "Turn
+  into a client board" in a space's … menu). Each client is a card that moves through stages (default
+  Lead, Onboarding, Client In Progress, Off Boarding): drag it, or use its … button. A client is a list
+  underneath, so its page has its fields (default Package type, Payment option, Start date, End date,
+  Notes) above its own tasks, and those tasks show in Everything. "All client tasks" lists every client's
+  tasks grouped by client. "Stages & fields" sets each board's own stages and fields (text, number,
+  date, dropdown, checkbox, long text); a dropdown can take a new option right from the client's page.
+  Client Hub was turned into a client board, and a "Business clients" board was added (one-time setup).
 - **Fields**: Everything's Fields button, Settings & API, or "Edit fields" on a task. Rename any built-in
   field (Status, Due date, …) and add custom fields (text, number, date, dropdown, checkbox) that
   show on every task. Stored as settings `fields` and `field_names`; task values are keyed by field id.
@@ -55,9 +63,9 @@ that name. Anything done with the API key shows up as **Nook Bot**.
    no sign in, request header `x-api-key: <your key>`.
 3. Ask "What's on my plate in Nook today?"
 
-MCP tools: `nook_overview`, `list_spaces`, `list_fields`, `find_tasks`, `get_task`, `create_task`, `update_task`,
+MCP tools: `nook_overview`, `list_spaces` (client boards show stages, fields and each client's stage and values), `list_fields`, `find_tasks`, `get_task`, `create_task`, `update_task`,
 `complete_task`, `comment_on_task`, `add_subtask`, `check_subtask`, `delete_task`, `list_docs`,
-`read_doc`, `create_doc`, `edit_doc`, `create_list`. `create_task` and `update_task` take
+`read_doc`, `create_doc`, `edit_doc`, `create_list` (on a client board: a client, with `stage` and `fields`), `update_client`. `create_task` and `update_task` take
 `custom: {"Field name": value}`; only the fields sent change.
 
 ## HTTP API
@@ -68,12 +76,13 @@ as `{"error": "…"}`. Hosts that block PATCH, PUT or DELETE: send POST with `X-
 ```
 GET    /api/overview                    today, open counts, overdue, due today, Nook Bot's tasks
 GET    /api/spaces                      spaces with their lists
-POST   /api/spaces                      {name, icon?, color?}
-PATCH  /api/spaces/:id                  {name?, icon?, color?} · DELETE /api/spaces/:id (only with no open lists)
+POST   /api/spaces                      {name, icon?, color?, kind?: "tasks" | "clients"}
+PATCH  /api/spaces/:id                  {name?, icon?, color?, kind?, board?: {stages: [{id?, name}], fields: [{id?, name, type, options}]}} · DELETE /api/spaces/:id (only with no open lists)
 GET    /api/folders?space=              · POST /api/folders {space, name}
 PATCH  /api/folders/:id                 {name} · DELETE /api/folders/:id (its lists move out of the folder)
-POST   /api/lists                       {space, name, folder?, note?}
-PATCH  /api/lists/:id                   {name?, folder?, note?, doc_id?, archived?, hide_everything?}
+POST   /api/lists                       {space, name, folder?, note?, stage?, record?}   (on a client board a list is a client;
+                                        record is {field id or name: value})
+PATCH  /api/lists/:id                   {name?, folder?, note?, doc_id?, archived?, hide_everything?, stage?, record?}
 GET    /api/fields                      custom fields [{id, name, type, options}] and renamed built-in labels
 GET    /api/tasks?status=&list=&space=&who=&priority=&due=&q=&tag=
 POST   /api/tasks                       {title, list|list_id, status?, priority?, assignee?, due?, tags?, …}

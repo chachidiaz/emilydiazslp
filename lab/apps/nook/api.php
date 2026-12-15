@@ -4,10 +4,11 @@
 //
 //   GET    /api/overview                    today, open counts, overdue, due today, Nook Bot's tasks
 //   GET    /api/spaces                      spaces with their lists
-//   POST   /api/spaces                      {name, icon?, color?} · PATCH /api/spaces/:id · DELETE /api/spaces/:id
+//   POST   /api/spaces                      {name, icon?, color?, kind?: tasks|clients} · PATCH /api/spaces/:id
+//                                           {name?, icon?, color?, kind?, board?: {stages, fields}} · DELETE /api/spaces/:id
 //   GET    /api/folders · POST /api/folders {space, name} · PATCH /api/folders/:id {name} · DELETE /api/folders/:id
-//   POST   /api/lists                       {space, name, folder?, note?}
-//   PATCH  /api/lists/:id                   {name?, folder?, note?, doc_id?, archived?, hide_everything?}
+//   POST   /api/lists                       {space, name, folder?, note?, stage?, record?}  (in a client board, a list is a client)
+//   PATCH  /api/lists/:id                   {name?, folder?, note?, doc_id?, archived?, hide_everything?, stage?, record?}
 //   GET    /api/tasks?status=&list=&space=&who=&priority=&due=&q=&tag=
 //   POST   /api/tasks                       {title, list|list_id, status?, priority?, assignee?, due?, tags?, …}
 //   GET    /api/tasks/:id                   one task with subtasks and activity

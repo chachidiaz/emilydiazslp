@@ -548,12 +548,12 @@ function sbSpace(s, current) {
         ${tools(['folder-add', `data-id="${esc(f.id)}"`, 'Add a list to ' + f.name], ['folder-more', `data-id="${esc(f.id)}"`], f.name)}</div>
         <div class="sb-in">${lists.filter((l) => l.folder === f.name).map(listLink).join('') || '<span class="sb-none">No lists yet</span>'}</div>`).join('')}
       ${lists.filter((l) => !l.folder).map(listLink).join('')}
-      ${!folders.length && !lists.length ? '<span class="sb-none">Empty. Use + to add a folder or list.</span>' : ''}
+      ${!folders.length && !lists.length ? `<span class="sb-none">${s.kind === 'clients' ? 'No clients yet. Use + to add one.' : 'Empty. Use + to add a folder or list.'}</span>` : ''}
     </div>`;
   return `<div class="sb-space">
     <div class="sb-row">
       <a class="sb-link" href="#/space/${esc(s.id)}" ${current ? 'aria-current="page"' : ''}>${icon(SPACE_ICON[s.icon] || 'folder', 19, 2.1)}<span>${esc(s.name)}</span></a>
-      ${tools(['space-add', `data-id="${esc(s.id)}"`, 'Add a folder or list to ' + s.name], ['space-more', `data-id="${esc(s.id)}"`], s.name)}
+      ${tools(['space-add', `data-id="${esc(s.id)}"`, (s.kind === 'clients' ? 'Add a client to ' : 'Add a folder or list to ') + s.name], ['space-more', `data-id="${esc(s.id)}"`], s.name)}
       <button type="button" class="sb-tool sb-caret" data-a="sb-toggle" data-id="${esc(s.id)}" aria-expanded="${open}" aria-controls="sbt-${esc(s.id)}" aria-label="${open ? 'Hide' : 'Show'} folders and lists in ${esc(s.name)}">${icon('chev', 16, 2.4)}</button>
     </div>${tree}</div>`;
 }
@@ -717,7 +717,7 @@ const keys = {};
 
 actions['sb-menu'] = (el) => { const sb = $('#sidebar'); sb.classList.toggle('open'); el.setAttribute('aria-expanded', sb.classList.contains('open')); };
 actions['panel-toggle'] = () => { const k = panelKey(); S.ui.panel[k] = !panelOpen(); saveUi(); render(); };
-actions['new-task'] = (el) => newDraft({ ...(el.dataset.status ? { status: el.dataset.status } : {}), ...(el.dataset.due ? { due: el.dataset.due } : {}), ...(el.dataset.who ? { assignee: el.dataset.who } : {}) });
+actions['new-task'] = (el) => newDraft({ ...(el.dataset.list ? { list_id: el.dataset.list } : {}), ...(el.dataset.status ? { status: el.dataset.status } : {}), ...(el.dataset.due ? { due: el.dataset.due } : {}), ...(el.dataset.who ? { assignee: el.dataset.who } : {}) });
 actions['open-task'] = (el, e) => {
   if (e.target.closest('.check, .kmenu, a[href]:not([data-a])')) return;
   S.draft = null;
@@ -914,7 +914,7 @@ actions['status-menu'] = (el) => openMenu(el, [{ header: 'Move to' }, ...STATUSE
 let dragId = null;
 document.addEventListener('dragstart', (e) => { const c = e.target.closest?.('.kcard'); if (!c) return; dragId = c.dataset.id; e.dataTransfer.setData('text/plain', dragId); e.dataTransfer.effectAllowed = 'move'; c.classList.add('dragging'); });
 document.addEventListener('dragover', (e) => { const col = e.target.closest?.('.col'); if (!col || !dragId) return; e.preventDefault(); $$('.col.over').forEach((c) => c !== col && c.classList.remove('over')); col.classList.add('over'); });
-document.addEventListener('drop', (e) => { const col = e.target.closest?.('.col'); if (!col || !dragId) return; e.preventDefault(); const id = dragId; dragId = null; col.classList.remove('over'); if (task(id)?.status !== col.dataset.status) patchTask(id, { status: col.dataset.status }); });
+document.addEventListener('drop', (e) => { const col = e.target.closest?.('.col'); if (!col || !dragId) return; e.preventDefault(); const id = dragId; dragId = null; col.classList.remove('over'); if (col.dataset.stage) { if (list(id)?.stage !== col.dataset.stage) saveClient(id, { stage: col.dataset.stage }); return; } if (task(id)?.status !== col.dataset.status) patchTask(id, { status: col.dataset.status }); });
 document.addEventListener('dragend', () => { dragId = null; $$('.dragging, .col.over').forEach((x) => x.classList.remove('dragging', 'over')); });
 
 // ---------------------------------------------------------------- Home
@@ -1197,6 +1197,7 @@ actions['view-more'] = (el) => {
 function screenSpace(r) {
   const s = space(r.id);
   if (!s) return { main: '<p class="empty">That space doesn’t exist. <a href="#/home">Go home</a></p>', panel: null };
+  if (s.kind === 'clients') return screenClients(s, r);
   const lists = S.lists.filter((l) => l.space_id === s.id);
   const tasks = S.tasks.filter((t) => t.space_id === s.id);
   const open = tasks.filter((t) => t.status !== 'done');
@@ -1253,6 +1254,8 @@ function screenList(r) {
   const ordered = [...sorted.filter((t) => t.status !== 'done'), ...sorted.filter((t) => t.status === 'done')];
   const members = [...new Set(all.map((t) => t.assignee).filter(Boolean))];
   const ld = l.doc_id && doc(l.doc_id);
+  const cs = s?.kind === 'clients' ? s : null;
+  const stage = cs && (cs.board.stages.find((x) => x.id === l.stage) || cs.board.stages[0]);
   let body;
   if (view === 'gallery') body = galleryHtml(ordered);
   else if (view === 'kanban') body = boardHtml(sorted);
@@ -1260,9 +1263,10 @@ function screenList(r) {
     <label class="addrow">${icon('plus', 18)}<span class="sr">Add a task to ${esc(l.name)}</span><input placeholder="Add task" data-key="addrow" data-k="addrow" maxlength="200"></label></div>`;
   const main = `
     <header class="ph"><div><h1>${esc(l.name)}</h1><p class="sub"><a href="#/space/${esc(s?.id)}" style="color:inherit;text-decoration:none">${esc(s?.name)}</a>${l.folder ? ' › ' + esc(l.folder) : ''}${l.note ? ' · ' + esc(l.note) : ''}</p></div>
-      <div class="ph-actions">${viewIcons(view, l.id)}${favBtn('list', l.id)}<button type="button" class="ib" data-a="list-more" aria-label="List options" data-tip="List options">${icon('more', 20)}</button><span class="gap"></span>${newTaskBtn()}</div></header>
+      <div class="ph-actions">${cs ? `<button type="button" class="stage-btn ${stageCls(cs, stage.id)}" data-a="client-stage" aria-haspopup="menu" aria-label="Stage: ${esc(stage.name)}. Change stage">${esc(stage.name)}${icon('chev', 14)}</button>` : ''}${viewIcons(view, l.id)}${favBtn('list', l.id)}<button type="button" class="ib" data-a="list-more" aria-label="List options" data-tip="List options">${icon('more', 20)}</button><span class="gap"></span>${newTaskBtn()}</div></header>
     <div class="chips">${ld ? `<a class="chip" href="#/docs/${esc(ld.id)}">${icon('doc', 16)}${esc(ld.title)}</a>` : `<button type="button" class="chip" data-a="list-doc">${icon('link', 16)}Link a doc</button>`}
       <span class="chip">${all.length} task${all.length === 1 ? '' : 's'} · ${done} done</span>${l.hide_everything ? `<button type="button" class="chip" data-a="list-hide" data-tip="Show this list’s tasks in Everything again">Hidden from Everything</button>` : ''}${members.length ? `<span class="avs">${members.map((p) => avatar(p, 'lg')).join('')}</span>` : ''}</div>
+    ${cs ? recordHtml(l, cs) + `<h2 class="sec ctasks-h">${esc(l.name)}’s tasks</h2>` : ''}
     ${body}`;
   const panel = detailsPanel() ?? panelShell('Task details', '<p class="muted">Pick a task to see its details here.</p>', { wide: false });
   return { main, panel, title: l.name };
@@ -1300,6 +1304,167 @@ actions['list-more'] = (el) => {
     }
   });
 };
+
+// ---------------------------------------------------------------- Client boards: a space whose lists are clients
+const STAGE_COLORS = [['sage-tint', 'sage'], ['coral-tint', 'coral'], ['butter-tint', 'tan'], ['mauve-tint', 'mauve'], ['neutral', 'beige-line']];
+const stageIdx = (sp, id) => Math.max(0, sp.board.stages.findIndex((x) => x.id === id));
+const stageCls = (sp, id) => 'st-' + (stageIdx(sp, id) % STAGE_COLORS.length);
+const stageOf = (l) => { const sp = space(l.space_id); return sp?.board?.stages.find((x) => x.id === l.stage) || sp?.board?.stages[0]; };
+function clientCard(l, sp) {
+  const rec = l.record || {};
+  const ts = S.tasks.filter((t) => t.list_id === l.id && t.status !== 'done');
+  const next = sortTasks(ts.filter((t) => t.due), { key: 'due', dir: 1 })[0];
+  const fs = sp.board.fields.filter((f) => rec[f.id] && f.type !== 'note');
+  const pills = fs.filter((f) => f.type === 'select').map((f) => `<span class="pill tag" title="${esc(f.name)}">${esc(rec[f.id])}</span>`).join('');
+  const dates = fs.filter((f) => f.type === 'date').map((f) => esc(fmtDate(rec[f.id]))).join(' – ');
+  const other = fs.filter((f) => !['select', 'date', 'checkbox'].includes(f.type)).slice(0, 2).map((f) => `<small>${esc(f.name)}: ${esc(rec[f.id])}</small>`).join('');
+  return `<div class="kcard ccard" draggable="true" role="button" tabindex="0" data-a="open-client" data-id="${esc(l.id)}" aria-label="${esc(l.name)}">
+    <button type="button" class="ib kmenu" data-a="client-move" data-id="${esc(l.id)}" aria-label="Move ${esc(l.name)} to another stage" data-tip="Move to stage" data-tip-left>${icon('more', 18)}</button>
+    <div class="ktitle">${esc(l.name)}</div>
+    ${pills ? `<div class="tags">${pills}</div>` : ''}${dates ? `<small class="cdates">${icon('cal', 14)}${dates}</small>` : ''}${other}
+    <div class="cfoot"><span class="muted">${ts.length ? `${ts.length} open task${ts.length === 1 ? '' : 's'}` : 'No open tasks'}</span>${next ? `<span class="due${isOver(next) ? ' over' : ''}" title="Next: ${esc(next.title)}">${esc(dueLabel(next.due))}</span>` : ''}</div>
+  </div>`;
+}
+function screenClients(s, r) {
+  const tab = r.view === 'tasks' ? 'tasks' : 'board';
+  const clients = S.lists.filter((l) => l.space_id === s.id);
+  const stages = s.board.stages;
+  const tasks = S.tasks.filter((t) => t.space_id === s.id);
+  const open = tasks.filter((t) => t.status !== 'done');
+  let body;
+  if (tab === 'board') {
+    body = `<div class="board-wrap"><div class="board" style="grid-template-columns:repeat(${stages.length}, minmax(250px, 1fr));min-width:${stages.length * 264}px">${stages.map((st, i) => {
+      const col = clients.filter((l) => (l.stage || stages[0].id) === st.id || (i === 0 && !stages.some((x) => x.id === l.stage)));
+      return `<section class="col ${stageCls(s, st.id)}" data-stage="${esc(st.id)}" aria-label="${esc(st.name)}">
+        <div class="col-h">${esc(st.name)}<span class="count">${col.length}</span><button type="button" class="ib" data-a="new-client" data-space="${esc(s.id)}" data-stage="${esc(st.id)}" aria-label="Add a client to ${esc(st.name)}" data-tip="Add client" data-tip-left>${icon('plus', 16)}</button></div>
+        ${col.map((l) => clientCard(l, s)).join('')}
+        ${!col.length ? '<div class="dropzone">Drag a client here</div>' : ''}</section>`;
+    }).join('')}</div></div>`;
+  } else {
+    const showDone = S.ui.clientDone;
+    const order = [...clients].sort((a, b) => stageIdx(s, a.stage) - stageIdx(s, b.stage) || a.name.localeCompare(b.name));
+    const groups = order.map((l, i) => ({ key: l.id, name: l.name, cls: GROUP_CLS[stageIdx(s, l.stage) % GROUP_CLS.length], l,
+      tasks: sortTasks(tasks.filter((t) => t.list_id === l.id && (showDone || t.status !== 'done')), S.ui.sort) }));
+    body = `<div class="ctools"><label class="switch"><input type="checkbox" data-ch="client-done" ${showDone ? 'checked' : ''}> Show done tasks</label></div>
+      <div class="rows">${rowHead()}${groups.map((g) => `<div class="group-h"><span class="dotc ${g.cls}"></span><a href="#/list/${esc(g.key)}/list">${esc(g.name)}</a><span class="muted cstage">${esc(stageOf(g.l)?.name)}</span><span class="count">${g.tasks.length}</span></div>
+        ${g.tasks.map((t) => rowHtml(t, { path: false })).join('')}${addTaskRow(`data-list="${esc(g.key)}"`)}`).join('')}</div>`;
+  }
+  if (!clients.length && tab === 'tasks') body = `<p class="empty">No clients yet. Add your first one with New client.</p>`;
+  const main = `
+    <header class="ph"><div><h1>${esc(s.name)}</h1><p class="sub">${clients.length} client${clients.length === 1 ? '' : 's'} · ${open.length} open task${open.length === 1 ? '' : 's'}</p></div>
+      <div class="ph-actions">
+        <div class="seg" role="group" aria-label="Show"><button type="button" data-a="go" data-href="#/space/${esc(s.id)}" aria-pressed="${tab === 'board'}">Board</button><button type="button" data-a="go" data-href="#/space/${esc(s.id)}/tasks" aria-pressed="${tab === 'tasks'}">All client tasks</button></div>
+        <button type="button" class="btn" data-a="board-settings" data-space="${esc(s.id)}">${icon('edit', 16)} Stages &amp; fields</button>
+        <span class="gap"></span><button type="button" class="btn primary" data-a="new-client" data-space="${esc(s.id)}">${icon('plus', 18)} New client</button></div></header>
+    ${body}`;
+  return { main, panel: detailsPanel() ?? '', title: s.name };
+}
+actions.go = (el) => go(el.dataset.href);
+actions['open-client'] = (el, e) => { if (e.target.closest('.kmenu')) return; go('#/list/' + el.dataset.id + '/list'); };
+changes['client-done'] = (el) => { S.ui.clientDone = el.checked; saveUi(); render(); };
+async function saveClient(id, body) {
+  const l = list(id);
+  try { const { list: n } = await api('PATCH', 'lists/' + id, body); Object.assign(l, n); render(); } catch (e) { fail(e); render(); }
+}
+const pickStage = (anchor, l) => { const sp = space(l.space_id); openMenu(anchor, [{ header: 'Move to' }, ...sp.board.stages.map((st) => ({ label: st.name, value: st.id, checked: (l.stage || sp.board.stages[0].id) === st.id }))], (v) => saveClient(l.id, { stage: v })); };
+actions['client-move'] = (el) => pickStage(el, list(el.dataset.id));
+actions['client-stage'] = (el) => pickStage(el, list(S.route.id));
+function newClientDialog(spaceId, stageId) {
+  const sp = space(spaceId);
+  const d = dialog(`<form><h2>New client in ${esc(sp.name)}</h2><label class="field"><span>Name</span><input name="name" required maxlength="80" autofocus placeholder="e.g. Bright Steps Therapy"></label>
+    <label class="field"><span>Stage</span><select name="stage">${sp.board.stages.map((st) => `<option value="${esc(st.id)}" ${st.id === stageId ? 'selected' : ''}>${esc(st.name)}</option>`).join('')}</select></label>
+    <p>You can fill in the package, dates and notes on the client’s page.</p>
+    <div class="row"><button type="button" class="btn ghost" data-x>Cancel</button><button class="btn primary">Add client</button></div></form>`);
+  $('[data-x]', d).onclick = closeDialog;
+  $('form', d).onsubmit = async (e) => {
+    e.preventDefault();
+    const f = e.target;
+    try { const { list: l } = await api('POST', 'lists', { space: spaceId, name: f.name.value, stage: f.stage.value }); S.lists.push(l); openSpace(spaceId); closeDialog(); go('#/list/' + l.id + '/list'); } catch (err) { fail(err); }
+  };
+}
+actions['new-client'] = (el) => newClientDialog(el.dataset.space, el.dataset.stage || '');
+// A client's own fields, editable in place, at the top of its page.
+function recordHtml(l, sp) {
+  const rec = l.record || {};
+  const fs = sp.board.fields;
+  if (!fs.length) return `<section class="crec"><p class="muted" style="margin:0">No client fields yet. <button type="button" class="linkbtn" data-a="board-settings" data-space="${esc(sp.id)}">Add fields</button></p></section>`;
+  return `<section class="crec" aria-label="Client details"><div class="crec-grid">${fs.map((f) => {
+    const v = rec[f.id] ?? '', k = 'rec-' + f.id, lab = `<span class="fl" id="fl-${esc(k)}">${esc(f.name)}</span>`;
+    if (f.type === 'note') return `<label class="crec-note"><span class="fl">${esc(f.name)}</span><textarea class="fin auto" rows="2" placeholder="Add ${esc(f.name.toLowerCase())}" data-ch="rec" data-id="${esc(f.id)}" data-k="${esc(k)}" maxlength="4000">${esc(v)}</textarea></label>`;
+    if (f.type === 'select') return `<div>${lab}<button type="button" class="fbtn" data-a="rec-select" data-id="${esc(f.id)}" aria-labelledby="fl-${esc(k)}" aria-haspopup="menu"><span>${esc(v || 'Pick one')}</span>${icon('chev', 14)}</button></div>`;
+    if (f.type === 'checkbox') return `<div>${lab}<button type="button" class="check sq" role="checkbox" aria-checked="${!!v}" data-a="rec-check" data-id="${esc(f.id)}" aria-labelledby="fl-${esc(k)}"></button></div>`;
+    return `<label><span class="fl">${esc(f.name)}</span><input class="fin" type="${f.type === 'date' ? 'date' : f.type === 'number' ? 'number' : 'text'}" step="any" value="${esc(v)}" placeholder="Add" data-ch="rec" data-id="${esc(f.id)}" data-k="${esc(k)}" maxlength="200"></label>`;
+  }).join('')}</div></section>`;
+}
+const recSave = (fid, v) => saveClient(S.route.id, { record: { [fid]: v } });
+changes.rec = (el) => { const l = list(S.route.id); if (((l.record || {})[el.dataset.id] ?? '') !== el.value.trim()) recSave(el.dataset.id, el.value.trim()); };
+actions['rec-check'] = (el) => recSave(el.dataset.id, (list(S.route.id).record || {})[el.dataset.id] ? '' : '1');
+actions['rec-select'] = (el) => {
+  const l = list(S.route.id), sp = space(l.space_id), f = sp.board.fields.find((x) => x.id === el.dataset.id), v = (l.record || {})[f.id] || '';
+  openMenu(el, [...f.options.map((o) => ({ label: o, value: o, checked: v === o })), { sep: true }, { label: 'New option…', value: '@new' }, ...(v ? [{ label: 'Clear', value: '' }] : [])], async (o) => {
+    if (o === '@new') { o = await ask('New option for ' + f.name, 'Option', '', { placeholder: f.name === 'Package type' ? 'e.g. VIP day' : '', okLabel: 'Add' }); if (!o) return; if (!f.options.includes(o)) f.options.push(o); }
+    recSave(f.id, o);
+  });
+};
+// Stages and fields for one client board.
+function boardSettings(sp) {
+  const W = { stages: sp.board.stages.map((x) => ({ ...x })), fields: sp.board.fields.map((f) => ({ ...f, options: [...f.options] })) };
+  const types = [...FIELD_TYPES, ['note', 'Long text']];
+  const d = dialog('<form class="fm"></form>', { wide: true });
+  const form = $('form', d);
+  const draw = (focus) => {
+    form.innerHTML = `<h2>${esc(sp.name)}: stages &amp; fields</h2><p>Stages are the columns on the board. Fields are what you track for each client.</p>
+      <h3 class="fm-h">Stages</h3>
+      ${W.stages.map((st, i) => `<div class="fm-row fm-stage"><input name="stage" data-i="${i}" value="${esc(st.name)}" maxlength="30" aria-label="Stage ${i + 1} name" placeholder="Stage name">
+        <span class="fm-move"><button type="button" class="ib" data-up="${i}" ${i ? '' : 'disabled'} aria-label="Move ${esc(st.name)} left" data-tip="Move earlier">${icon('chev', 16, 2.4)}</button><button type="button" class="ib" data-down="${i}" ${i < W.stages.length - 1 ? '' : 'disabled'} aria-label="Move ${esc(st.name)} right" data-tip="Move later">${icon('chev', 16, 2.4)}</button></span>
+        <button type="button" class="ib" data-sdel="${i}" ${W.stages.length > 1 ? '' : 'disabled'} aria-label="Remove stage ${esc(st.name)}" data-tip="Remove stage" data-tip-left>${icon('trash', 18)}</button></div>`).join('')}
+      <button type="button" class="btn dashed" data-sadd>${icon('plus', 16)} Add a stage</button>
+      <h3 class="fm-h">Client fields</h3>
+      ${W.fields.map((f, i) => `<div class="fm-row"><input name="name" value="${esc(f.name)}" placeholder="Field name, e.g. Package type" aria-label="Field name" maxlength="40" data-i="${i}">
+        <select name="type" aria-label="Type of ${esc(f.name || 'field')}" data-i="${i}">${types.map(([k, l]) => `<option value="${k}" ${f.type === k ? 'selected' : ''}>${l}</option>`).join('')}</select>
+        <button type="button" class="ib" data-del="${i}" aria-label="Remove ${esc(f.name || 'this field')}" data-tip="Remove field" data-tip-left>${icon('trash', 18)}</button>
+        ${f.type === 'select' ? `<input name="options" class="fm-opts" value="${esc(f.options.join(', '))}" placeholder="Options, separated by commas" aria-label="Options for ${esc(f.name || 'this dropdown')}" data-i="${i}">` : ''}</div>`).join('') || '<p class="muted" style="margin:6px 0">No fields yet.</p>'}
+      <button type="button" class="btn dashed" data-add>${icon('plus', 16)} Add a field</button>
+      <div class="row"><button type="button" class="btn ghost" data-x>Cancel</button><button class="btn primary">Save</button></div>`;
+    $('[data-x]', form).onclick = closeDialog;
+    if (focus) $(focus, form)?.focus();
+  };
+  form.addEventListener('input', (e) => {
+    const t = e.target, i = +t.dataset.i;
+    if (t.name === 'stage') W.stages[i].name = t.value;
+    if (t.name === 'name') W.fields[i].name = t.value;
+    if (t.name === 'options') W.fields[i].options = t.value.split(',').map((x) => x.trim()).filter(Boolean);
+  });
+  form.addEventListener('change', (e) => { if (e.target.name === 'type') { const i = +e.target.dataset.i; W.fields[i].type = e.target.value; draw(`select[data-i="${i}"]`); } });
+  form.addEventListener('click', (e) => {
+    const b = e.target.closest('button');
+    if (!b) return;
+    const sw = (i, j) => { [W.stages[i], W.stages[j]] = [W.stages[j], W.stages[i]]; };
+    if (b.dataset.sadd !== undefined) { W.stages.push({ id: '', name: '' }); draw(`input[name="stage"][data-i="${W.stages.length - 1}"]`); }
+    if (b.dataset.up) { sw(+b.dataset.up, +b.dataset.up - 1); draw(`[data-up="${Math.max(1, b.dataset.up - 1)}"]`); }
+    if (b.dataset.down) { sw(+b.dataset.down, +b.dataset.down + 1); draw(`[data-down="${Math.min(W.stages.length - 2, +b.dataset.down + 1)}"]`); }
+    if (b.dataset.sdel) { W.stages.splice(+b.dataset.sdel, 1); draw('[data-sadd]'); }
+    if (b.dataset.add !== undefined) { W.fields.push({ id: '', name: '', type: 'text', options: [] }); draw(`input[name="name"][data-i="${W.fields.length - 1}"]`); }
+    if (b.dataset.del) { W.fields.splice(+b.dataset.del, 1); draw('[data-add]'); }
+  });
+  form.onsubmit = async (e) => {
+    e.preventDefault();
+    const stages = W.stages.filter((x) => x.name.trim()), fields = W.fields.filter((f) => f.name.trim());
+    const goneS = sp.board.stages.filter((x) => !stages.some((y) => y.id === x.id));
+    const goneF = sp.board.fields.filter((x) => !fields.some((y) => y.id === x.id));
+    const moved = S.lists.filter((l) => l.space_id === sp.id && goneS.some((x) => x.id === l.stage)).length;
+    const warn = [moved ? `${moved} client${moved === 1 ? '' : 's'} in a removed stage move to “${stages[0]?.name}”.` : '', goneF.length ? 'Removing a field clears it on every client.' : ''].filter(Boolean).join(' ');
+    if (warn && !await confirmBox('Save these changes?', warn, 'Save')) return boardSettings(sp);
+    try {
+      const { space: n } = await api('PATCH', 'spaces/' + sp.id, { board: { stages, fields } });
+      Object.assign(space(sp.id), n);
+      S.lists = (await api('GET', 'lists')).lists;
+      closeDialog(); render(); toast('Saved');
+    } catch (err) { fail(err); }
+  };
+  draw();
+}
+actions['board-settings'] = (el) => boardSettings(space(el.dataset.space || S.route.id));
 
 // ---------------------------------------------------------------- Task details (side panel or full page)
 function taskTop(t, mode, draft) {
@@ -1893,6 +2058,7 @@ const openSpace = (id) => { S.ui.sbOpen[id] = true; saveUi(); };
 function spaceDialog(sp) {
   const d = dialog(`<form><h2>${sp ? 'Edit space' : 'New space'}</h2>
     <label class="field"><span>Name</span><input name="name" required maxlength="40" value="${esc(sp?.name || '')}" placeholder="e.g. Family & Home" autofocus></label>
+    ${sp ? '' : `<fieldset class="field pick"><legend>Type</legend><div class="kinds"><label class="kind"><input type="radio" name="kind" value="tasks" checked><span><b>Tasks</b><small>Folders and lists of tasks</small></span></label><label class="kind"><input type="radio" name="kind" value="clients"><span><b>Client board</b><small>Clients move through stages, each with fields and tasks</small></span></label></div></fieldset>`}
     <fieldset class="field pick"><legend>Color</legend><div class="swatches">${SPACE_COLORS.map(([c, l], i) => `<label class="swatch c-${c}"><input type="radio" name="color" value="${c}" ${(sp ? sp.color === c : i === 1) ? 'checked' : ''}><span aria-hidden="true"></span><span class="sr">${l}</span></label>`).join('')}</div></fieldset>
     <fieldset class="field pick"><legend>Icon</legend><div class="icons">${SPACE_ICONS.map((n, i) => `<label class="iconpick"><input type="radio" name="icon" value="${n}" ${(sp ? sp.icon === n : i === SPACE_ICONS.length - 1) ? 'checked' : ''}><span>${icon(n, 20, 2)}</span><span class="sr">${n}</span></label>`).join('')}</div></fieldset>
     <div class="row"><button type="button" class="btn ghost" data-x>Cancel</button><button class="btn primary">${sp ? 'Save' : 'Make space'}</button></div></form>`);
@@ -1900,7 +2066,7 @@ function spaceDialog(sp) {
   $('form', d).onsubmit = async (e) => {
     e.preventDefault();
     const f = e.target;
-    const body = { name: f.name.value, color: f.color.value, icon: f.icon.value };
+    const body = { name: f.name.value, color: f.color.value, icon: f.icon.value, ...(f.kind ? { kind: f.kind.value } : {}) };
     try {
       if (sp) { const { space: n } = await api('PATCH', 'spaces/' + sp.id, body); Object.assign(space(sp.id), n); closeDialog(); render(); }
       else { const { space: n } = await api('POST', 'spaces', body); S.spaces.push(n); openSpace(n.id); closeDialog(); go('#/space/' + n.id); }
@@ -1913,14 +2079,20 @@ async function newFolder(spaceId) {
   if (!name) return;
   try { const { folder } = await api('POST', 'folders', { space: spaceId, name }); S.folders.push(folder); openSpace(spaceId); render(); toast('Folder “' + name + '” added'); } catch (e) { fail(e); }
 }
-actions['space-add'] = (el) => openMenu(el, [{ label: 'New folder', value: 'folder', icon: icon('folder', 18) }, { label: 'New list', value: 'list', icon: icon('list', 18) }], (v) => {
+actions['space-add'] = (el) => space(el.dataset.id)?.kind === 'clients' ? newClientDialog(el.dataset.id, '') : openMenu(el, [{ label: 'New folder', value: 'folder', icon: icon('folder', 18) }, { label: 'New list', value: 'list', icon: icon('list', 18) }], (v) => {
   if (v === 'folder') newFolder(el.dataset.id); else newListDialog(el.dataset.id, '');
 });
 actions['folder-add'] = (el) => { const f = S.folders.find((x) => x.id === el.dataset.id); if (f) newListDialog(f.space_id, f.name); };
 actions['space-more'] = (el) => {
   const sp = space(el.dataset.id);
-  openMenu(el, [{ label: 'Edit name, icon and color', value: 'edit' }, { label: 'New folder', value: 'folder' }, { sep: true }, { label: 'Delete space', value: 'delete', danger: true }], async (a) => {
+  const cl = sp.kind === 'clients';
+  openMenu(el, [{ label: 'Edit name, icon and color', value: 'edit' }, cl ? { label: 'Stages & fields', value: 'board' } : { label: 'New folder', value: 'folder' },
+    ...(cl ? [] : [{ label: 'Turn into a client board', value: 'kind', hint: 'Its lists become clients' }]), { sep: true }, { label: 'Delete space', value: 'delete', danger: true }], async (a) => {
     if (a === 'edit') spaceDialog(sp);
+    if (a === 'board') boardSettings(sp);
+    if (a === 'kind' && await confirmBox('Turn ' + sp.name + ' into a client board?', 'Each list becomes a client at the first stage (Lead), with its tasks. You can rename stages and fields after.', 'Turn into a client board')) {
+      try { const { space: n } = await api('PATCH', 'spaces/' + sp.id, { kind: 'clients' }); Object.assign(sp, n); S.lists = (await api('GET', 'lists')).lists; go('#/space/' + sp.id); } catch (e) { fail(e); }
+    }
     if (a === 'folder') newFolder(sp.id);
     if (a === 'delete') {
       if (S.lists.some((l) => l.space_id === sp.id)) return toast('Move or archive the lists in ' + sp.name + ' first.', true);
