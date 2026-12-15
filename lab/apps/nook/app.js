@@ -141,6 +141,43 @@ const S = {
 };
 const saveUi = () => localStorage.setItem('nook-ui', JSON.stringify(S.ui));
 
+/* Sidebar width: drag the edge (or use the arrow keys on it) between SB_MIN and most of the window. */
+const SB_MIN = 200, SB_DEFAULT = 256;
+const sbMax = () => Math.max(SB_MIN, innerWidth - 420);
+const sbClamp = (w) => Math.round(Math.min(sbMax(), Math.max(SB_MIN, w)));
+const sbWidth = () => sbClamp(+S.ui.sbw || SB_DEFAULT);
+function sbSet(w, save) {
+  w = sbClamp(w);
+  const sh = document.querySelector('.shell'), h = document.querySelector('.sb-resize');
+  if (sh) sh.style.setProperty('--sbw', w + 'px');
+  if (h) { h.setAttribute('aria-valuenow', w); h.setAttribute('aria-valuemax', sbMax()); }
+  if (save) { S.ui.sbw = w; saveUi(); }
+}
+document.addEventListener('pointerdown', (e) => {
+  const h = e.target.closest?.('.sb-resize');
+  if (!h || e.button !== 0) return;
+  e.preventDefault();
+  const x0 = e.clientX, w0 = sbWidth();
+  h.setPointerCapture(e.pointerId);
+  document.body.classList.add('sb-resizing');
+  const move = (ev) => sbSet(w0 + ev.clientX - x0);
+  const up = (ev) => {
+    h.removeEventListener('pointermove', move); h.removeEventListener('pointerup', up); h.removeEventListener('pointercancel', up);
+    document.body.classList.remove('sb-resizing');
+    sbSet(w0 + ev.clientX - x0, true);
+  };
+  h.addEventListener('pointermove', move); h.addEventListener('pointerup', up); h.addEventListener('pointercancel', up);
+});
+document.addEventListener('dblclick', (e) => { if (e.target.closest?.('.sb-resize')) sbSet(SB_DEFAULT, true); });
+document.addEventListener('keydown', (e) => {
+  if (!e.target.classList?.contains('sb-resize')) return;
+  const step = e.shiftKey ? 64 : 16, w = sbWidth();
+  const to = { ArrowLeft: w - step, ArrowRight: w + step, Home: SB_MIN, End: sbMax() }[e.key];
+  if (to === undefined) return;
+  e.preventDefault(); sbSet(to, true);
+});
+addEventListener('resize', () => { if (document.querySelector('.shell')) sbSet(sbWidth()); });
+
 function applyBoot(b) {
   Object.assign(S, { me: b.me, today: b.today, people: b.people, spaces: b.spaces, lists: b.lists, folders: b.folders || [], tasks: b.tasks, docs: b.docs, views: b.views, widgets: b.widgets, seen: b.seen_at || {},
     fields: b.fields || [], fieldNames: b.field_names || {}, favorites: b.favorites || [], projects: b.projects || [], templates: b.field_templates || [] });
@@ -655,7 +692,7 @@ function render() {
   const { main, panel, title } = fn(r);
   const cc = colorCss(), st = $('#nk-colors') || document.head.appendChild(Object.assign(document.createElement('style'), { id: 'nk-colors' }));
   if (st.textContent !== cc) st.textContent = cc;
-  APP.innerHTML = `<div class="shell">${sidebar()}<main class="main" id="main" tabindex="-1">${main}</main>${panel ?? ''}</div>`;
+  APP.innerHTML = `<div class="shell" style="--sbw:${sbWidth()}px">${sidebar()}<div class="sb-resize" role="separator" aria-orientation="vertical" aria-label="Sidebar width" aria-valuemin="${SB_MIN}" aria-valuemax="${sbMax()}" aria-valuenow="${sbWidth()}" tabindex="0" title="Drag to resize. Double-click to reset."></div><main class="main" id="main" tabindex="-1">${main}</main>${panel ?? ''}</div>`;
   document.title = (title ? title + ' · ' : '') + 'Nook';
   if (S.route.name === r.name && S.prevPath === r.path) scrollTo(0, sy); else scrollTo(0, 0);
   S.prevPath = r.path;

@@ -18,7 +18,7 @@ em.serif, .serif-i { font-family: var(--font-serif); font-style: italic; font-we
 /* ---------- shell ---------- */
 .shell { display: flex; align-items: stretch; min-height: 100vh; }
 .sidebar {
-  position: sticky; top: 0; height: 100vh; overflow-y: auto; flex: 0 0 256px;
+  position: sticky; top: 0; height: 100vh; overflow-y: auto; flex: 0 0 var(--sbw, 256px); min-width: 0;
   display: flex; flex-direction: column; padding: 22px 12px 12px;
   background: var(--sidebar-bg); color: var(--sidebar-text);
 }
@@ -537,6 +537,7 @@ input.fin[type="date"] { background: var(--neutral); max-width: 200px; }
 }
 @media (max-width: 900px) {
   .shell { flex-direction: column; }
+  .sb-resize { display: none; }
   .sidebar { position: relative; height: auto; flex: none; padding: 14px 18px; flex-direction: row; flex-wrap: wrap; align-items: center; gap: 12px; }
   .sb-logo { padding: 0; order: 1; }
   .sb-logo img { width: 86px; }
@@ -791,3 +792,16 @@ fieldset.pick legend small { font-weight: 500; color: var(--muted); }
 .cbox-none { margin: 0; font-size: 14px; }
 @media (max-width: 1100px) { .cwork { grid-template-columns: minmax(0, 1fr); } .cnote-t { min-height: 340px; } }
 @media (max-width: 900px) { .crec-grid > .crec-f.wide { grid-column: auto; } }
+
+/* ---------- sidebar resize handle ---------- */
+.sb-resize {
+  position: sticky; top: 0; z-index: 5; flex: 0 0 10px; height: 100vh; margin: 0 -5px;
+  cursor: col-resize; touch-action: none; background: transparent;
+}
+.sb-resize::after {
+  content: ""; position: absolute; top: 0; bottom: 0; left: 4px; width: 2px;
+  background: var(--coral); opacity: 0; transition: opacity .15s;
+}
+.sb-resize:hover::after, .sb-resize:focus-visible::after, .sb-resizing .sb-resize::after { opacity: 1; }
+.sb-resize:focus-visible { outline: none; }
+.sb-resizing, .sb-resizing * { cursor: col-resize !important; user-select: none !important; }

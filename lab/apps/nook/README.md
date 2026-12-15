@@ -56,7 +56,9 @@ App: `/apps/nook/` · MCP: `/apps/nook/mcp` · API: `/apps/nook/api/…` (fallba
   person has their own; they show above Spaces in the sidebar.
 - **Sidebar**: search, Home, Everything, Docs, then Spaces, as a tree of folders, projects (layers icon)
   and lists (a client board shows its branches, then their clients). A space's color (a brand color, or any
-  custom color from the space's settings) colors every icon in that space. Click a folder or project icon to open or close it, its name to open its page. Hover a space,
+  custom color from the space's settings) colors every icon in that space. Drag the sidebar's right edge to
+  make it as wide as you like (200px at the narrowest); double-click the edge to reset it, or focus it and use the
+  arrow keys. The width is remembered on that browser. Click a folder or project icon to open or close it, its name to open its page. Hover a space,
   folder or project for + (new folder, project, list or doc) and … (rename, default view, move, delete).
   Deleting a folder or project moves what was in it up a level. The + beside "Spaces" adds a space. Your account, switch
   account and Settings & API are in the bottom row. The menu button only shows on phones.
