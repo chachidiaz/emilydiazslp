@@ -12,7 +12,6 @@
 *{box-sizing:border-box}
 :root{--r:6px}
 .wrap{max-width:1160px;margin:0 auto;padding:0 24px}
-.narrow{max-width:880px}
 
 /* header */
 .site-head{background:var(--white);border-bottom:var(--border-hairline) solid var(--ink-200)}
@@ -39,7 +38,7 @@
 .panel{padding-top:40px}
 
 /* controls */
-.controls{background:var(--white);border:var(--border-hairline) solid var(--ink-200);border-radius:var(--r);padding:28px 32px;display:grid;grid-template-columns:minmax(220px,300px) 1fr;gap:24px 32px;align-items:end}
+.controls{background:var(--white);border:var(--border-hairline) solid var(--ink-200);border-radius:var(--r);padding:28px 32px;display:grid;grid-template-columns:minmax(240px,340px) 1fr;gap:24px 40px;align-items:end}
 .field label{display:block;font-weight:600;font-size:var(--text-body-sm);color:var(--plum-700);margin-bottom:6px}
 .field input{width:100%;font:inherit;color:var(--ink-900);background:var(--cream-50);border:var(--border-hairline) solid var(--ink-200);border-radius:var(--r);padding:13px 16px;transition:border-color var(--dur-base) var(--ease-standard),box-shadow var(--dur-base) var(--ease-standard)}
 .field input:focus{outline:none;border-color:var(--rose-500);box-shadow:var(--shadow-focus)}
@@ -52,20 +51,21 @@
 .pill:focus-visible{box-shadow:var(--shadow-focus)}
 
 /* themes */
-.theme{padding:56px 0 8px}
+.theme{padding:56px 0 0}
 .theme[hidden]{display:none}
 .theme-head{display:flex;align-items:center;gap:18px;margin-bottom:24px}
 .theme-num{flex:none;width:52px;height:52px;border-radius:var(--r);background:var(--blush-100);color:var(--plum-700);display:grid;place-items:center;font-weight:700;font-size:18px}
 .theme-head h2{font-size:var(--text-h3);margin:0}
 .theme-head p{margin:2px 0 0;font-size:var(--text-body-sm);color:var(--text-muted)}
 
-.goals{display:grid;gap:16px}
-.goal{background:var(--white);border:var(--border-hairline) solid var(--ink-200);border-radius:var(--r);padding:26px 30px;display:grid;grid-template-columns:1fr auto;gap:18px 28px;align-items:center;transition:border-color var(--dur-base) var(--ease-standard)}
+.goals{display:grid;grid-template-columns:repeat(3,1fr);gap:20px}
+.goal{background:var(--white);border:var(--border-hairline) solid var(--ink-200);border-radius:var(--r);padding:28px;display:flex;flex-direction:column;justify-content:space-between;gap:24px;transition:border-color var(--dur-base) var(--ease-standard)}
 .goal:hover{border-color:var(--blush-300)}
 .goal.is-added{border-color:var(--rose-500);box-shadow:inset 0 0 0 1px var(--rose-500)}
-.goal-text{margin:0;font-size:var(--text-body-lg);color:var(--ink-700);line-height:1.9}
+.goal-text{margin:0;font-size:var(--text-body-md);color:var(--ink-700);line-height:1.9}
 .goal-text .who{font-weight:700;color:var(--plum-700)}
-.goal-actions{display:flex;flex-direction:column;gap:10px;min-width:180px}
+.goal-actions{display:flex;flex-wrap:wrap;gap:10px}
+.goal-actions .btn{flex:1 1 140px;padding:13px 16px}
 
 /* inline number stepper */
 .num{display:inline-flex;align-items:center;gap:2px;background:var(--blush-100);border-radius:var(--r);padding:2px 4px;vertical-align:baseline;white-space:nowrap;line-height:1.4}
@@ -90,13 +90,16 @@
 .add-btn[aria-pressed="true"]{background:var(--blush-100);color:var(--plum-700);border-color:var(--blush-100)}
 .add-btn[aria-pressed="true"]:hover{background:var(--blush-300);border-color:var(--blush-300)}
 
-/* workshop blurb */
-.promo{background:var(--plum-700);color:rgba(255,251,253,.82);border-radius:var(--r);padding:48px 48px 52px;margin:64px 0 0;display:grid;grid-template-columns:1fr auto;gap:24px 40px;align-items:end}
-.promo .eyebrow{color:var(--blush-300)}
-.promo .script{color:var(--blush-300);font-size:var(--text-script-md);display:block;margin:4px 0 8px}
-.promo h2{color:var(--cream-50);font-size:var(--text-h3);margin:0 0 10px}
-.promo p{margin:0;max-width:54ch}
-.promo strong{color:var(--cream-50)}
+/* training tab */
+.training{display:grid;grid-template-columns:1.1fr 1fr;gap:48px 64px;align-items:center;background:var(--white);border:var(--border-hairline) solid var(--ink-200);border-radius:var(--r);padding:56px}
+.training img{width:100%;height:auto;display:block}
+.training .script{color:var(--rose-500);font-size:var(--text-script-md);display:block;margin:4px 0 10px}
+.training h2{font-size:var(--text-h2);line-height:var(--leading-snug);margin:0 0 14px}
+.training p{margin:0 0 20px;font-size:var(--text-body-lg)}
+.checks{list-style:none;margin:0 0 30px;padding:0;display:grid;gap:10px}
+.checks li{display:grid;grid-template-columns:26px 1fr;gap:12px;align-items:start}
+.checks li::before{content:"\2713";width:26px;height:26px;border-radius:var(--r);background:var(--blush-100);color:var(--plum-700);font-weight:700;font-size:13px;display:grid;place-items:center;margin-top:3px}
+.training .btn{padding:16px 34px;font-size:17px}
 
 /* list tab */
 .list-head{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:flex-end;gap:20px;margin-bottom:24px}
@@ -124,14 +127,17 @@
 .toast{position:fixed;left:50%;bottom:28px;transform:translate(-50%,8px);background:var(--plum-900);color:var(--cream-50);font-weight:600;font-size:var(--text-body-sm);padding:12px 22px;border-radius:var(--r);opacity:0;pointer-events:none;transition:opacity var(--dur-base) var(--ease-standard),transform var(--dur-base) var(--ease-standard)}
 .toast.show{opacity:1;transform:translate(-50%,0)}
 
+@media (max-width:1000px){
+  .goals{grid-template-columns:1fr}
+  .training{grid-template-columns:1fr;padding:40px}
+}
 @media (max-width:760px){
   .hero{padding:56px 0 24px}
-  .tab{padding:12px 18px;font-size:15px}
+  .tabs{width:100%}
+  .tab{flex:1;justify-content:center;text-align:center;padding:12px 8px;font-size:14px;line-height:1.3;gap:6px}
   .controls{grid-template-columns:1fr;padding:24px}
-  .goal{grid-template-columns:1fr;padding:22px}
-  .goal-actions{flex-direction:row;flex-wrap:wrap;min-width:0}
-  .goal-actions .btn{flex:1;padding:13px 16px}
-  .promo{grid-template-columns:1fr;padding:36px 26px 40px}
+  .goal{padding:22px}
+  .training{padding:28px 22px 32px}
   .list-card{padding:6px 20px}
   .list-card li{grid-template-columns:32px 1fr;gap:12px}
   .list-card li .remove{grid-column:2;justify-self:start;padding-left:0}
@@ -142,7 +148,7 @@
 .print-only{display:none}
 @media print{
   body{background:#fff}
-  .site-head,.hero,.tabs,#panel-bank,.foot,.list-actions,.list-head p,.remove,.toast{display:none!important}
+  .site-head,.hero,.tabs,#panel-bank,#panel-training,.foot,.list-actions,.list-head p,.remove,.toast{display:none!important}
   #panel-list{display:block!important;padding:0}
   .list-card{border:0;padding:0}
   .print-only{display:block;font-size:12px;color:var(--ink-500);margin-top:24px}
@@ -176,10 +182,11 @@
     </div>
   </section>
 
-  <div class="wrap narrow">
+  <div class="wrap">
     <div class="tabs" role="tablist" aria-label="Goal bank sections">
       <button class="tab" role="tab" id="tab-bank" aria-controls="panel-bank" aria-selected="true" type="button">goal bank</button>
       <button class="tab" role="tab" id="tab-list" aria-controls="panel-list" aria-selected="false" tabindex="-1" type="button">my list <span class="count" id="count">0</span></button>
+      <button class="tab" role="tab" id="tab-training" aria-controls="panel-training" aria-selected="false" tabindex="-1" type="button">aac for glp training</button>
     </div>
 
     <section class="panel" role="tabpanel" id="panel-bank" aria-labelledby="tab-bank">
@@ -197,15 +204,6 @@
 
       <div id="themes"></div>
 
-      <aside class="promo" aria-labelledby="promo-title">
-        <div>
-          <span class="eyebrow">2-hour training</span>
-          <span class="script">stop second-guessing</span>
-          <h2 id="promo-title">Intro to AAC for Gestalt Language Processors</h2>
-          <p>Spend two hours with me and leave with ideas you can use tomorrow: how to support each stage of Natural Language Acquisition with AAC, and how to customize LAMP, TouchChat, Proloquo2Go and TD Snap for GLPs. <strong>Includes the workbook, lifetime access and 2 ASHA PDHs.</strong></p>
-        </div>
-        <a class="btn btn-light" href="https://lab.emilydiazslp.com/landing-pages/glp-workshop-stocking-stuffer/">get the training</a>
-      </aside>
     </section>
 
     <section class="panel" role="tabpanel" id="panel-list" aria-labelledby="tab-list" hidden>
@@ -225,10 +223,28 @@
         <ol id="list"></ol>
         <div class="empty" id="empty">
           <strong>Your list is empty for now.</strong>
-          Tap <em>add to my list</em> on the goals that fit your learner.<br>
+          Tap <em>add to list</em> on the goals that fit your learner.<br>
           <button class="btn btn-outline" type="button" id="back">browse the goal bank</button>
         </div>
         <p class="print-only">From the Neurodiversity Affirming Mini Goal Bank for AAC &amp; GLP · www.emilydiazslp.com</p>
+      </div>
+    </section>
+
+    <section class="panel" role="tabpanel" id="panel-training" aria-labelledby="tab-training" hidden>
+      <div class="training">
+        <img src="glp-training-mockup.webp" width="1050" height="910" alt="An Introduction to AAC for Gestalt Language Processors training with Emily Diaz, shown on a monitor beside the AAC for GLPs Support Toolkit on a tablet">
+        <div>
+          <span class="eyebrow">2-hour training</span>
+          <span class="script">stop second-guessing</span>
+          <h2>Intro to AAC for Gestalt Language Processors</h2>
+          <p>Spend two hours with me and leave with ideas you can use tomorrow, so you can support GLPs with AAC without wondering if you're doing the "right thing."</p>
+          <ul class="checks">
+            <li>How to use AAC to support each stage of Natural Language Acquisition</li>
+            <li>How to customize LAMP, TouchChat, Proloquo2Go and TD Snap for GLPs</li>
+            <li>The AAC for GLPs Support Toolkit, lifetime access and 2 ASHA PDHs</li>
+          </ul>
+          <a class="btn btn-primary" href="https://lab.emilydiazslp.com/landing-pages/glp-workshop-stocking-stuffer/">get the training</a>
+        </div>
       </div>
     </section>
   </div>
@@ -304,7 +320,7 @@
                 '<output aria-live="polite"></output><button type="button" data-step="1" aria-label="More">+</button></span> <span class="unit" data-k="'+p.k+'"></span>';
       });
       html += '</p><div class="goal-actions">'+
-        '<button type="button" class="btn btn-primary add-btn" aria-pressed="false">add to my list</button>'+
+        '<button type="button" class="btn btn-primary add-btn" aria-pressed="false">add to list</button>'+
         '<button type="button" class="btn btn-outline copy-btn">copy goal</button></div></article>';
     });
     sec.innerHTML = html + '</div>';
@@ -326,7 +342,7 @@
     var on = state.list.indexOf(id) > -1;
     card.classList.toggle("is-added", on);
     var b = card.querySelector(".add-btn");
-    b.setAttribute("aria-pressed", on); b.textContent = on ? "added ✓" : "add to my list";
+    b.setAttribute("aria-pressed", on); b.textContent = on ? "added ✓" : "add to list";
   }
   function paintAll(){ document.querySelectorAll(".goal").forEach(paintGoal); paintList(); }
 
@@ -411,7 +427,8 @@
   }
 
   // ---- tabs
-  var tabs = [document.getElementById("tab-bank"), document.getElementById("tab-list")];
+  var tabs = ["tab-bank","tab-list","tab-training"].map(function(id){ return document.getElementById(id); });
+  var HASH = ["", "#my-list", "#training"];
   function showTab(i, focus){
     tabs.forEach(function(t, j){
       var on = i === j;
@@ -419,18 +436,18 @@
       document.getElementById(t.getAttribute("aria-controls")).hidden = !on;
     });
     if(focus) tabs[i].focus();
-    history.replaceState(null, "", i ? "#my-list" : location.pathname + location.search);
+    history.replaceState(null, "", HASH[i] || location.pathname + location.search);
   }
   tabs.forEach(function(t, i){
     t.addEventListener("click", function(){ showTab(i); });
     t.addEventListener("keydown", function(e){
-      if(e.key === "ArrowRight" || e.key === "ArrowLeft"){ e.preventDefault(); showTab(i ? 0 : 1, true); }
+      if(e.key === "ArrowRight" || e.key === "ArrowLeft"){ e.preventDefault(); showTab((i + (e.key === "ArrowRight" ? 1 : 2)) % 3, true); }
     });
   });
   document.getElementById("back").addEventListener("click", function(){ showTab(0, true); });
 
   paintFilter(); paintAll();
-  if(location.hash === "#my-list") showTab(1);
+  if(HASH.indexOf(location.hash) > 0) showTab(HASH.indexOf(location.hash));
 })();
 </script>
 </body>
