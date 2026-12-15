@@ -7,7 +7,7 @@
 //   POST   /api/spaces                      {name, icon?, color?} · PATCH /api/spaces/:id · DELETE /api/spaces/:id
 //   GET    /api/folders · POST /api/folders {space, name} · PATCH /api/folders/:id {name} · DELETE /api/folders/:id
 //   POST   /api/lists                       {space, name, folder?, note?}
-//   PATCH  /api/lists/:id                   {name?, folder?, note?, doc_id?, archived?}
+//   PATCH  /api/lists/:id                   {name?, folder?, note?, doc_id?, archived?, hide_everything?}
 //   GET    /api/tasks?status=&list=&space=&who=&priority=&due=&q=&tag=
 //   POST   /api/tasks                       {title, list|list_id, status?, priority?, assignee?, due?, tags?, …}
 //   GET    /api/tasks/:id                   one task with subtasks and activity
@@ -18,12 +18,14 @@
 //   POST   /api/tasks/:id/comments          {text}
 //   GET    /api/docs · POST /api/docs       {title, space?, text? | blocks?}
 //   GET    /api/docs/:id · PATCH /api/docs/:id {title?, text? | blocks? | append_text?} · DELETE /api/docs/:id
+//   GET    /api/fields                      custom fields [{id, name, type, options}] and renamed labels
 //   GET    /api/views · POST /api/views     {id?, name?, filters?, pinned?, delete?}
 //   GET    /api/home?range=7|30|mtd         stats cards, weather, quote
 //   GET    /api/notifications
 //
 // Screens only: GET /api/boot, POST /api/me, POST /api/tasks/:id/cover, GET|POST /api/key,
-// GET|POST /api/integrations, POST /api/sample, PUT /api/widgets, POST /api/seen.
+// GET|POST /api/integrations, POST /api/sample, PUT /api/widgets, POST /api/seen,
+// PUT /api/fields {fields?, names?}, PUT /api/favorites {items: [{type: folder|list|doc, id}]}.
 
 declare(strict_types=1);
 
@@ -171,6 +173,14 @@ try {
         $seen[$by] = nk_now();
         nk_set_setting($db, 'seen_at', json_encode($seen));
         nk_out(200, ['seen_at' => $seen]);
+    }
+    if ($r0 === 'fields') {
+        if ($method === 'GET') nk_out(200, ['fields' => nk_fields($db), 'field_names' => nk_field_names($db) ?: new stdClass()]);
+        if ($method === 'PUT') { $screensOnly(); nk_out(200, nk_save_fields($db, $body)); }
+    }
+    if ($r0 === 'favorites' && $method === 'PUT') {
+        $screensOnly();
+        nk_out(200, ['favorites' => nk_save_favorites($db, $by, $body['items'] ?? [])]);
     }
     if ($r0 === 'widgets' && $method === 'PUT') {
         $screensOnly();

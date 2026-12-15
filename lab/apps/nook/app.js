@@ -113,6 +113,7 @@ const DEFAULT_F = { q: '', who: '', space: '', status: 'open', due: '', priority
 // ---------------------------------------------------------------- state
 const S = {
   me: 'chachi', today: '', people: [], spaces: [], lists: [], folders: [], tasks: [], docs: [], views: [], widgets: [], seen: {},
+  fields: [], fieldNames: {}, favorites: [],
   full: {}, docFull: {}, home: null, homeLoading: false, notes: null,
   ui: Object.assign({
     homeRange: '30', homeWho: 'me', filters: { ...DEFAULT_F }, sort: { key: 'due', dir: 1 }, activeView: null,
@@ -123,7 +124,8 @@ const S = {
 const saveUi = () => localStorage.setItem('nook-ui', JSON.stringify(S.ui));
 
 function applyBoot(b) {
-  Object.assign(S, { me: b.me, today: b.today, people: b.people, spaces: b.spaces, lists: b.lists, folders: b.folders || [], tasks: b.tasks, docs: b.docs, views: b.views, widgets: b.widgets, seen: b.seen_at || {} });
+  Object.assign(S, { me: b.me, today: b.today, people: b.people, spaces: b.spaces, lists: b.lists, folders: b.folders || [], tasks: b.tasks, docs: b.docs, views: b.views, widgets: b.widgets, seen: b.seen_at || {},
+    fields: b.fields || [], fieldNames: b.field_names || {}, favorites: b.favorites || [] });
 }
 
 // ---------------------------------------------------------------- lookups and formatting
@@ -169,6 +171,74 @@ const tagPill = (t) => { let h = 0; for (const c of t) h = (h * 31 + c.charCodeA
 const pathOf = (t) => [space(t.space_id)?.name, list(t.list_id)?.name || t.list].filter(Boolean).join(' › ');
 function money(v, cur = 'USD') { try { return new Intl.NumberFormat('en-US', { style: 'currency', currency: cur, maximumFractionDigits: 0 }).format(v); } catch { return '$' + Math.round(v).toLocaleString(); } }
 
+// ---------------------------------------------------------------- fields: built-in and custom
+// Every field a task has, for filtering, sorting, grouping and renaming. Custom fields use the key "cf:<id>".
+const BUILTIN = [['title', 'Title', 'text'], ['status', 'Status', 'select'], ['priority', 'Priority', 'select'], ['assignee', 'Assignee', 'person'],
+  ['due', 'Due date', 'date'], ['list', 'List', 'select'], ['space', 'Space', 'select'], ['folder', 'Folder', 'text'], ['platform', 'Platform', 'text'],
+  ['est_hours', 'Est. hours', 'number'], ['tags', 'Tags', 'tags'], ['doc', 'Linked doc', 'select'], ['cover', 'Cover', 'text'], ['created_at', 'Created', 'date'], ['updated_at', 'Updated', 'date']];
+const BUILTIN_NAME = Object.fromEntries(BUILTIN.map(([k, n]) => [k, n]));
+const FIELD_TYPES = [['text', 'Text'], ['number', 'Number'], ['date', 'Date'], ['select', 'Dropdown'], ['checkbox', 'Checkbox']];
+const label = (k) => (k.startsWith('cf:') ? S.fields.find((f) => 'cf:' + f.id === k)?.name : S.fieldNames[k] || BUILTIN_NAME[k]) || k;
+function fieldDefs() {
+  const get = {
+    title: (t) => t.title, status: (t) => t.status, priority: (t) => t.priority, assignee: (t) => t.assignee, due: (t) => t.due || '',
+    list: (t) => t.list_id, space: (t) => t.space_id, folder: (t) => list(t.list_id)?.folder || '', platform: (t) => t.platform,
+    est_hours: (t) => (t.est_hours ?? ''), tags: (t) => t.tags, doc: (t) => t.doc_id || '', cover: (t) => (t.cover ? (COVER_NAMES[t.cover] || 'Picture') : ''),
+    created_at: (t) => (t.created_at || '').slice(0, 10), updated_at: (t) => (t.updated_at || '').slice(0, 10),
+  };
+  const opts = {
+    status: () => STATUSES, priority: () => PRIOS.filter(([k]) => k), assignee: () => S.people.map((p) => [p.id, p.name]),
+    list: () => S.lists.map((l) => [l.id, l.name]), space: () => S.spaces.map((x) => [x.id, x.name]), doc: () => S.docs.map((d) => [d.id, d.title]),
+  };
+  return [
+    ...BUILTIN.map(([key, , type]) => ({ key, type, label: label(key), get: get[key], opts: opts[key] })),
+    ...S.fields.map((f) => ({ key: 'cf:' + f.id, type: f.type, label: f.name, custom: f, get: (t) => (t.custom || {})[f.id] ?? '', opts: f.type === 'select' ? () => f.options.map((o) => [o, o]) : null })),
+  ];
+}
+const fieldDef = (k) => fieldDefs().find((d) => d.key === k);
+// A field's value as text, for chips, rows and group names.
+function showVal(d, v) {
+  if (v === '' || v == null || (Array.isArray(v) && !v.length)) return '';
+  if (d.type === 'checkbox') return v ? 'Yes' : '';
+  if (d.type === 'date') return fmtDate(v);
+  if (d.type === 'tags') return v.join(', ');
+  if (d.opts) return (d.opts().find(([k]) => k === v) || [v, v])[1];
+  return String(v);
+}
+const OPS = {
+  text: [['contains', 'contains'], ['not_contains', 'does not contain'], ['is', 'is'], ['empty', 'is empty'], ['not_empty', 'is not empty']],
+  tags: [['has', 'has'], ['empty', 'is empty'], ['not_empty', 'is not empty']],
+  number: [['eq', '='], ['gt', '>'], ['lt', '<'], ['empty', 'is empty'], ['not_empty', 'is not empty']],
+  date: [['is', 'is'], ['before', 'is before'], ['after', 'is after'], ['empty', 'is empty'], ['not_empty', 'is not empty']],
+  select: [['is', 'is'], ['is_not', 'is not'], ['empty', 'is empty'], ['not_empty', 'is not empty']],
+  person: [['is', 'is'], ['is_not', 'is not'], ['empty', 'is empty'], ['not_empty', 'is not empty']],
+  checkbox: [['checked', 'is checked'], ['unchecked', 'is not checked']],
+};
+const noValue = (op) => ['empty', 'not_empty', 'checked', 'unchecked'].includes(op);
+function ruleOk(t, r) {
+  const d = fieldDef(r.f);
+  if (!d) return true;
+  let v = d.get(t);
+  const empty = v === '' || v == null || (Array.isArray(v) && !v.length);
+  const w = String(r.v ?? '').toLowerCase();
+  switch (r.op) {
+    case 'empty': case 'unchecked': return empty;
+    case 'not_empty': case 'checked': return !empty;
+    case 'contains': return String(v).toLowerCase().includes(w);
+    case 'not_contains': return !String(v).toLowerCase().includes(w);
+    case 'has': return (v || []).some((x) => x.toLowerCase() === w);
+    case 'is': return String(v).toLowerCase() === w;
+    case 'is_not': return String(v).toLowerCase() !== w;
+    case 'eq': return !empty && +v === +r.v;
+    case 'gt': return !empty && +v > +r.v;
+    case 'lt': return !empty && +v < +r.v;
+    case 'before': return !empty && v < r.v;
+    case 'after': return !empty && v > r.v;
+    default: return true;
+  }
+}
+const ruleText = (r) => { const d = fieldDef(r.f); if (!d) return ''; const op = (OPS[d.type] || OPS.text).find(([k]) => k === r.op)?.[1] || r.op; return `${d.label} ${op}${noValue(r.op) ? '' : ' ' + (showVal(d, d.type === 'number' ? r.v : r.v) || '“”')}`; };
+
 // ---------------------------------------------------------------- tasks: filter, sort, group
 const STATUS_ORDER = { todo: 0, in_progress: 1, review: 2, done: 3 };
 const PRIO_ORDER = { urgent: 0, high: 1, '': 2 };
@@ -190,6 +260,7 @@ function filterTasks(f, base = S.tasks) {
     if (f.due === 'later' && !(t.due && t.due > week)) return false;
     if (f.due === 'none' && t.due) return false;
     if (f.q) { const q = f.q.toLowerCase(); if (!(t.title + ' ' + t.tags.join(' ') + ' ' + t.list).toLowerCase().includes(q)) return false; }
+    if (f.rules?.length && !f.rules.every((r) => ruleOk(t, r))) return false;
     return true;
   });
 }
@@ -200,8 +271,22 @@ function sortTasks(arr, { key, dir }) {
     priority: (a, b) => PRIO_ORDER[a.priority] - PRIO_ORDER[b.priority],
     assignee: (a, b) => (firstName(a.assignee) || '~').localeCompare(firstName(b.assignee) || '~'),
     due: cmpDue,
-  }[key] || cmpDue;
+  }[key] || genericCmp(key);
   return [...arr].sort((a, b) => by(a, b) * dir || cmpDue(a, b) || a.title.localeCompare(b.title));
+}
+function genericCmp(key) {
+  const d = fieldDef(key);
+  if (!d) return cmpDue;
+  const order = d.opts ? Object.fromEntries(d.opts().map(([k], i) => [k, i])) : null;
+  return (a, b) => {
+    let x = d.get(a), y = d.get(b);
+    if (Array.isArray(x)) { x = x.join(', '); y = y.join(', '); }
+    const ex = x === '' || x == null, ey = y === '' || y == null;
+    if (ex || ey) return ex === ey ? 0 : ex ? 1 : -1;
+    if (order) return (order[x] ?? 999) - (order[y] ?? 999);
+    if (d.type === 'number') return +x - +y;
+    return String(x).localeCompare(String(y), undefined, { numeric: true, sensitivity: 'base' });
+  };
 }
 function dueGroup(t) {
   if (!t.due) return 'none';
@@ -216,10 +301,33 @@ function groupTasks(arr, by) {
     assignee: [...S.people.map((p) => [p.id, p.name, { chachi: 'c-coral', emily: 'c-sage', bot: 'c-tan' }[p.id]]), ['', 'Unassigned', 'c-sage']],
     priority: PRIOS.map(([k, n], i) => [k, k ? n : 'No priority', ['c-mauve', 'c-coral', 'c-sage'][i]]),
   }[by];
-  if (!G) return [{ key: 'all', name: '', cls: '', tasks: arr }];
+  if (!G) return genericGroups(arr, by);
   const keyOf = { due: dueGroup, status: (t) => t.status, space: (t) => t.space_id, assignee: (t) => t.assignee, priority: (t) => t.priority }[by];
   let groups = G.map(([key, name, cls]) => ({ key, name, cls, tasks: arr.filter((t) => keyOf(t) === key) })).filter((g) => g.tasks.length);
   if (by === 'due' && S.ui.sort.key === 'due' && S.ui.sort.dir < 0) groups = groups.reverse();
+  return groups;
+}
+
+const GROUP_CLS = ['c-coral', 'c-sage', 'c-tan', 'c-mauve', 'c-maroon'];
+function genericGroups(arr, by) {
+  const d = fieldDef(by);
+  if (!d || by === 'none') return [{ key: 'all', name: '', cls: '', tasks: arr }];
+  const none = { key: '', name: 'No ' + d.label.toLowerCase(), cls: 'c-sage', tasks: [] };
+  const map = new Map();
+  const bucket = (t) => {
+    let v = d.get(t);
+    if (Array.isArray(v)) v = v[0] || '';
+    if (d.type === 'date' && v) { const n = dayDiff(v); return n < 0 ? 'past' : n === 0 ? 'today' : n <= 7 ? 'week' : 'later'; }
+    return v === '' || v == null ? '' : String(v);
+  };
+  const DATE_G = { past: 'Before today', today: 'Today', week: 'Next 7 days', later: 'Later' };
+  arr.forEach((t) => { const k = bucket(t); if (k === '') return none.tasks.push(t); if (!map.has(k)) map.set(k, []); map.get(k).push(t); });
+  let keys = [...map.keys()];
+  if (d.type === 'date') keys = Object.keys(DATE_G).filter((k) => map.has(k));
+  else if (d.opts) { const o = d.opts().map(([k]) => k); keys.sort((a, b) => (o.indexOf(a) + 999) % 999 - (o.indexOf(b) + 999) % 999); }
+  else keys.sort((a, b) => (d.type === 'number' ? +a - +b : a.localeCompare(b, undefined, { numeric: true, sensitivity: 'base' })));
+  const groups = keys.map((k, i) => ({ key: k, name: d.type === 'date' ? DATE_G[k] : d.type === 'checkbox' ? d.label : showVal(d, k), cls: GROUP_CLS[i % GROUP_CLS.length], tasks: map.get(k) }));
+  if (none.tasks.length) groups.push(d.type === 'checkbox' ? { ...none, name: 'Not ' + d.label.toLowerCase() } : none);
   return groups;
 }
 
@@ -386,6 +494,7 @@ function sidebar() {
       <a class="sb-link" href="#/home" ${cur('home')}>${icon('home', 19, 2.1)}Home</a>
       <a class="sb-link" href="#/everything" ${cur('everything')}>${icon('inbox', 19, 2.1)}Everything</a>
       <a class="sb-link" href="#/docs" ${cur('docs')}>${icon('book', 19, 2.1)}Docs</a>
+      ${sbFavorites()}
       <div class="sb-label"><span>Spaces</span><button type="button" class="sb-tool" data-a="new-space" aria-label="New space" data-tip="New space">${icon('plus', 16, 2.4)}</button></div>
       ${S.spaces.map((s) => sbSpace(s, cur('space', s.id) !== '')).join('')}
     </div>
@@ -397,6 +506,32 @@ function sidebar() {
     </div>
   </nav>`;
 }
+
+// Favorite folders, lists and docs (each person has their own), above the spaces.
+const isFav = (type, id) => S.favorites.some((f) => f.type === type && f.id === id);
+function favTarget(f) {
+  if (f.type === 'list') { const l = list(f.id); return l && { name: l.name, href: `#/list/${l.id}/list`, ic: 'list', cur: S.route.name === 'list' && S.route.id === l.id }; }
+  if (f.type === 'doc') { const d = doc(f.id); return d && { name: d.title, href: `#/docs/${d.id}`, ic: 'doc', cur: docRouteId() === d.id }; }
+  const fo = S.folders.find((x) => x.id === f.id);
+  return fo && { name: fo.name, href: `#/space/${fo.space_id}`, ic: 'folder', folder: fo };
+}
+function sbFavorites() {
+  const items = S.favorites.map((f) => [f, favTarget(f)]).filter(([, x]) => x);
+  if (!items.length) return '';
+  const unfav = (f, name) => `<button type="button" class="sb-tool sb-unfav" data-a="fav" data-type="${f.type}" data-id="${esc(f.id)}" aria-label="Remove ${esc(name)} from favorites" data-tip="Remove from favorites">${icon('x', 15, 2.4)}</button>`;
+  return `<div class="sb-label"><span>Favorites</span></div>
+    ${items.map(([f, x]) => `<div class="sb-row sb-fav"><a class="sb-link" href="${esc(x.href)}" ${x.cur ? 'aria-current="page"' : ''}>${icon(x.ic, 18, 2.1)}<span>${esc(x.name)}</span></a>${unfav(f, x.name)}</div>
+      ${x.folder ? `<div class="sb-in">${S.lists.filter((l) => l.space_id === x.folder.space_id && l.folder === x.folder.name).map((l) => `<a class="sb-sub" href="#/list/${esc(l.id)}/list" ${S.route.name === 'list' && S.route.id === l.id ? 'aria-current="page"' : ''}>${esc(l.name)}</a>`).join('')}</div>` : ''}`).join('')}`;
+}
+async function toggleFav(type, id) {
+  const on = isFav(type, id);
+  const items = on ? S.favorites.filter((f) => !(f.type === type && f.id === id)) : [...S.favorites, { type, id }];
+  const prev = S.favorites;
+  S.favorites = items;
+  render();
+  try { S.favorites = (await api('PUT', 'favorites', { items })).favorites; toast(on ? 'Removed from favorites' : 'Added to favorites'); render(); } catch (e) { S.favorites = prev; render(); fail(e); }
+}
+const favBtn = (type, id) => `<button type="button" class="ib favb" data-a="fav" data-type="${type}" data-id="${esc(id)}" aria-pressed="${isFav(type, id)}" aria-label="${isFav(type, id) ? 'Remove from favorites' : 'Add to favorites'}" data-tip="${isFav(type, id) ? 'Remove from favorites' : 'Add to favorites'}">${icon('star', 19)}</button>`;
 
 // One space in the sidebar: its link, hover tools (+ and …), and when open its folders and lists.
 function sbSpace(s, current) {
@@ -723,6 +858,7 @@ function rowHtml(t, { path = true, home = false, who = false } = {}) {
   if (path) extras.push(esc(home ? t.list : pathOf(t)));
   if (!path && t.tags.length) extras.push(t.tags.map(tagPill).join(' '));
   if (!path && t.est_hours) extras.push(esc(t.est_hours + (t.est_hours === 1 ? ' hr' : ' hrs')));
+  if (!home) S.fields.forEach((f) => { const v = (t.custom || {})[f.id]; if (v) extras.push(esc(f.type === 'checkbox' ? f.name : f.name + ': ' + showVal({ type: f.type }, v))); });
   if (t.subtasks_total) extras.push(`<span class="subc">${icon('sub', 13)}${t.subtasks_done}/${t.subtasks_total}</span>`);
   return `<div class="trow${sel}${t.status === 'done' ? ' is-done' : ''}" role="button" tabindex="0" data-a="open-task" data-id="${esc(t.id)}" aria-label="${esc(t.title)}">
     <button type="button" class="check" role="checkbox" aria-checked="${t.status === 'done'}" data-a="check" data-id="${esc(t.id)}" aria-label="${t.status === 'done' ? 'Mark not done' : 'Mark done'}: ${esc(t.title)}"></button>
@@ -735,7 +871,7 @@ const groupHead = (g) => `<div class="group-h"><span class="dotc ${g.cls}"></spa
 function rowHead() {
   const s = S.ui.sort;
   const b = (key, label, cls) => `<button type="button" class="sh ${cls} ${s.key === key ? 'on' : ''} ${s.key === key && s.dir < 0 ? 'rev' : ''}" data-a="sort" data-key="${key}" aria-label="Sort by ${label}${s.key === key ? (s.dir > 0 ? ', now ascending' : ', now descending') : ''}">${label}${icon('down', 13, 2.4)}</button>`;
-  return `<div class="row-head"><span></span><span class="muted" style="font-size:12px;font-weight:600">Task</span>${b('status', 'Status', 'c-status')}${b('priority', 'Priority', 'c-pri')}${b('assignee', 'Assignee', 'c-who')}${b('due', 'Due date', 'due')}</div>`;
+  return `<div class="row-head"><span></span><span class="muted" style="font-size:12px;font-weight:600">${esc(label('title'))}</span>${b('status', label('status'), 'c-status')}${b('priority', label('priority'), 'c-pri')}${b('assignee', label('assignee'), 'c-who')}${b('due', label('due'), 'due')}</div>`;
 }
 actions.sort = (el) => {
   const k = el.dataset.key;
@@ -886,13 +1022,15 @@ function comingUp(tasks, days = 7, from = 0) {
 }
 function pinnedCards() {
   return S.views.filter((v) => v.pinned).map((v) =>
-    `<a class="pin-row" href="#/everything" data-a="apply-view" data-id="${esc(v.id)}">${icon('pin', 16)}<span>${esc(v.name)}</span><small>${filterTasks({ ...DEFAULT_F, ...v.filters }).length}</small></a>`).join('');
+    `<a class="pin-row" href="#/everything" data-a="apply-view" data-id="${esc(v.id)}">${icon('pin', 16)}<span>${esc(v.name)}</span><small>${filterTasks({ ...DEFAULT_F, ...v.filters }, evTasks()).length}</small></a>`).join('');
 }
 actions['apply-filters'] = (el) => { S.ui.filters = { ...DEFAULT_F, ...JSON.parse(el.dataset.f || '{}') }; S.ui.activeView = null; saveUi(); go('#/everything'); };
 actions['apply-view'] = (el) => {
   const v = S.views.find((x) => x.id === el.dataset.id);
   if (!v) return;
-  S.ui.filters = { ...DEFAULT_F, ...v.filters };
+  const { sort, ...filters } = v.filters;
+  S.ui.filters = { ...DEFAULT_F, ...filters };
+  if (sort) S.ui.sort = sort;
   S.ui.activeView = v.id;
   saveUi();
   go('#/everything');
@@ -900,32 +1038,38 @@ actions['apply-view'] = (el) => {
 
 // ---------------------------------------------------------------- Everything
 const DD = {
-  who: ['Who', [['', 'Anyone'], ['me', 'Me'], ['chachi', 'Chachi'], ['emily', 'Emily'], ['bot', 'Nook Bot'], ['none', 'Nobody']]],
-  space: ['Space', () => [['', 'All'], ...S.spaces.map((s) => [s.id, s.name])]],
-  status: ['Status', [['open', 'Not done'], ['todo', 'To do'], ['in_progress', 'In progress'], ['review', 'Review'], ['done', 'Done'], ['all', 'Any']]],
-  due: ['Due', [['', 'Any'], ['overdue', 'Overdue'], ['today', 'Today'], ['week', 'Next 7 days'], ['later', 'Later'], ['none', 'No date']]],
-  priority: ['Priority', [['', 'Any'], ['urgent_high', 'Urgent & high'], ['urgent', 'Urgent'], ['high', 'High'], ['none', 'None']]],
-  group: ['Group', [['due', 'Due date'], ['status', 'Status'], ['space', 'Space'], ['assignee', 'Assignee'], ['priority', 'Priority'], ['none', 'No groups']]],
+  who: [() => label('assignee'), [['', 'Anyone'], ['me', 'Me'], ['chachi', 'Chachi'], ['emily', 'Emily'], ['bot', 'Nook Bot'], ['none', 'Nobody']]],
+  space: [() => label('space'), () => [['', 'All'], ...S.spaces.map((s) => [s.id, s.name])]],
+  status: [() => label('status'), [['open', 'Not done'], ['todo', 'To do'], ['in_progress', 'In progress'], ['review', 'Review'], ['done', 'Done'], ['all', 'Any']]],
+  due: [() => label('due'), [['', 'Any'], ['overdue', 'Overdue'], ['today', 'Today'], ['week', 'Next 7 days'], ['later', 'Later'], ['none', 'No date']]],
+  priority: [() => label('priority'), [['', 'Any'], ['urgent_high', 'Urgent & high'], ['urgent', 'Urgent'], ['high', 'High'], ['none', 'None']]],
+  group: ['Group', () => [...fieldDefs().filter((d) => d.key !== 'title' && d.key !== 'cover').map((d) => [d.key, d.label]), ['none', 'No groups']]],
 };
+const ddName = (k) => (typeof DD[k][0] === 'function' ? DD[k][0]() : DD[k][0]);
+// Tasks Everything shows: all of them, minus the lists someone hid from Everything.
+const evTasks = () => S.tasks.filter((t) => !list(t.list_id)?.hide_everything);
 const ddOpts = (k) => (typeof DD[k][1] === 'function' ? DD[k][1]() : DD[k][1]);
-const filterCount = (f) => Object.keys(DEFAULT_F).filter((k) => (f[k] || '') !== (DEFAULT_F[k] || '')).length;
+const filterCount = (f) => Object.keys(DEFAULT_F).filter((k) => k !== 'group' && (f[k] || '') !== (DEFAULT_F[k] || '')).length + (f.rules?.length || 0);
 function screenEverything() {
   const f = S.ui.filters;
   const mode = S.ui.evMode;
   const n = filterCount(f);
-  const tasks = sortTasks(filterTasks(f), S.ui.sort);
+  const base = evTasks();
+  const tasks = sortTasks(filterTasks(f, base), S.ui.sort);
+  const hidden = S.lists.filter((l) => l.hide_everything);
+  const sortDef = fieldDef(S.ui.sort.key);
   const addFor = (g) => (f.group === 'due' && g.key === 'today' ? addTaskRow(`data-due="${S.today}"`) : f.group === 'due' && g.key === 'week' ? addTaskRow(`data-due="${addDays(S.today, 1)}"`)
     : f.group === 'status' && g.key !== 'done' ? addTaskRow(`data-status="${esc(g.key)}"`) : f.group === 'assignee' && g.key ? addTaskRow(`data-who="${esc(g.key)}"`) : '');
-  const open = S.tasks.filter((t) => t.status !== 'done');
+  const open = base.filter((t) => t.status !== 'done');
   const active = S.views.find((v) => v.id === S.ui.activeView);
   const whoOn = (id) => f.who === id || (f.who === 'me' && id === S.me);
   let body;
   if (mode === 'gallery') body = tasks.length ? galleryHtml(tasks) : '';
-  else if (mode === 'kanban') body = boardHtml(sortTasks(filterTasks({ ...f, status: f.status === 'open' ? 'all' : f.status }), S.ui.sort));
+  else if (mode === 'kanban') body = boardHtml(sortTasks(filterTasks({ ...f, status: f.status === 'open' ? 'all' : f.status }, base), S.ui.sort));
   else body = `<div class="rows">${rowHead()}${groupTasks(tasks, f.group).map((g) => `${g.name ? groupHead(g) : ''}${g.tasks.map((t) => rowHtml(t)).join('')}${addFor(g)}`).join('')}</div>`;
   if (!tasks.length && mode !== 'kanban') body = `<p class="empty">${S.tasks.length ? 'No tasks match these filters.' : 'No tasks yet. Add one with the plus button.'}</p>`;
   const main = `
-    <header class="ph"><div><h1>Everything</h1><p class="sub">${open.length} open task${open.length === 1 ? '' : 's'} across ${S.spaces.length} space${S.spaces.length === 1 ? '' : 's'}</p></div>
+    <header class="ph"><div><h1>Everything</h1><p class="sub">${open.length} open task${open.length === 1 ? '' : 's'} across ${S.spaces.length} space${S.spaces.length === 1 ? '' : 's'}${hidden.length ? ` · <button type="button" class="linkbtn subtle" data-a="hidden-lists" aria-haspopup="menu">${hidden.length} list${hidden.length === 1 ? '' : 's'} hidden</button>` : ''}</p></div>
       <div class="ph-actions">
         <span class="who-f" role="group" aria-label="Show one person’s tasks">${S.people.map((p) => `<button type="button" class="who-b" data-a="who-toggle" data-v="${esc(p.id)}" aria-pressed="${whoOn(p.id)}" aria-label="${esc(p.name)}’s tasks" data-tip="${esc(p.name)}">${avatar(p.id)}</button>`).join('')}</span>
         <span class="gap"></span><button type="button" class="btn primary" data-a="new-task">${icon('plus', 18)} New task</button>
@@ -934,7 +1078,9 @@ function screenEverything() {
       ${S.views.map((v) => `<button type="button" class="tab" role="tab" aria-selected="${S.ui.activeView === v.id}" data-a="apply-view" data-id="${esc(v.id)}">${esc(v.name)}${v.pinned ? '<span class="pinned" title="Pinned to Home"></span>' : ''}</button>`).join('')}
       <div class="tab-tools">
         <button type="button" class="tool${n ? ' changed' : ''}" data-a="filters" aria-expanded="${S.ui.filterOpen}" aria-controls="filters">${icon('filter', 16)}Filter${n ? ` <b>${n}</b>` : ''}</button>
-        <button type="button" class="tool" data-a="dd" data-f="group" aria-haspopup="menu">${icon('list', 16)}Group <b>${esc((ddOpts('group').find(([v]) => v === (f.group || 'due')) || ddOpts('group')[0])[1])}</b></button>
+        <button type="button" class="tool" data-a="dd" data-f="group" aria-haspopup="menu">${icon('list', 16)}Group <b>${esc((ddOpts('group').find(([v]) => v === (f.group || 'due')) || ['', 'Due date'])[1])}</b></button>
+        <button type="button" class="tool" data-a="sort-menu" aria-haspopup="menu">${icon('down', 16)}Sort <b>${esc(sortDef?.label || label('due'))}${S.ui.sort.dir < 0 ? ', reversed' : ''}</b></button>
+        <button type="button" class="tool" data-a="fields">${icon('edit', 16)}Fields</button>
         ${viewIcons(mode, 'everything')}
         ${active ? `<button type="button" class="tool" data-a="pin-view" aria-pressed="${!!active.pinned}">${icon('pin', 16)}${active.pinned ? 'Unpin from Home' : 'Pin to Home'}</button><button type="button" class="ib" data-a="view-more" aria-label="Edit this view" data-tip="Edit view" data-tip-left>${icon('edit', 18)}</button>`
     : `<button type="button" class="tool${n ? ' save' : ''}" data-a="save-view">${icon(n ? 'check' : 'plus', 16)}Save view</button>`}
@@ -942,12 +1088,61 @@ function screenEverything() {
     </div>
     <div class="filters" id="filters" ${S.ui.filterOpen ? '' : 'hidden'}>
       <label class="search-in">${icon('search', 16)}<input type="search" placeholder="Filter by name" aria-label="Filter by name" value="${esc(f.q)}" data-in="fq" data-k="fq"></label>
-      ${Object.keys(DD).filter((k) => k !== 'group').map((k) => { const cur = ddOpts(k).find(([v]) => v === (f[k] || '')) || ddOpts(k)[0]; return `<button type="button" class="dd ${(f[k] || '') !== (DEFAULT_F[k] || '') ? 'changed' : ''}" data-a="dd" data-f="${k}" aria-haspopup="menu">${DD[k][0]} <b>${esc(cur[1])}</b>${icon('chev', 14)}</button>`; }).join('')}
+      ${Object.keys(DD).filter((k) => k !== 'group').map((k) => { const cur = ddOpts(k).find(([v]) => v === (f[k] || '')) || ddOpts(k)[0]; return `<button type="button" class="dd ${(f[k] || '') !== (DEFAULT_F[k] || '') ? 'changed' : ''}" data-a="dd" data-f="${k}" aria-haspopup="menu">${esc(ddName(k))} <b>${esc(cur[1])}</b>${icon('chev', 14)}</button>`; }).join('')}
+      ${(f.rules || []).map((r, i) => `<span class="rule"><button type="button" class="dd changed" data-a="rule-edit" data-i="${i}">${esc(ruleText(r))}</button><button type="button" class="rule-x" data-a="rule-del" data-i="${i}" aria-label="Remove filter: ${esc(ruleText(r))}">${icon('x', 14, 2.4)}</button></span>`).join('')}
+      <button type="button" class="dd" data-a="rule-edit" data-i="-1">${icon('plus', 14, 2.4)}Add filter</button>
       ${n ? '<button type="button" class="btn ghost" data-a="reset-filters">Reset</button>' : ''}
     </div>
     ${body}`;
   return { main, panel: detailsPanel() ?? '', title: 'Everything' };
 }
+actions['hidden-lists'] = (el) => openMenu(el, [{ header: 'Hidden from Everything. Pick one to show it again.' }, ...S.lists.filter((l) => l.hide_everything).map((l) => ({ label: l.name, value: l.id, hint: space(l.space_id)?.name }))], async (id) => {
+  try { const { list: n } = await api('PATCH', 'lists/' + id, { hide_everything: false }); Object.assign(list(id), n); render(); toast('“' + n.name + '” shows in Everything again'); } catch (e) { fail(e); }
+});
+actions['sort-menu'] = (el) => {
+  const s = S.ui.sort;
+  openMenu(el, [...fieldDefs().map((d) => ({ label: d.label, value: d.key, checked: s.key === d.key })), { sep: true }, { label: 'Ascending', value: '@1', checked: s.dir > 0 }, { label: 'Descending', value: '@-1', checked: s.dir < 0 }], (v) => {
+    S.ui.sort = v.startsWith('@') ? { ...s, dir: +v.slice(1) } : { key: v, dir: s.dir };
+    saveUi(); render(); $('[data-a="sort-menu"]')?.focus();
+  }, { search: 'Find a field' });
+};
+actions['rule-del'] = (el) => { const rules = [...(S.ui.filters.rules || [])]; rules.splice(+el.dataset.i, 1); S.ui.filters = { ...S.ui.filters, rules }; S.ui.activeView = null; saveUi(); render(); };
+// Add or edit one filter rule: a field, how to compare, and a value.
+actions['rule-edit'] = (el) => {
+  const i = +el.dataset.i;
+  const r = { ...(i >= 0 ? S.ui.filters.rules[i] : { f: 'platform', op: 'contains', v: '' }) };
+  const defs = fieldDefs();
+  const d0 = dialog('<form></form>');
+  const form = $('form', d0);
+  const draw = () => {
+    const d = defs.find((x) => x.key === r.f) || defs[0];
+    const ops = OPS[d.type] || OPS.text;
+    if (!ops.some(([k]) => k === r.op)) r.op = ops[0][0];
+    const val = noValue(r.op) ? '' : d.opts ? `<select name="v"><option value="">Pick one</option>${d.opts().map(([k, l]) => `<option value="${esc(k)}" ${r.v === k ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select>`
+      : `<input name="v" type="${d.type === 'date' ? 'date' : d.type === 'number' ? 'number' : 'text'}" step="any" value="${esc(r.v)}" maxlength="80">`;
+    form.innerHTML = `<h2>${i >= 0 ? 'Edit filter' : 'Add a filter'}</h2>
+      <label class="field"><span>Field</span><select name="f">${defs.map((x) => `<option value="${esc(x.key)}" ${x.key === d.key ? 'selected' : ''}>${esc(x.label)}</option>`).join('')}</select></label>
+      <label class="field"><span>Show tasks where it</span><select name="op">${ops.map(([k, l]) => `<option value="${k}" ${k === r.op ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select></label>
+      ${val ? `<label class="field"><span>Value</span>${val}</label>` : ''}
+      <div class="row"><button type="button" class="btn ghost" data-x>Cancel</button><button class="btn primary">${i >= 0 ? 'Save filter' : 'Add filter'}</button></div>`;
+    $('[data-x]', form).onclick = closeDialog;
+  };
+  form.addEventListener('change', (e) => { if (e.target.name === 'f') { r.f = e.target.value; r.v = ''; draw(); form.f.focus(); } if (e.target.name === 'op') { r.op = e.target.value; draw(); form.op.focus(); } });
+  form.onsubmit = (e) => {
+    e.preventDefault();
+    r.v = form.v ? form.v.value.trim() : '';
+    if (!noValue(r.op) && r.v === '') return form.v.focus();
+    const rules = [...(S.ui.filters.rules || [])];
+    if (i >= 0) rules[i] = r; else rules.push(r);
+    S.ui.filters = { ...S.ui.filters, rules };
+    S.ui.activeView = null;
+    S.ui.filterOpen = true;
+    closeDialog(); saveUi(); render();
+  };
+  draw();
+  form.f.focus();
+};
+actions.fields = () => fieldsManager();
 actions['who-toggle'] = (el) => { const id = el.dataset.v; const on = S.ui.filters.who === id || (S.ui.filters.who === 'me' && id === S.me); S.ui.filters = { ...S.ui.filters, who: on ? '' : id }; S.ui.activeView = null; saveUi(); render(); $(`[data-a="who-toggle"][data-v="${id}"]`)?.focus(); };
 actions.filters = () => { S.ui.filterOpen = !S.ui.filterOpen; saveUi(); render(); if (S.ui.filterOpen) $('[data-k="fq"]')?.focus(); };
 actions['reset-filters'] = () => { S.ui.filters = { ...DEFAULT_F }; S.ui.activeView = null; saveUi(); render(); };
@@ -963,7 +1158,11 @@ actions.dd = (el) => {
 };
 let fqTimer;
 inputs.fq = (el) => { clearTimeout(fqTimer); fqTimer = setTimeout(() => { S.ui.filters = { ...S.ui.filters, q: el.value }; S.ui.activeView = null; saveUi(); render(); }, 200); };
-const cleanFilters = (f) => Object.fromEntries(Object.entries(f).filter(([k, v]) => v && !(k === 'group' && v === 'due')));
+const cleanFilters = (f) => {
+  const o = Object.fromEntries(Object.entries(f).filter(([k, v]) => v && !(k === 'group' && v === 'due') && !(Array.isArray(v) && !v.length)));
+  if (S.ui.sort.key !== 'due' || S.ui.sort.dir !== 1) o.sort = S.ui.sort;
+  return o;
+};
 actions['save-view'] = async () => {
   const name = await ask('Save this view', 'Name', '', { placeholder: 'e.g. Launch week', note: 'Saves the filters you have now as a tab on Everything.' });
   if (!name) return;
@@ -1061,9 +1260,9 @@ function screenList(r) {
     <label class="addrow">${icon('plus', 18)}<span class="sr">Add a task to ${esc(l.name)}</span><input placeholder="Add task" data-key="addrow" data-k="addrow" maxlength="200"></label></div>`;
   const main = `
     <header class="ph"><div><h1>${esc(l.name)}</h1><p class="sub"><a href="#/space/${esc(s?.id)}" style="color:inherit;text-decoration:none">${esc(s?.name)}</a>${l.folder ? ' › ' + esc(l.folder) : ''}${l.note ? ' · ' + esc(l.note) : ''}</p></div>
-      <div class="ph-actions">${viewIcons(view, l.id)}<button type="button" class="ib" data-a="list-more" aria-label="List options" data-tip="List options">${icon('more', 20)}</button><span class="gap"></span>${newTaskBtn()}</div></header>
+      <div class="ph-actions">${viewIcons(view, l.id)}${favBtn('list', l.id)}<button type="button" class="ib" data-a="list-more" aria-label="List options" data-tip="List options">${icon('more', 20)}</button><span class="gap"></span>${newTaskBtn()}</div></header>
     <div class="chips">${ld ? `<a class="chip" href="#/docs/${esc(ld.id)}">${icon('doc', 16)}${esc(ld.title)}</a>` : `<button type="button" class="chip" data-a="list-doc">${icon('link', 16)}Link a doc</button>`}
-      <span class="chip">${all.length} task${all.length === 1 ? '' : 's'} · ${done} done</span>${members.length ? `<span class="avs">${members.map((p) => avatar(p, 'lg')).join('')}</span>` : ''}</div>
+      <span class="chip">${all.length} task${all.length === 1 ? '' : 's'} · ${done} done</span>${l.hide_everything ? `<button type="button" class="chip" data-a="list-hide" data-tip="Show this list’s tasks in Everything again">Hidden from Everything</button>` : ''}${members.length ? `<span class="avs">${members.map((p) => avatar(p, 'lg')).join('')}</span>` : ''}</div>
     ${body}`;
   const panel = detailsPanel() ?? panelShell('Task details', '<p class="muted">Pick a task to see its details here.</p>', { wide: false });
   return { main, panel, title: l.name };
@@ -1076,17 +1275,25 @@ keys.addrow = async (el, e) => {
   try { const { task: t } = await api('POST', 'tasks', { title, list_id: S.route.id, assignee: S.me }); upsert(t); focusKey = 'addrow'; render(); } catch (err) { el.value = title; fail(err); }
 };
 actions['list-doc'] = (el) => pickDoc(el, list(S.route.id)?.doc_id, async (id) => { try { const { list: l } = await api('PATCH', 'lists/' + S.route.id, { doc_id: id }); Object.assign(list(l.id), l); render(); } catch (e) { fail(e); } });
+actions['list-hide'] = async () => {
+  const l = list(S.route.id);
+  try { const { list: n } = await api('PATCH', 'lists/' + l.id, { hide_everything: !l.hide_everything }); Object.assign(l, n); render(); toast(n.hide_everything ? '“' + n.name + '” is hidden from Everything' : '“' + n.name + '” shows in Everything again'); } catch (e) { fail(e); }
+};
 function pickDoc(anchor, current, cb) {
   openMenu(anchor, [...(current ? [{ label: 'No linked doc', value: '' }, { sep: true }] : []), ...S.docs.map((d) => ({ label: d.title, value: d.id, hint: d.space_id ? space(d.space_id)?.name : 'Team wiki', checked: d.id === current }))], cb, { search: 'Find a doc' });
 }
 actions['list-more'] = (el) => {
   const l = list(S.route.id);
-  openMenu(el, [{ label: 'Rename list', value: 'name' }, { label: l.note ? 'Edit note' : 'Add a note', value: 'note' }, { label: 'Move to a folder', value: 'folder' }, { label: l.doc_id ? 'Change linked doc' : 'Link a doc', value: 'doc' }, { label: 'Move to another space', value: 'move' }, { sep: true }, { label: 'Archive list', value: 'archive', danger: true }], async (a) => {
+  openMenu(el, [{ label: 'Rename list', value: 'name' }, { label: l.note ? 'Edit note' : 'Add a note', value: 'note' }, { label: 'Move to a folder', value: 'folder' }, { label: l.doc_id ? 'Change linked doc' : 'Link a doc', value: 'doc' }, { label: 'Move to another space', value: 'move' }, { sep: true },
+    { label: isFav('list', l.id) ? 'Remove from favorites' : 'Add to favorites', value: 'fav' },
+    { label: l.hide_everything ? 'Show in Everything' : 'Hide from Everything', value: 'hide', hint: l.hide_everything ? '' : 'Its tasks stay here and on Home' }, { sep: true }, { label: 'Archive list', value: 'archive', danger: true }], async (a) => {
     const save = async (f) => { try { const { list: n } = await api('PATCH', 'lists/' + l.id, f); Object.assign(l, n); render(); } catch (e) { fail(e); } };
     if (a === 'name') { const v = await ask('Rename list', 'Name', l.name); if (v) save({ name: v }); }
     if (a === 'note') { const v = await ask('List note', 'Note', l.note, { placeholder: 'e.g. cart opens Dec 8, closes Dec 15' }); if (v !== null) save({ note: v }); }
     if (a === 'folder') openMenu($('[data-a="list-more"]'), [{ label: 'No folder', value: '', checked: !l.folder }, ...S.folders.filter((f) => f.space_id === l.space_id).map((f) => ({ label: f.name, value: f.name, checked: l.folder === f.name }))], (v) => save({ folder: v }));
     if (a === 'doc') actions['list-doc']($('[data-a="list-more"]'));
+    if (a === 'fav') toggleFav('list', l.id);
+    if (a === 'hide') actions['list-hide']();
     if (a === 'move') openMenu($('[data-a="list-more"]'), S.spaces.map((s) => ({ label: s.name, value: s.id, checked: s.id === l.space_id })), (sid) => save({ space_id: sid, folder: '' }).then(() => { S.tasks.forEach((t) => { if (t.list_id === l.id) t.space_id = sid; }); render(); }));
     if (a === 'archive' && await confirmBox('Archive “' + l.name + '”?', 'It disappears from the space and from Everything. Its tasks are kept, and the bot can still find it by id.', 'Archive')) {
       try { await api('PATCH', 'lists/' + l.id, { archived: true }); S.lists = S.lists.filter((x) => x.id !== l.id); S.tasks = S.tasks.filter((t) => t.list_id !== l.id); go('#/space/' + l.space_id); } catch (e) { fail(e); }
@@ -1105,28 +1312,34 @@ function taskTop(t, mode, draft) {
 }
 function taskFields(t) {
   const ld = t.doc_id && doc(t.doc_id);
-  const custom = Object.entries(t.custom || {});
+  const cv = t.custom || {};
+  const cf = (f) => {
+    const v = cv[f.id] ?? '', k = 'cf-' + f.id, lab = `<span class="fl" id="fl-${esc(k)}">${esc(f.name)}</span>`;
+    if (f.type === 'select') return lab + `<button type="button" class="fbtn" data-a="td-cf-select" data-id="${esc(f.id)}" aria-labelledby="fl-${esc(k)}" aria-haspopup="menu"><span>${esc(v || 'Pick one')}</span>${icon('chev', 14)}</button>`;
+    if (f.type === 'checkbox') return lab + `<button type="button" class="check sq cf-check" role="checkbox" aria-checked="${!!v}" data-a="td-cf-check" data-id="${esc(f.id)}" aria-labelledby="fl-${esc(k)}"></button>`;
+    return `<label for="${esc(k)}">${esc(f.name)}</label><input id="${esc(k)}" class="fin" type="${f.type === 'date' ? 'date' : f.type === 'number' ? 'number' : 'text'}" step="any" value="${esc(v)}" placeholder="Add" data-ch="td-cf" data-id="${esc(f.id)}" data-k="${esc(k)}" maxlength="200">`;
+  };
   return `<div class="fields">
-    <span class="fl" id="fl-who">Assignee</span><button type="button" class="fbtn" data-a="td-assignee" aria-labelledby="fl-who" aria-haspopup="menu">${avatar(t.assignee, 'sm')}<span>${esc(firstName(t.assignee) || 'Nobody')}</span>${icon('chev', 14)}</button>
-    <label for="td-due">Due</label><input id="td-due" class="fin" type="date" value="${esc(t.due || '')}" data-ch="td-due" data-k="td-due">
-    <span class="fl" id="fl-list">List</span><button type="button" class="fbtn" data-a="td-list" aria-labelledby="fl-list" aria-haspopup="menu"><span>${esc(list(t.list_id)?.name || 'Pick a list')}</span>${icon('chev', 14)}</button>
-    <label for="td-plat">Platform</label><input id="td-plat" class="fin" list="platforms" value="${esc(t.platform)}" placeholder="Add" data-ch="td-platform" data-k="td-plat" maxlength="40">
-    <label for="td-hrs">Est. hours</label><input id="td-hrs" class="fin" type="number" min="0" step="0.25" value="${t.est_hours ?? ''}" placeholder="Add" data-ch="td-hours" data-k="td-hrs">
-    <span class="fl">Tags</span><div class="tagbox">${t.tags.map((g) => `<span class="pill tag">${esc(g)}<button type="button" data-a="td-untag" data-tag="${esc(g)}" aria-label="Remove tag ${esc(g)}">×</button></span>`).join('')}<input placeholder="+ Add" aria-label="Add a tag" data-key="td-tag" data-k="td-tag" maxlength="30"></div>
-    <span class="fl" id="fl-doc">Linked doc</span>${ld ? `<span style="display:flex;align-items:center;gap:4px"><a href="#/docs/${esc(ld.id)}" style="display:inline-flex;gap:6px;align-items:center;font-weight:700">${icon('doc', 16)}${esc(ld.title)}</a><button type="button" class="ib" data-a="td-doc" aria-label="Change linked doc" data-tip="Change linked doc" data-tip-left>${icon('edit', 15)}</button></span>` : `<button type="button" class="fbtn" data-a="td-doc" aria-labelledby="fl-doc"><span>Link a doc</span>${icon('chev', 14)}</button>`}
-    <span class="fl" id="fl-cover">Cover</span><button type="button" class="fbtn" data-a="td-cover" aria-labelledby="fl-cover">${icon('image', 16)}<span>${esc(t.cover ? (COVER_NAMES[t.cover] || 'Your picture') : 'None')}</span>${icon('chev', 14)}</button>
-    ${custom.map(([k, v]) => `<span class="fl">${esc(k)}</span><span style="display:flex;align-items:center"><input class="fin" value="${esc(v)}" placeholder="Add" aria-label="${esc(k)}" data-ch="td-custom" data-name="${esc(k)}" data-k="cf-${esc(k)}" maxlength="200"><button type="button" class="custom-del" data-a="td-custom-del" data-name="${esc(k)}" aria-label="Remove field ${esc(k)}">×</button></span>`).join('')}
+    <span class="fl" id="fl-who">${esc(label('assignee'))}</span><button type="button" class="fbtn" data-a="td-assignee" aria-labelledby="fl-who" aria-haspopup="menu">${avatar(t.assignee, 'sm')}<span>${esc(firstName(t.assignee) || 'Nobody')}</span>${icon('chev', 14)}</button>
+    <label for="td-due">${esc(label('due'))}</label><input id="td-due" class="fin" type="date" value="${esc(t.due || '')}" data-ch="td-due" data-k="td-due">
+    <span class="fl" id="fl-list">${esc(label('list'))}</span><button type="button" class="fbtn" data-a="td-list" aria-labelledby="fl-list" aria-haspopup="menu"><span>${esc(list(t.list_id)?.name || 'Pick a list')}</span>${icon('chev', 14)}</button>
+    <label for="td-plat">${esc(label('platform'))}</label><input id="td-plat" class="fin" list="platforms" value="${esc(t.platform)}" placeholder="Add" data-ch="td-platform" data-k="td-plat" maxlength="40">
+    <label for="td-hrs">${esc(label('est_hours'))}</label><input id="td-hrs" class="fin" type="number" min="0" step="0.25" value="${t.est_hours ?? ''}" placeholder="Add" data-ch="td-hours" data-k="td-hrs">
+    <span class="fl">${esc(label('tags'))}</span><div class="tagbox">${t.tags.map((g) => `<span class="pill tag">${esc(g)}<button type="button" data-a="td-untag" data-tag="${esc(g)}" aria-label="Remove tag ${esc(g)}">×</button></span>`).join('')}<input placeholder="+ Add" aria-label="Add a tag" data-key="td-tag" data-k="td-tag" maxlength="30"></div>
+    <span class="fl" id="fl-doc">${esc(label('doc'))}</span>${ld ? `<span style="display:flex;align-items:center;gap:4px"><a href="#/docs/${esc(ld.id)}" style="display:inline-flex;gap:6px;align-items:center;font-weight:700">${icon('doc', 16)}${esc(ld.title)}</a><button type="button" class="ib" data-a="td-doc" aria-label="Change linked doc" data-tip="Change linked doc" data-tip-left>${icon('edit', 15)}</button></span>` : `<button type="button" class="fbtn" data-a="td-doc" aria-labelledby="fl-doc"><span>Link a doc</span>${icon('chev', 14)}</button>`}
+    <span class="fl" id="fl-cover">${esc(label('cover'))}</span><button type="button" class="fbtn" data-a="td-cover" aria-labelledby="fl-cover">${icon('image', 16)}<span>${esc(t.cover ? (COVER_NAMES[t.cover] || 'Your picture') : 'None')}</span>${icon('chev', 14)}</button>
+    ${S.fields.map(cf).join('')}
   </div>
-  <button type="button" class="btn dashed" data-a="td-custom-add">${icon('plus', 16)} Add custom field</button>
+  <div class="td-fieldtools"><button type="button" class="btn dashed" data-a="td-custom-add">${icon('plus', 16)} Add custom field</button><button type="button" class="btn ghost small" data-a="fields">${icon('edit', 15)} Edit fields</button></div>
   <datalist id="platforms">${PLATFORMS.map((p) => `<option value="${p}">`).join('')}</datalist>`;
 }
 function taskDetails(t, mode, draft = false) {
-  const pills = `<div class="td-pills"><button type="button" class="pill solid ${esc(t.status)}" data-a="td-status" aria-haspopup="menu" aria-label="Status: ${esc(STATUS_NAME[t.status])}">${esc(STATUS_NAME[t.status])}</button>
-    <button type="button" class="pill ${t.priority ? esc(t.priority) : 'tag'}" data-a="td-prio" aria-haspopup="menu" aria-label="Priority: ${esc(PRIO_NAME[t.priority])}">${t.priority ? esc(PRIO_NAME[t.priority]) : '+ Priority'}</button></div>`;
+  const pills = `<div class="td-pills"><button type="button" class="pill solid ${esc(t.status)}" data-a="td-status" aria-haspopup="menu" aria-label="${esc(label('status'))}: ${esc(STATUS_NAME[t.status])}">${esc(STATUS_NAME[t.status])}</button>
+    <button type="button" class="pill ${t.priority ? esc(t.priority) : 'tag'}" data-a="td-prio" aria-haspopup="menu" aria-label="${esc(label('priority'))}: ${esc(PRIO_NAME[t.priority])}">${t.priority ? esc(PRIO_NAME[t.priority]) : '+ ' + esc(label('priority'))}</button></div>`;
   const head = `${pills}<textarea class="td-title auto" rows="1" placeholder="Task title" aria-label="Title" data-ch="td-title" data-key="td-title" data-k="td-title" maxlength="200">${esc(t.title)}</textarea>
     <textarea class="td-desc auto" rows="1" placeholder="Add a description" aria-label="Description" data-ch="td-desc" data-k="td-desc">${esc(t.description)}</textarea>`;
   if (draft) {
-    return `<div class="td" data-id="">${head}${taskFields(t).replace(/<button type="button" class="btn dashed" data-a="td-custom-add">.*?<\/button>/s, '')}
+    return `<div class="td" data-id="">${head}${taskFields(t)}
       <p class="draft-note">Press Enter in the title, or Create task, to add it.</p>
       <div style="display:flex;gap:10px"><button type="button" class="btn primary" data-a="draft-create">Create task</button><button type="button" class="btn ghost" data-a="td-close">Cancel</button></div></div>`;
   }
@@ -1194,16 +1407,15 @@ keys['td-tag'] = (el, e) => {
     if (!cur(el).tags.some((x) => x.toLowerCase() === tag.toLowerCase())) setField(el, { tags: [...cur(el).tags, tag] }); else el.value = '';
   }
 };
-actions['td-custom-add'] = async (el) => {
-  const td = el.closest('.td');
-  const name = await ask('Add a custom field', 'Field name', '', { placeholder: 'e.g. Launch day, Price, Client' });
-  if (!name) return;
-  const t = S.full[td.dataset.id] || task(td.dataset.id);
-  focusKey = 'cf-' + name;
-  patchTask(t.id, { custom: { ...(t.custom || {}), [name]: '' } });
+actions['td-custom-add'] = () => fieldsManager({ add: true });
+const setCustom = (el, v, quiet) => cur(el) && setField(el, { custom: { ...(cur(el).custom || {}), [el.dataset.id]: v } }, quiet);
+changes['td-cf'] = (el) => setCustom(el, el.value.trim(), true);
+actions['td-cf-check'] = (el) => { focusKey = null; setCustom(el, (cur(el).custom || {})[el.dataset.id] ? '' : '1'); };
+actions['td-cf-select'] = (el) => {
+  const f = S.fields.find((x) => x.id === el.dataset.id);
+  const v = (cur(el).custom || {})[f.id] || '';
+  openMenu(el, [...f.options.map((o) => ({ label: o, value: o, checked: v === o })), ...(v ? [{ sep: true }, { label: 'Clear', value: '' }] : [])], (o) => setCustom(el, o));
 };
-actions['td-custom-del'] = (el) => { const c = { ...(cur(el).custom || {}) }; delete c[el.dataset.name]; setField(el, { custom: c }); };
-changes['td-custom'] = (el) => cur(el) && setField(el, { custom: { ...(cur(el).custom || {}), [el.dataset.name]: el.value } }, true);
 changes['td-title'] = (el) => { if (!cur(el)) return; if (S.draft && !tdId(el)) { S.draft.title = el.value; return; } if (el.value.trim() && el.value.trim() !== cur(el).title) setField(el, { title: el.value.trim() }); else el.value = cur(el).title; };
 changes['td-desc'] = (el) => { if (!cur(el)) return; if (S.draft && !tdId(el)) { S.draft.description = el.value; return; } if (el.value !== cur(el).description) setField(el, { description: el.value }, true); };
 changes['td-due'] = (el) => cur(el) && setField(el, { due: el.value || null });
@@ -1368,7 +1580,7 @@ function screenDocs(r, panelOnly) {
   const D = S.docFull[id];
   if (!D && !panelOnly) loadDoc(id);
   const fkey = D ? (D.space_id && space(D.space_id) ? D.space_id : 'wiki') : (doc(id) ? docFolderOf(doc(id)) : 'wiki');
-  const meta = D ? `<div class="doc-meta"><span class="crumbs"><a href="#/docs">Docs</a> › <a href="#/docs/f/${esc(fkey)}">${esc(docFolder(fkey)?.name)}</a></span> · last edited by ${esc(firstName(D.updated_by) || 'someone')}, ${esc(ago(D.updated_at))} <span id="docsave" class="muted" aria-live="polite"></span><button type="button" class="ib" data-a="doc-more" aria-label="Doc options" data-tip="Doc options" style="margin-left:auto">${icon('more', 18)}</button></div>` : '';
+  const meta = D ? `<div class="doc-meta"><span class="crumbs"><a href="#/docs">Docs</a> › <a href="#/docs/f/${esc(fkey)}">${esc(docFolder(fkey)?.name)}</a></span> · last edited by ${esc(firstName(D.updated_by) || 'someone')}, ${esc(ago(D.updated_at))} <span id="docsave" class="muted" aria-live="polite"></span><span style="margin-left:auto"></span>${favBtn('doc', D.id)}<button type="button" class="ib" data-a="doc-more" aria-label="Doc options" data-tip="Doc options">${icon('more', 18)}</button></div>` : '';
   const main = !doc(id) && !D ? '<p class="empty">That doc was deleted. <a href="#/docs">See all docs</a></p>'
     : !D ? '<p class="muted doc">Opening the doc…</p>'
     : `<article class="doc solo">${meta}
@@ -1556,6 +1768,55 @@ function onEditorPaste(e) {
 }
 
 // ---------------------------------------------------------------- Settings & API
+// ---------------------------------------------------------------- Fields: rename any field, add and edit custom ones
+function fieldsManager({ add = false } = {}) {
+  const W = { fields: S.fields.map((f) => ({ ...f, options: [...f.options] })), names: { ...S.fieldNames } };
+  if (add) W.fields.push({ id: '', name: '', type: 'text', options: [] });
+  const d = dialog('<form class="fm"></form>', { wide: true });
+  const form = $('form', d);
+  const draw = (focus) => {
+    form.innerHTML = `<h2>Fields</h2><p>Rename any field, or add your own. Custom fields show on every task, and you can filter, sort and group by them in Everything.</p>
+      <h3 class="fm-h">Custom fields</h3>
+      ${W.fields.map((f, i) => `<div class="fm-row" data-i="${i}">
+        <input name="name" value="${esc(f.name)}" placeholder="Field name, e.g. Price" aria-label="Field name" maxlength="40" data-i="${i}">
+        <select name="type" aria-label="Type of ${esc(f.name || 'field')}" data-i="${i}">${FIELD_TYPES.map(([k, l]) => `<option value="${k}" ${f.type === k ? 'selected' : ''}>${l}</option>`).join('')}</select>
+        <button type="button" class="ib" data-del="${i}" aria-label="Remove ${esc(f.name || 'this field')}" data-tip="Remove field" data-tip-left>${icon('trash', 18)}</button>
+        ${f.type === 'select' ? `<input name="options" class="fm-opts" value="${esc(f.options.join(', '))}" placeholder="Options, separated by commas" aria-label="Options for ${esc(f.name || 'this dropdown')}" data-i="${i}">` : ''}
+      </div>`).join('') || '<p class="muted" style="margin:6px 0">No custom fields yet.</p>'}
+      <button type="button" class="btn dashed" data-add>${icon('plus', 16)} Add a field</button>
+      <h3 class="fm-h">Built-in fields</h3>
+      <div class="fm-names">${BUILTIN.map(([k, n]) => `<label><span>${esc(n)}</span><input name="rename" data-k="${k}" value="${esc(W.names[k] || '')}" placeholder="${esc(n)}" maxlength="40" aria-label="New name for ${esc(n)}"></label>`).join('')}</div>
+      <div class="row"><button type="button" class="btn ghost" data-x>Cancel</button><button class="btn primary">Save fields</button></div>`;
+    $('[data-x]', form).onclick = closeDialog;
+    if (focus) $(focus, form)?.focus();
+  };
+  form.addEventListener('input', (e) => {
+    const t = e.target, i = +t.dataset.i;
+    if (t.name === 'name') W.fields[i].name = t.value;
+    if (t.name === 'options') W.fields[i].options = t.value.split(',').map((x) => x.trim()).filter(Boolean);
+    if (t.name === 'rename') W.names[t.dataset.k] = t.value.trim();
+  });
+  form.addEventListener('change', (e) => { if (e.target.name === 'type') { const i = +e.target.dataset.i; W.fields[i].type = e.target.value; draw(`select[data-i="${i}"]`); } });
+  form.addEventListener('click', (e) => {
+    if (e.target.closest('[data-add]')) { W.fields.push({ id: '', name: '', type: 'text', options: [] }); draw(`input[name="name"][data-i="${W.fields.length - 1}"]`); }
+    const del = e.target.closest('[data-del]');
+    if (del) { W.fields.splice(+del.dataset.del, 1); draw('[data-add]'); }
+  });
+  form.onsubmit = async (e) => {
+    e.preventDefault();
+    const fields = W.fields.filter((f) => f.name.trim());
+    const gone = S.fields.filter((f) => !fields.some((x) => x.id === f.id));
+    if (gone.length && !await confirmBox('Remove ' + gone.map((f) => '“' + f.name + '”').join(', ') + '?', 'Removing a field clears its values on every task.', 'Remove and save')) return;
+    try {
+      const r = await api('PUT', 'fields', { fields, names: W.names });
+      S.fields = r.fields; S.fieldNames = r.field_names || {};
+      const tasks = (await api('GET', 'boot')).tasks; S.tasks = tasks; S.full = {};
+      closeDialog(); render(); toast('Fields saved');
+    } catch (err) { if (!$('.overlay')) fieldsManager(); fail(err); }
+  };
+  draw(add ? `input[name="name"][data-i="${W.fields.length - 1}"]` : null);
+}
+
 async function loadSettings() {
   try {
     const [k, i] = await Promise.all([api('GET', 'key'), api('GET', 'integrations')]);
@@ -1582,6 +1843,8 @@ function screenSettings() {
         <button type="button" class="btn ${k?.hint ? '' : 'primary'}" data-a="make-key">${icon('key', 16)} ${k?.hint ? 'Make a new key' : 'Make a key'}</button>
         <ol class="steps"><li>In Claude: Customize → Connectors → + Add → Add custom connector.</li><li>Name it “Nook”, paste the URL above, choose “No sign in”, and add a request header <code>x-api-key</code> with your key.</li><li>Turn it on in a chat from + → Connectors, and ask: “What’s on my plate in Nook today?”</li></ol>
         <p style="margin-top:12px">Other tools can use the HTTP API at <code>${esc(location.origin + BASE)}api/…</code> with the same key (see the README in the repo).</p></section>
+
+      <section class="card"><h3>Fields</h3><p>Rename any task field (even Status or Due date), and add your own: text, number, date, dropdown or checkbox.${S.fields.length ? ` You have ${S.fields.length} custom field${S.fields.length === 1 ? '' : 's'}.` : ''}</p><button type="button" class="btn" data-a="fields">${icon('edit', 16)} Edit fields</button></section>
 
       <section><h2 class="sec" style="margin:8px 0 14px">Connections for Home</h2>
         <div class="cards">${(st.integrations || []).map((i) => `<form class="card" data-int="${esc(i.id)}"><h3>${esc(i.name)}</h3><p>${i.connected ? '<span class="ok">Connected.</span> Paste a new value to replace it.' : 'Not connected yet. Home shows a link here until it is.'}</p>
@@ -1673,9 +1936,10 @@ actions['space-more'] = (el) => {
 };
 actions['folder-more'] = (el) => {
   const f = S.folders.find((x) => x.id === el.dataset.id);
-  openMenu(el, [{ label: 'New list in this folder', value: 'list' }, { label: 'Rename folder', value: 'rename' }, { sep: true }, { label: 'Delete folder', value: 'delete', danger: true }], async (a) => {
+  openMenu(el, [{ label: 'New list in this folder', value: 'list' }, { label: 'Rename folder', value: 'rename' }, { label: isFav('folder', f.id) ? 'Remove from favorites' : 'Add to favorites', value: 'fav' }, { sep: true }, { label: 'Delete folder', value: 'delete', danger: true }], async (a) => {
     try {
       if (a === 'list') newListDialog(f.space_id, f.name);
+      if (a === 'fav') toggleFav('folder', f.id);
       if (a === 'rename') {
         const n = await ask('Rename folder', 'Folder name', f.name);
         if (!n || n === f.name) return;
@@ -1692,6 +1956,8 @@ actions['folder-more'] = (el) => {
   });
 };
 
+
+actions.fav = (el) => toggleFav(el.dataset.type, el.dataset.id);
 
 boot();
 })();

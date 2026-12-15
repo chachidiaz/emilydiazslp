@@ -583,3 +583,26 @@ input.fin[type="date"] { background: var(--neutral); max-width: 200px; }
 .sb-folder .sb-tools { right: 0; }
 .sb-fname { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .sb-folder:hover .sb-fname, .sb-folder:focus-within .sb-fname { padding-right: 60px; }
+
+/* ---------- Favorites, filter rules, fields manager ---------- */
+.sb-fav .sb-unfav { position: absolute; right: 4px; top: 50%; transform: translateY(-50%); opacity: 0; pointer-events: none; transition: opacity .12s; }
+.sb-fav:hover .sb-unfav, .sb-fav:focus-within .sb-unfav { opacity: 1; pointer-events: auto; }
+.sb-fav:hover > .sb-link, .sb-fav:focus-within > .sb-link { padding-right: 36px; }
+.sb-fav + .sb-in { margin-bottom: 2px; }
+.favb[aria-pressed="true"] { color: var(--coral); }
+.favb[aria-pressed="true"] svg { fill: currentColor; }
+.rule { display: inline-flex; align-items: center; }
+.rule .dd { border-top-right-radius: 0; border-bottom-right-radius: 0; padding-right: 8px; }
+.rule-x { display: inline-grid; place-items: center; min-width: 32px; min-height: 36px; border: 0; border-radius: 0 var(--r-control) var(--r-control) 0; background: var(--butter-tint); color: var(--ink); margin-left: 1px; }
+.rule-x:hover { background: var(--coral-tint); }
+.linkbtn.subtle { min-height: 0; font-weight: 600; color: inherit; font-size: inherit; }
+.td-fieldtools { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+.cf-check { justify-self: start; }
+.fm-h { margin: 20px 0 8px; font-size: 15px; }
+.fm-row { display: grid; grid-template-columns: minmax(0, 1fr) 150px 44px; gap: 8px; align-items: center; margin-bottom: 8px; }
+.fm-row input, .fm-row select, .fm-names input { min-height: 42px; padding: 0 12px; border-radius: var(--r-control); border: 1px solid var(--line); background: var(--neutral); min-width: 0; }
+.fm-row .fm-opts { grid-column: 1 / 3; }
+.fm-names { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 10px 14px; }
+.fm-names label { display: flex; flex-direction: column; gap: 4px; }
+.fm-names span { font-size: 13px; font-weight: 700; color: var(--muted); }
+@media (max-width: 600px) { .fm-row { grid-template-columns: minmax(0, 1fr) 44px; } .fm-row select { grid-column: 1; } .fm-row .fm-opts { grid-column: 1 / -1; } }

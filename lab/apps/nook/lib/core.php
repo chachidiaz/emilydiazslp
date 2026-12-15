@@ -87,7 +87,173 @@ CREATE TABLE IF NOT EXISTS views (
 );
 SQL);
     nk_seed($db);
+    nk_migrate($db);
     return $db;
+}
+
+// Small schema and data upgrades for databases made by an older Nook.
+function nk_migrate(PDO $db): void
+{
+    $cols = array_column($db->query('PRAGMA table_info(lists)')->fetchAll(), 'name');
+    if (!in_array('hide_everything', $cols, true)) {
+        $db->exec('ALTER TABLE lists ADD COLUMN hide_everything INTEGER NOT NULL DEFAULT 0');
+    }
+    if (nk_setting($db, 'fields') === null) {
+        // Custom fields used to be free-form names on each task. Turn every name in use into a text field,
+        // and key each task's values by the new field's id.
+        $byName = [];
+        $rows = $db->query("SELECT id, custom FROM tasks WHERE custom NOT IN ('', '{}', '[]')")->fetchAll();
+        foreach ($rows as $r) {
+            foreach ((array) (json_decode($r['custom'], true) ?: []) as $k => $v) {
+                $lk = mb_strtolower((string) $k);
+                if (!isset($byName[$lk]) && count($byName) < NK_MAX_FIELDS) $byName[$lk] = ['id' => nk_uid(), 'name' => mb_substr((string) $k, 0, 40), 'type' => 'text', 'options' => []];
+            }
+        }
+        $db->beginTransaction();
+        foreach ($rows as $r) {
+            $c = [];
+            foreach ((array) (json_decode($r['custom'], true) ?: []) as $k => $v) {
+                $f = $byName[mb_strtolower((string) $k)] ?? null;
+                if ($f && (string) $v !== '') $c[$f['id']] = mb_substr((string) $v, 0, 200);
+            }
+            $db->prepare('UPDATE tasks SET custom = ? WHERE id = ?')->execute([json_encode((object) $c, JSON_UNESCAPED_UNICODE), $r['id']]);
+        }
+        nk_set_setting($db, 'fields', json_encode(array_values($byName), JSON_UNESCAPED_UNICODE));
+        $db->commit();
+    }
+}
+
+// ---------- fields: custom field definitions, renamed field labels ----------
+
+const NK_MAX_FIELDS = 30;
+const NK_FIELD_TYPES = ['text' => 'Text', 'number' => 'Number', 'date' => 'Date', 'select' => 'Dropdown', 'checkbox' => 'Checkbox'];
+// Built-in task fields whose label can be renamed.
+const NK_BUILTIN_FIELDS = ['title' => 'Title', 'status' => 'Status', 'priority' => 'Priority', 'assignee' => 'Assignee', 'due' => 'Due date',
+    'list' => 'List', 'space' => 'Space', 'folder' => 'Folder', 'platform' => 'Platform', 'est_hours' => 'Est. hours', 'tags' => 'Tags',
+    'doc' => 'Linked doc', 'cover' => 'Cover', 'created_at' => 'Created', 'updated_at' => 'Updated'];
+
+function nk_fields(PDO $db): array
+{
+    return json_decode(nk_setting($db, 'fields', '[]'), true) ?: [];
+}
+
+function nk_field_names(PDO $db): array
+{
+    return json_decode(nk_setting($db, 'field_names', '{}'), true) ?: [];
+}
+
+// A custom field by id or name (case-insensitive).
+function nk_find_field(PDO $db, $ref): array
+{
+    $ref = trim((string) $ref);
+    foreach (nk_fields($db) as $f) {
+        if ($f['id'] === $ref || mb_strtolower($f['name']) === mb_strtolower($ref)) return $f;
+    }
+    $names = array_column(nk_fields($db), 'name');
+    throw new NkError("No custom field called \"$ref\"." . ($names ? ' Fields: ' . implode(', ', $names) . '.' : ' Add fields on the Nook screens first.'), 404);
+}
+
+// One value for a custom field, checked against its type. '' clears it.
+function nk_field_value(array $f, $v): string
+{
+    if ($v === null || $v === false && $f['type'] !== 'checkbox') return '';
+    $v = is_bool($v) ? ($v ? '1' : '') : trim((string) (is_scalar($v) ? $v : ''));
+    if ($v === '') return '';
+    switch ($f['type']) {
+        case 'number':
+            if (!is_numeric($v)) throw new NkError("{$f['name']} takes a number.");
+            return (string) (0 + $v);
+        case 'date':
+            return (string) nk_date($v);
+        case 'checkbox':
+            return in_array(mb_strtolower($v), ['0', 'false', 'no', 'off'], true) ? '' : '1';
+        case 'select':
+            foreach ($f['options'] as $o) {
+                if (mb_strtolower($o) === mb_strtolower($v)) return $o;
+            }
+            throw new NkError("{$f['name']} must be one of: " . implode(', ', $f['options']) . '.');
+        default:
+            return mb_substr($v, 0, 200);
+    }
+}
+
+// Save the field definitions and the renamed labels. Values of removed fields are dropped from tasks,
+// and values that no longer fit a changed type are cleared.
+function nk_save_fields(PDO $db, array $b): array
+{
+    if (array_key_exists('fields', $b)) {
+        $old = nk_index(nk_fields($db));
+        $out = [];
+        $seen = [];
+        foreach (array_slice((array) $b['fields'], 0, NK_MAX_FIELDS) as $f) {
+            if (!is_array($f)) continue;
+            $name = nk_text($f['name'] ?? '', 40, 'field name', true);
+            if (isset($seen[mb_strtolower($name)])) throw new NkError("Two fields are called \"$name\". Give each its own name.");
+            $seen[mb_strtolower($name)] = true;
+            $type = (string) ($f['type'] ?? 'text');
+            if (!isset(NK_FIELD_TYPES[$type])) throw new NkError('Field type must be one of: ' . implode(', ', array_keys(NK_FIELD_TYPES)) . '.');
+            $opts = [];
+            if ($type === 'select') {
+                foreach ((array) ($f['options'] ?? []) as $o) {
+                    $o = nk_text(is_scalar($o) ? $o : '', 40, 'option');
+                    if ($o !== '' && !in_array(mb_strtolower($o), array_map('mb_strtolower', $opts), true)) $opts[] = $o;
+                }
+                if (!$opts) throw new NkError("Give the dropdown \"$name\" at least one option.");
+                $opts = array_slice($opts, 0, 40);
+            }
+            $id = (string) ($f['id'] ?? '');
+            $out[] = ['id' => isset($old[$id]) ? $id : nk_uid(), 'name' => $name, 'type' => $type, 'options' => $opts];
+        }
+        $new = nk_index($out);
+        $changed = array_filter($old, fn ($o) => !isset($new[$o['id']]) || $new[$o['id']]['type'] !== $o['type'] || $new[$o['id']]['options'] !== $o['options']);
+        $db->beginTransaction();
+        if ($changed) {
+            foreach ($db->query("SELECT id, custom FROM tasks WHERE custom NOT IN ('', '{}', '[]')")->fetchAll() as $r) {
+                $c = json_decode($r['custom'], true) ?: [];
+                $n = [];
+                foreach ($c as $k => $v) {
+                    if (!isset($new[$k])) continue;
+                    try { $v = nk_field_value($new[$k], $v); } catch (NkError $e) { $v = ''; }
+                    if ($v !== '') $n[$k] = $v;
+                }
+                if ($n != $c) $db->prepare('UPDATE tasks SET custom = ? WHERE id = ?')->execute([json_encode((object) $n, JSON_UNESCAPED_UNICODE), $r['id']]);
+            }
+        }
+        nk_set_setting($db, 'fields', json_encode($out, JSON_UNESCAPED_UNICODE));
+        $db->commit();
+    }
+    if (array_key_exists('names', $b)) {
+        $names = [];
+        foreach ((array) $b['names'] as $k => $v) {
+            $v = nk_text(is_scalar($v) ? $v : '', 40, 'field name');
+            if (isset(NK_BUILTIN_FIELDS[$k]) && $v !== '' && $v !== NK_BUILTIN_FIELDS[$k]) $names[$k] = $v;
+        }
+        nk_set_setting($db, 'field_names', json_encode((object) $names, JSON_UNESCAPED_UNICODE));
+    }
+    return ['fields' => nk_fields($db), 'field_names' => nk_field_names($db) ?: new stdClass()];
+}
+
+// ---------- favorites (each person has their own) ----------
+
+function nk_favorites(PDO $db, string $person): array
+{
+    $all = json_decode(nk_setting($db, 'favorites', '{}'), true) ?: [];
+    return array_values($all[$person] ?? []);
+}
+
+function nk_save_favorites(PDO $db, string $person, $items): array
+{
+    $out = [];
+    foreach (array_slice((array) $items, 0, 60) as $i) {
+        $type = (string) ($i['type'] ?? '');
+        $id = (string) ($i['id'] ?? '');
+        if (!in_array($type, ['folder', 'list', 'doc'], true) || !preg_match('/^[A-Za-z0-9_-]{1,40}$/', $id)) continue;
+        $out[$type . ':' . $id] = ['type' => $type, 'id' => $id];
+    }
+    $all = json_decode(nk_setting($db, 'favorites', '{}'), true) ?: [];
+    $all[$person] = array_values($out);
+    nk_set_setting($db, 'favorites', json_encode($all));
+    return $all[$person];
 }
 
 // First run: the four spaces, a few starter lists, the team wiki doc and the saved views.
@@ -427,7 +593,8 @@ function nk_delete_folder(PDO $db, string $id): void
 function nk_list_out(array $r): array
 {
     return ['id' => $r['id'], 'space_id' => $r['space_id'], 'name' => $r['name'], 'folder' => $r['folder'],
-        'note' => $r['note'], 'doc_id' => $r['doc_id'], 'sort' => (int) $r['sort'], 'archived' => (bool) $r['archived']];
+        'note' => $r['note'], 'doc_id' => $r['doc_id'], 'sort' => (int) $r['sort'], 'archived' => (bool) $r['archived'],
+        'hide_everything' => (bool) ($r['hide_everything'] ?? 0)];
 }
 
 function nk_lists(PDO $db, bool $withArchived = false): array
@@ -500,7 +667,7 @@ function nk_update_list(PDO $db, string $id, array $b): array
     $l = nk_get_list($db, $id);
     $map = ['name' => fn ($v) => nk_text($v, 80, 'list name', true), 'folder' => fn ($v) => nk_text($v, 60, 'folder'),
         'note' => fn ($v) => nk_text($v, 160, 'note'), 'doc_id' => fn ($v) => ($v ?? '') ?: null,
-        'archived' => fn ($v) => $v ? 1 : 0, 'space_id' => fn ($v) => nk_find_space($db, $v)['id']];
+        'archived' => fn ($v) => $v ? 1 : 0, 'hide_everything' => fn ($v) => $v ? 1 : 0, 'space_id' => fn ($v) => nk_find_space($db, $v)['id']];
     foreach ($map as $k => $fn) {
         if (array_key_exists($k, $b)) {
             $db->prepare("UPDATE lists SET $k = ?, updated_at = ? WHERE id = ?")->execute([$fn($b[$k]), nk_now(), $l['id']]);
@@ -655,12 +822,13 @@ function nk_shape_task(PDO $db, array $b, bool $creating): array
         $o['cover'] = $c;
     }
     if (array_key_exists('custom', $b)) {
+        // Keyed by field id or field name. Only the fields sent change; an empty value clears one.
         $c = [];
         foreach ((array) $b['custom'] as $k => $v) {
-            $k = nk_text($k, 40, 'field name');
-            if ($k !== '') $c[$k] = nk_text(is_scalar($v) ? $v : '', 200, 'field value');
+            $f = nk_find_field($db, $k);
+            $c[$f['id']] = nk_field_value($f, $v);
         }
-        $o['custom'] = json_encode((object) array_slice($c, 0, 20), JSON_UNESCAPED_UNICODE);
+        $o['custom'] = $c;
     }
     if (array_key_exists('sort', $b)) $o['sort'] = (float) $b['sort'];
     if ($creating || array_key_exists('list_id', $b) || array_key_exists('list', $b)) {
@@ -671,7 +839,9 @@ function nk_shape_task(PDO $db, array $b, bool $creating): array
 
 function nk_create_task(PDO $db, array $b, string $by): array
 {
-    $o = nk_shape_task($db, $b, true) + ['description' => '', 'status' => 'todo', 'priority' => '', 'assignee' => '',
+    $o = nk_shape_task($db, $b, true);
+    if (isset($o['custom'])) $o['custom'] = json_encode((object) array_filter($o['custom'], fn ($v) => $v !== ''), JSON_UNESCAPED_UNICODE);
+    $o += ['description' => '', 'status' => 'todo', 'priority' => '', 'assignee' => '',
         'due' => null, 'platform' => '', 'est_hours' => null, 'tags' => '[]', 'doc_id' => null, 'cover' => '', 'custom' => '{}'];
     $now = nk_now();
     $o['id'] = nk_uid();
@@ -699,6 +869,10 @@ function nk_update_task(PDO $db, string $id, array $b, string $by): array
     $o = nk_shape_task($db, $b, false);
     if (!$o) {
         return nk_get_task($db, $id, true);
+    }
+    if (isset($o['custom'])) {
+        $c = array_filter(array_merge((array) $before['custom'], $o['custom']), fn ($v) => $v !== '');
+        $o['custom'] = json_encode((object) $c, JSON_UNESCAPED_UNICODE);
     }
     if (isset($o['status']) && $o['status'] !== $before['status']) {
         $o['done_at'] = $o['status'] === 'done' ? nk_now() : null;
@@ -980,6 +1154,16 @@ function nk_clean_filters($f): array
     foreach ((array) $f as $k => $v) {
         if (in_array($k, $ok, true) && is_scalar($v) && (string) $v !== '') $o[$k] = mb_substr((string) $v, 0, 80);
     }
+    // Extra rules on any field: [{f: "due" | "cf:<id>" | …, op: "is" | "contains" | …, v: "…"}].
+    $field = fn ($v) => is_string($v) && preg_match('/^(cf:)?[A-Za-z0-9_-]{1,44}$/', $v);
+    if (!empty($f['rules']) && is_array($f['rules'])) {
+        foreach (array_slice($f['rules'], 0, 12) as $r) {
+            if (is_array($r) && $field($r['f'] ?? null) && is_string($r['op'] ?? null) && preg_match('/^[a-z_]{1,12}$/', $r['op'])) {
+                $o['rules'][] = ['f' => $r['f'], 'op' => $r['op'], 'v' => mb_substr(is_scalar($r['v'] ?? '') ? (string) ($r['v'] ?? '') : '', 0, 80)];
+            }
+        }
+    }
+    if (isset($f['sort']['key']) && $field($f['sort']['key'])) $o['sort'] = ['key' => $f['sort']['key'], 'dir' => ($f['sort']['dir'] ?? 1) < 0 ? -1 : 1];
     return $o;
 }
 
@@ -1172,6 +1356,9 @@ function nk_boot(PDO $db): array
         'docs' => nk_docs($db),
         'views' => nk_views($db),
         'widgets' => json_decode(nk_setting($db, 'widgets', '[]'), true) ?: [],
+        'fields' => nk_fields($db),
+        'field_names' => nk_field_names($db) ?: new stdClass(),
+        'favorites' => nk_favorites($db, nk_me()),
         'seen_at' => json_decode(nk_setting($db, 'seen_at', '{}'), true) ?: new stdClass(),
         'covers' => NK_COVERS,
     ];

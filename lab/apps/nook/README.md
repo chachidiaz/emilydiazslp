@@ -18,6 +18,14 @@ App: `/apps/nook/` · MCP: `/apps/nook/mcp` · API: `/apps/nook/api/…` (fallba
   the list, gallery and Kanban switch and Save view sit on the tab row. The avatars in the header
   filter to one person. "Add task" rows appear under the Today and Next 7 days groups (and under
   each group when grouping by status or assignee). The right panel only opens for a task.
+  Filter has "Add filter" rules on any field (built-in or custom); Group and Sort work on any field
+  too, and a saved view keeps its rules, grouping and sort. Lists hidden from Everything (list "…"
+  menu) are left out here and in pinned view counts; "N lists hidden" in the header shows them again.
+- **Fields**: Everything's Fields button, Settings & API, or "Edit fields" on a task. Rename any built-in
+  field (Status, Due date, …) and add custom fields (text, number, date, dropdown, checkbox) that
+  show on every task. Stored as settings `fields` and `field_names`; task values are keyed by field id.
+- **Favorites**: star a list (list header), a doc (doc header) or a folder (folder "…" menu). Each
+  person has their own; they show above Spaces in the sidebar.
 - **Sidebar**: search, Home, Everything, Docs, then Spaces. Hover a space for + (new folder or new
   list) and … (edit name, icon and color, or delete). Folders show a folder icon; hover one for +
   (new list in it) and … (rename or delete). The + beside "Spaces" adds a space. Your account, switch
@@ -47,9 +55,10 @@ that name. Anything done with the API key shows up as **Nook Bot**.
    no sign in, request header `x-api-key: <your key>`.
 3. Ask "What's on my plate in Nook today?"
 
-MCP tools: `nook_overview`, `list_spaces`, `find_tasks`, `get_task`, `create_task`, `update_task`,
+MCP tools: `nook_overview`, `list_spaces`, `list_fields`, `find_tasks`, `get_task`, `create_task`, `update_task`,
 `complete_task`, `comment_on_task`, `add_subtask`, `check_subtask`, `delete_task`, `list_docs`,
-`read_doc`, `create_doc`, `edit_doc`, `create_list`.
+`read_doc`, `create_doc`, `edit_doc`, `create_list`. `create_task` and `update_task` take
+`custom: {"Field name": value}`; only the fields sent change.
 
 ## HTTP API
 
@@ -64,11 +73,12 @@ PATCH  /api/spaces/:id                  {name?, icon?, color?} · DELETE /api/sp
 GET    /api/folders?space=              · POST /api/folders {space, name}
 PATCH  /api/folders/:id                 {name} · DELETE /api/folders/:id (its lists move out of the folder)
 POST   /api/lists                       {space, name, folder?, note?}
-PATCH  /api/lists/:id                   {name?, folder?, note?, doc_id?, archived?}
+PATCH  /api/lists/:id                   {name?, folder?, note?, doc_id?, archived?, hide_everything?}
+GET    /api/fields                      custom fields [{id, name, type, options}] and renamed built-in labels
 GET    /api/tasks?status=&list=&space=&who=&priority=&due=&q=&tag=
 POST   /api/tasks                       {title, list|list_id, status?, priority?, assignee?, due?, tags?, …}
 GET    /api/tasks/:id                   one task with subtasks and activity
-PATCH  /api/tasks/:id                   any task field
+PATCH  /api/tasks/:id                   any task field; custom: {"field id or name": value} merges
 DELETE /api/tasks/:id
 POST   /api/tasks/:id/subtasks          {title}
 PATCH  /api/subtasks/:id                {title?, done?, delete?}

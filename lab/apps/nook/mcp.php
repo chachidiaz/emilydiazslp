@@ -65,6 +65,8 @@ function mcp_tools(): array
         'assignee' => $person, 'due' => $date, 'platform' => ['type' => 'string'], 'est_hours' => ['type' => 'number'],
         'tags' => ['type' => 'array', 'items' => ['type' => 'string']], 'doc' => $doc,
         'list' => ['type' => 'string', 'description' => 'List name or id (moves the task when updating)'], 'space' => $space,
+        'custom' => ['type' => 'object', 'additionalProperties' => ['type' => ['string', 'number', 'boolean']],
+            'description' => 'Custom field values by field name, e.g. {"Price": 40}. list_fields shows the fields; an empty string clears one.'],
     ];
     return [
         ['name' => 'nook_overview', 'title' => 'Nook overview',
@@ -72,6 +74,9 @@ function mcp_tools(): array
             'inputSchema' => ['type' => 'object', 'properties' => new stdClass()], 'annotations' => $ro],
         ['name' => 'list_spaces', 'title' => 'Spaces and lists',
             'description' => 'The four spaces and the lists inside each, with ids. Tasks live in lists.',
+            'inputSchema' => ['type' => 'object', 'properties' => new stdClass()], 'annotations' => $ro],
+        ['name' => 'list_fields', 'title' => 'Custom fields',
+            'description' => 'The custom task fields (name, type, dropdown options) and any built-in fields Chachi or Emily renamed.',
             'inputSchema' => ['type' => 'object', 'properties' => new stdClass()], 'annotations' => $ro],
         ['name' => 'find_tasks', 'title' => 'Find tasks',
             'description' => 'List tasks. Defaults to open tasks (not done). Filter by status, assignee, space, list, priority, due window or text.',
@@ -137,11 +142,23 @@ function mcp_tools(): array
 
 function mcp_task_fields(PDO $db, array $a): array
 {
-    $o = array_intersect_key($a, array_flip(['title', 'description', 'status', 'priority', 'assignee', 'due', 'platform', 'est_hours', 'tags', 'list', 'space']));
+    $o = array_intersect_key($a, array_flip(['title', 'description', 'status', 'priority', 'assignee', 'due', 'platform', 'est_hours', 'tags', 'list', 'space', 'custom']));
     if (array_key_exists('doc', $a)) {
         $o['doc_id'] = ($a['doc'] ?? '') === '' ? null : nk_find_doc($db, $a['doc'])['id'];
     }
     return $o;
+}
+
+// A task with its custom values keyed by field name instead of id.
+function mcp_named(array $t, PDO $db): array
+{
+    $names = array_column(nk_fields($db), 'name', 'id');
+    $c = [];
+    foreach ((array) $t['custom'] as $k => $v) {
+        if (isset($names[$k])) $c[$names[$k]] = $v;
+    }
+    $t['custom'] = (object) $c;
+    return $t;
 }
 
 function mcp_doc_text(PDO $db, array $d): array
@@ -168,9 +185,11 @@ function mcp_call(PDO $db, string $name, array $a): array
             $tasks = nk_tasks($db, $f);
             return ['count' => count($tasks), 'tasks' => array_map(fn ($t) => array_diff_key($t, array_flip(['sort', 'cover', 'custom'])), array_slice($tasks, 0, 200))];
         })(),
-        'get_task' => nk_get_task($db, nk_find_task($db, $a['task'] ?? '')['id'], true),
-        'create_task' => ['task' => nk_create_task($db, mcp_task_fields($db, $a) + ['subtasks' => (array) ($a['subtasks'] ?? [])], $bot)],
-        'update_task' => ['task' => nk_update_task($db, nk_find_task($db, $a['task'] ?? '')['id'], mcp_task_fields($db, $a), $bot)],
+        'list_fields' => ['fields' => array_map(fn ($f) => array_diff_key($f, ['id' => 1]), nk_fields($db)),
+            'renamed' => array_map(fn ($k, $v) => ['field' => $k, 'default' => NK_BUILTIN_FIELDS[$k], 'shown_as' => $v], array_keys(nk_field_names($db)), nk_field_names($db))],
+        'get_task' => mcp_named(nk_get_task($db, nk_find_task($db, $a['task'] ?? '')['id'], true), $db),
+        'create_task' => ['task' => mcp_named(nk_create_task($db, mcp_task_fields($db, $a) + ['subtasks' => (array) ($a['subtasks'] ?? [])], $bot), $db)],
+        'update_task' => ['task' => mcp_named(nk_update_task($db, nk_find_task($db, $a['task'] ?? '')['id'], mcp_task_fields($db, $a), $bot), $db)],
         'complete_task' => (function () use ($db, $a, $bot) {
             $id = nk_find_task($db, $a['task'] ?? '')['id'];
             if (!empty($a['comment'])) nk_comment($db, $id, $a['comment'], $bot);
