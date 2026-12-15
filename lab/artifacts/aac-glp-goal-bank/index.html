@@ -101,6 +101,12 @@
 .checks li{display:grid;grid-template-columns:26px 1fr;gap:12px;align-items:start}
 .checks li::before{content:"\2713";width:26px;height:26px;border-radius:var(--r);background:var(--blush-100);color:var(--plum-700);font-weight:700;font-size:13px;display:grid;place-items:center;margin-top:3px}
 .training .btn{padding:16px 34px;font-size:17px}
+.sale-row,.training .sale:not(.price){display:flex;align-items:center;gap:10px;font-weight:600;font-size:var(--text-body-sm);color:var(--plum-700);margin-bottom:18px}
+.sale-badge{background:var(--rose-500);color:var(--white);font-weight:700;font-size:13px;letter-spacing:.04em;text-transform:uppercase;border-radius:var(--r);padding:6px 12px}
+.buy{display:flex;flex-wrap:wrap;align-items:center;gap:14px 22px}
+.price{font-size:var(--text-body-lg);color:var(--text-muted)}
+.price strong{font-size:28px;color:var(--plum-700);margin-right:4px}
+.sale[hidden]{display:none!important}
 
 /* list tab */
 .list-head{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:flex-end;gap:20px;margin-bottom:24px}
@@ -240,6 +246,7 @@
       <div class="training">
         <img src="glp-training-mockup.webp" width="1050" height="910" alt="An Introduction to AAC for Gestalt Language Processors training with Emily Diaz, shown on a monitor beside the AAC for GLPs Support Toolkit on a tablet">
         <div>
+          <span class="sale" data-sale-ends="2026-12-17T19:00:00-06:00"><span class="sale-badge">30% off</span> for a limited time</span>
           <span class="eyebrow">2-hour training</span>
           <span class="script">stop second-guessing</span>
           <h2>Intro to AAC for Gestalt Language Processors</h2>
@@ -249,7 +256,10 @@
             <li>How to customize LAMP, TouchChat, Proloquo2Go and TD Snap for GLPs</li>
             <li>The AAC for GLPs Support Toolkit, lifetime access and 2 ASHA PDHs</li>
           </ul>
-          <a class="btn btn-primary" href="https://lab.emilydiazslp.com/landing-pages/glp-workshop-stocking-stuffer/">get the training</a>
+          <div class="buy">
+            <a class="btn btn-primary" href="https://lab.emilydiazslp.com/landing-pages/glp-workshop-stocking-stuffer/">get the training</a>
+            <span class="price sale" data-sale-ends="2026-12-17T19:00:00-06:00"><strong>$47</strong> <s>$67</s></span>
+          </div>
         </div>
       </div>
     </section>
@@ -451,6 +461,12 @@
     });
   });
   document.getElementById("back").addEventListener("click", function(){ showTab(0, true); });
+
+  // ---- hide the sale price once it ends
+  document.querySelectorAll("[data-sale-ends]").forEach(function(el){
+    var end = Date.parse(el.dataset.saleEnds);
+    if(!isNaN(end) && Date.now() >= end) el.hidden = true;
+  });
 
   paintFilter(); paintAll();
   if(HASH.indexOf(location.hash) > 0) showTab(HASH.indexOf(location.hash));
