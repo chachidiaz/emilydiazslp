@@ -5,6 +5,8 @@
 
 declare(strict_types=1);
 
+require_once __DIR__ . '/dash.php';
+
 require_once __DIR__ . '/../../deadlines/lib/auth.php'; // shared lab login (one password for the lab)
 
 const NK_TZ = 'America/Chicago'; // New Braunfels, TX
@@ -105,6 +107,7 @@ function nk_add_col(PDO $db, string $table, string $col, string $def): void
 
 function nk_migrate(PDO $db): void
 {
+    nk_dash_migrate($db);
     $db->exec("CREATE TABLE IF NOT EXISTS projects (id TEXT PRIMARY KEY, space_id TEXT NOT NULL, folder_id TEXT NOT NULL DEFAULT '',
         name TEXT NOT NULL, sort INTEGER NOT NULL DEFAULT 0, default_view TEXT NOT NULL DEFAULT '', created_at TEXT NOT NULL)");
     $db->exec("CREATE TABLE IF NOT EXISTS files (id TEXT PRIMARY KEY, task_id TEXT NOT NULL, field_id TEXT NOT NULL, name TEXT NOT NULL,
@@ -2286,7 +2289,9 @@ function nk_boot(PDO $db): array
         'me' => nk_me(),
         'today' => nk_today(),
         'now' => (new DateTimeImmutable('now', nk_tz()))->format(DATE_ATOM),
-        'people' => array_values(NK_PEOPLE),
+        'people' => nk_people($db),
+        'dash' => nk_dash($db, nk_me()),
+        'link_icons' => NK_LINK_ICONS,
         'spaces' => nk_spaces($db),
         'lists' => nk_lists($db),
         'folders' => nk_folders($db),

@@ -30,6 +30,7 @@
   --sidebar-bg: linear-gradient(180deg, #74344F 0%, #662A45 48%, #56223A 100%);
   --sidebar-text: #FFFFFF;
   --sidebar-muted: #EBD3DD;
+  --sidebar-soft: #FBEDEF;
 
   /* stat card themes */
   --card-maroon: linear-gradient(160deg, #7A3554 0%, #662A45 60%, #56223A 100%);
@@ -52,4 +53,67 @@
   --card-line: #EBE3DE;
   --card-line-hover: #D6C9C2;
   --focus: 2px solid #2E1A28;
+
+  /* colors that hold still when the theme changes */
+  --on-accent: #FFFFFF;
+  --ink-fixed: #2E1A28;
+  --code-bg: #2E1A28;
+  --code-ink: #F8F1E9;
+
+  /* states */
+  --accent-text: #662A45;
+  --maroon-deep: #56223A;
+  --hover: #F1E6DA;
+  --wash: rgba(46,26,40,.03);
+  --danger: #8E2F45;
+  --danger-tint: #FBEDEF;
+  --ok: #4E6A3C;
+  --sage-ink: #4E4F45;
+  --placeholder: #B7A9B1;
+  --scrim: rgba(46,26,40,.35);
+
+  /* sticky notes keep their paper colors in both themes */
+  --note-butter: #FDE7BE;
+  --note-coral: #FBD3C5;
+  --note-sage: #DCDED2;
+  --note-mauve: #EFD3DA;
+  --note-tan: #F0D2B6;
+  --note-neutral: #F8F1E9;
+  color-scheme: light;
+}
+
+/* Dark mode: the same palette on a deep plum-brown. Turned on from the sidebar, remembered per browser. */
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --maroon: #8A3D5F;
+  --mauve: #C47C8D;
+  --sage: #A3A497;
+  --coral-tint: #4B2B22;
+  --butter-tint: #46371D;
+  --sage-tint: #32342C;
+  --mauve-tint: #46262F;
+  --ink: #F4EAEF;
+  --muted: #B8A6B0;
+  --beige-text: #C2B4A2;
+  --beige-line: #6E6257;
+  --line: #3B2E36;
+  --neutral: #2A2026;
+  --cream: #241A20;
+  --white: #1B1318;
+  --sidebar-bg: linear-gradient(180deg, #3E1E2E 0%, #331826 48%, #29131F 100%);
+  --card-bg: #221920;
+  --card-line: #382B33;
+  --card-line-hover: #4D3D46;
+  --focus: 2px solid #F4EAEF;
+  --code-bg: #120C10;
+  --accent-text: #EBA3BC;
+  --maroon-deep: #73304F;
+  --hover: #352830;
+  --wash: rgba(255,255,255,.04);
+  --danger: #F08C9F;
+  --danger-tint: #45202A;
+  --ok: #A9CC93;
+  --sage-ink: #D5D6CB;
+  --placeholder: #7C6B75;
+  --scrim: rgba(0,0,0,.6);
 }

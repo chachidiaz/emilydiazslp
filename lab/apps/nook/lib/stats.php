@@ -266,23 +266,42 @@ function nk_stats(PDO $db, string $range, bool $fresh = false): array
 
 function nk_weather(PDO $db): array
 {
-    $cached = json_decode(nk_setting($db, 'weather_cache', 'null') ?? 'null', true);
+    $cached = json_decode(nk_setting($db, 'weather_cache2', 'null') ?? 'null', true);
     if ($cached && ($cached['at'] ?? 0) > time() - 1800) {
         return $cached['data'];
     }
     try {
         $res = nk_http('https://api.open-meteo.com/v1/forecast?' . http_build_query([
-            'latitude' => NK_WEATHER['lat'], 'longitude' => NK_WEATHER['lon'], 'current' => 'temperature_2m,weather_code',
+            'latitude' => NK_WEATHER['lat'], 'longitude' => NK_WEATHER['lon'], 'current' => 'temperature_2m,apparent_temperature,relative_humidity_2m,weather_code,is_day',
             'daily' => 'temperature_2m_max,temperature_2m_min', 'temperature_unit' => 'fahrenheit', 'timezone' => NK_TZ, 'forecast_days' => 1,
         ]), [], 8);
-        $data = ['place' => NK_WEATHER['place'], 'temp' => (int) round($res['current']['temperature_2m'] ?? 0),
-            'sky' => nk_sky((int) ($res['current']['weather_code'] ?? 0)),
+        $temp = (int) round($res['current']['temperature_2m'] ?? 0);
+        $code = (int) ($res['current']['weather_code'] ?? 0);
+        $hum = (int) round($res['current']['relative_humidity_2m'] ?? 0);
+        $kind = nk_weather_kind($code, $temp, $hum);
+        $data = ['place' => NK_WEATHER['place'], 'temp' => $temp, 'sky' => nk_sky($code), 'kind' => $kind, 'label' => NK_WEATHER_KINDS[$kind],
+            'feels' => (int) round($res['current']['apparent_temperature'] ?? $temp), 'humidity' => $hum, 'day' => (int) ($res['current']['is_day'] ?? 1) === 1,
             'high' => (int) round($res['daily']['temperature_2m_max'][0] ?? 0), 'low' => (int) round($res['daily']['temperature_2m_min'][0] ?? 0)];
     } catch (Throwable) {
         return $cached['data'] ?? ['place' => NK_WEATHER['place'], 'error' => "Weather isn't available right now."];
     }
-    nk_set_setting($db, 'weather_cache', json_encode(['at' => time(), 'data' => $data]));
+    nk_set_setting($db, 'weather_cache2', json_encode(['at' => time(), 'data' => $data]));
     return $data;
+}
+
+// The picture and words for the weather right now (temperatures in °F).
+const NK_WEATHER_KINDS = ['sunny' => 'Sunny', 'hot_sunny' => 'Hot and sunny', 'cold_sunny' => 'Cold and sunny', 'overcast' => 'Overcast',
+    'cold_overcast' => 'Cold and overcast', 'humid' => 'Humid', 'raining' => 'Raining', 'storm' => 'Stormy', 'snow' => 'Snowing', 'cold' => 'Cold'];
+function nk_weather_kind(int $code, int $temp, int $humidity): string
+{
+    if ($code >= 95) return 'storm';
+    if (($code >= 71 && $code <= 77) || $code === 85 || $code === 86) return 'snow';
+    if ($code >= 51 && $code <= 82) return 'raining';
+    if ($code >= 3) return $temp < 50 ? 'cold_overcast' : 'overcast';
+    if ($temp >= 90) return 'hot_sunny';
+    if ($temp < 50) return 'cold_sunny';
+    if ($humidity >= 75 && $temp >= 75) return 'humid';
+    return 'sunny';
 }
 
 function nk_sky(int $code): string
