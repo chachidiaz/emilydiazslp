@@ -1247,7 +1247,7 @@ const DASH_TYPES = [
   ['notes', 'Quick note', 'note', 'A sticky note that saves as you type.'],
   ['quicklink', 'App or link', 'link', 'A big button to one of your apps or a website.'],
   ['bigdate', 'Large date', 'clock', 'The day, date and time, nice and big.'],
-  ['weather', 'Weather', 'sun', 'Today in New Braunfels, with a photo of the sky.'],
+  ['weather', 'Weather', 'sun', 'Today in New Braunfels, with a watercolor of the sky.'],
 ];
 const DASH_NAME = Object.fromEntries(DASH_TYPES.map((t) => [t[0], t[1]]));
 const DASH_SIZES = [[1, 1, 'Small'], [2, 1, 'Wide'], [1, 2, 'Tall'], [2, 2, 'Large'], [3, 1, 'Extra wide'], [3, 2, 'Extra large'], [4, 1, 'Full width'], [4, 2, 'Full width, tall']];

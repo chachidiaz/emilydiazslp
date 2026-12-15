@@ -19,7 +19,7 @@ App: `/apps/nook/` · MCP: `/apps/nook/mcp` · API: `/apps/nook/api/…` (fallba
   week or month; read-only, the address stays on the server and is cached for 10 minutes), **quick note**
   (a sticky note in six colors, saved to the database as you type), **app or link** (big icon or your own
   picture, to a lab app or any site), **large date** (weekday, date, time) and **weather** (condition icon,
-  temperature, high and low; shows `img/weather/<kind>.jpg` behind it when that photo exists, kinds: sunny,
+  temperature, high and low; shows `img/weather/<kind>.jpg` behind it, a watercolor painting per kind; kinds: sunny,
   hot_sunny, cold_sunny, overcast, cold_overcast, humid, raining, storm, snow, cold).
 - **Profile photo and dark mode**: click your name at the bottom of the sidebar to upload or remove a
   profile photo (it replaces your initial everywhere) or switch person. The moon button next to it turns
