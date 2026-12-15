@@ -19,8 +19,8 @@
 //   POST   /api/tasks/:id/subtasks          {title}
 //   PATCH  /api/subtasks/:id                {title?, done?, delete?}
 //   POST   /api/tasks/:id/comments          {text}
-//   GET    /api/docs · POST /api/docs       {title, space?, text? | blocks?}
-//   GET    /api/docs/:id · PATCH /api/docs/:id {title?, text? | blocks? | append_text?} · DELETE /api/docs/:id
+//   GET    /api/docs · POST /api/docs       {title, space?, folder_id?, project_id?, list_id?, text? | blocks?}
+//   GET    /api/docs/:id · PATCH /api/docs/:id {title?, text? | blocks? | append_text?, space_id?, folder_id?, project_id?} · DELETE /api/docs/:id
 //   GET    /api/fields                      custom fields [{id, name, type, options}] and renamed labels
 //   GET    /api/views · POST /api/views     {id?, name?, filters?, pinned?, delete?, scope?, private?}
 //   GET    /api/files/:id                   download a file from a "File upload" field

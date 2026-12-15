@@ -113,6 +113,7 @@ function nk_migrate(PDO $db): void
     nk_add_col($db, 'views', 'owner', "TEXT NOT NULL DEFAULT ''");
     nk_add_col($db, 'folders', 'board', "TEXT NOT NULL DEFAULT ''");
     nk_add_col($db, 'docs', 'list_id', "TEXT NOT NULL DEFAULT ''");
+    nk_add_col($db, 'docs', 'project_id', "TEXT NOT NULL DEFAULT ''");
     nk_add_col($db, 'files', 'list_id', "TEXT NOT NULL DEFAULT ''");
     $hadLayouts = in_array('fields', array_column($db->query('PRAGMA table_info(lists)')->fetchAll(), 'name'), true);
     nk_add_col($db, 'lists', 'fields', "TEXT NOT NULL DEFAULT ''");
@@ -488,10 +489,11 @@ function nk_update_project(PDO $db, string $id, array $b): array
     return nk_get_project($db, $id);
 }
 
-// Deleting a project keeps its lists: they move up to where the project was.
+// Deleting a project keeps its lists and docs: they move up to where the project was.
 function nk_delete_project(PDO $db, string $id): void
 {
-    nk_get_project($db, $id);
+    $p = nk_get_project($db, $id);
+    $db->prepare("UPDATE docs SET project_id = '', folder_id = ? WHERE project_id = ?")->execute([$p['folder_id'] ?? '', $id]);
     $db->prepare("UPDATE lists SET project_id = '', updated_at = ? WHERE project_id = ?")->execute([nk_now(), $id]);
     $db->prepare('DELETE FROM projects WHERE id = ?')->execute([$id]);
 }
@@ -1663,7 +1665,7 @@ function nk_blocks_to_text(array $blocks): string
 
 function nk_doc_out(array $r, bool $full = false): array
 {
-    $d = ['id' => $r['id'], 'space_id' => $r['space_id'], 'folder_id' => $r['folder_id'] ?? '', 'list_id' => $r['list_id'] ?? '', 'title' => $r['title'], 'sort' => (int) $r['sort'],
+    $d = ['id' => $r['id'], 'space_id' => $r['space_id'], 'folder_id' => $r['folder_id'] ?? '', 'list_id' => $r['list_id'] ?? '', 'project_id' => $r['project_id'] ?? '', 'title' => $r['title'], 'sort' => (int) $r['sort'],
         'created_by' => $r['created_by'], 'created_at' => $r['created_at'], 'updated_by' => $r['updated_by'], 'updated_at' => $r['updated_at']];
     if ($full) {
         $d['blocks'] = json_decode($r['blocks'], true) ?: [];
@@ -1715,14 +1717,16 @@ function nk_create_doc(PDO $db, array $b, string $by): array
     $space = ($b['space_id'] ?? $b['space'] ?? '');
     $folderId = (string) ($b['folder_id'] ?? '');
     $listId = (string) ($b['list_id'] ?? $b['client'] ?? '');
-    if ($listId !== '') { $listId = nk_find_list($db, $listId)['id']; $folderId = ''; }
-    $spaceId = $listId !== '' ? nk_get_list($db, $listId)['space_id'] : ($folderId !== '' ? nk_get_folder($db, $folderId)['space_id']
-        : (($space === '' || $space === 'wiki' || stripos((string) $space, 'wiki') !== false) ? null : nk_find_space($db, $space)['id']));
+    $projectId = (string) ($b['project_id'] ?? $b['project'] ?? '');
+    if ($listId !== '') { $listId = nk_find_list($db, $listId)['id']; $folderId = ''; $projectId = ''; }
+    if ($projectId !== '') { $pr = nk_find_project($db, $projectId); $projectId = $pr['id']; $folderId = ''; }
+    $spaceId = $listId !== '' ? nk_get_list($db, $listId)['space_id'] : ($projectId !== '' ? $pr['space_id'] : ($folderId !== '' ? nk_get_folder($db, $folderId)['space_id']
+        : (($space === '' || $space === 'wiki' || stripos((string) $space, 'wiki') !== false) ? null : nk_find_space($db, $space)['id'])));
     $blocks = isset($b['blocks']) ? nk_clean_blocks($b['blocks']) : nk_text_to_blocks((string) ($b['text'] ?? ''));
     $now = nk_now();
     $id = nk_uid();
-    $db->prepare('INSERT INTO docs (id, space_id, folder_id, list_id, title, blocks, sort, created_by, created_at, updated_by, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
-        ->execute([$id, $spaceId, $folderId, $listId, nk_text($b['title'] ?? 'Untitled', 160, 'title') ?: 'Untitled', json_encode($blocks, JSON_UNESCAPED_UNICODE),
+    $db->prepare('INSERT INTO docs (id, space_id, folder_id, list_id, project_id, title, blocks, sort, created_by, created_at, updated_by, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
+        ->execute([$id, $spaceId, $folderId, $listId, $projectId, nk_text($b['title'] ?? 'Untitled', 160, 'title') ?: 'Untitled', json_encode($blocks, JSON_UNESCAPED_UNICODE),
             (int) $db->query('SELECT COALESCE(MAX(sort),0)+1 FROM docs')->fetchColumn(), $by, $now, $by, $now]);
     nk_add_activity($db, $by, 'event', 'created this doc', null, $id);
     return nk_get_doc($db, $id, true);
@@ -1738,13 +1742,21 @@ function nk_update_doc(PDO $db, string $id, array $b, string $by): array
         $sets['title'] = nk_text($b['title'], 160, 'title') ?: 'Untitled';
         if ($sets['title'] !== $d['title']) $what[] = 'renamed this doc';
     }
-    if (array_key_exists('folder_id', $b) && (string) $b['folder_id'] !== '') {
+    $pref = (string) ($b['project_id'] ?? $b['project'] ?? '');
+    if ($pref !== '') {
+        $pr = nk_find_project($db, $pref);
+        $sets['project_id'] = $pr['id'];
+        $sets['space_id'] = $pr['space_id'];
+        $sets['folder_id'] = '';
+    } elseif (array_key_exists('folder_id', $b) && (string) $b['folder_id'] !== '') {
         $sets['folder_id'] = (string) $b['folder_id'];
         $sets['space_id'] = nk_get_folder($db, $sets['folder_id'])['space_id'];
+        $sets['project_id'] = '';
     } elseif (array_key_exists('space_id', $b) || array_key_exists('folder_id', $b)) {
         $s = (string) ($b['space_id'] ?? $d['space_id'] ?? '');
         $sets['space_id'] = ($s === '' || $s === 'wiki') ? null : nk_find_space($db, $s)['id'];
         $sets['folder_id'] = '';
+        $sets['project_id'] = '';
     }
     $blocks = null;
     if (array_key_exists('blocks', $b)) $blocks = nk_clean_blocks($b['blocks']);

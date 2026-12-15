@@ -805,3 +805,4 @@ fieldset.pick legend small { font-weight: 500; color: var(--muted); }
 .sb-resize:hover::after, .sb-resize:focus-visible::after, .sb-resizing .sb-resize::after { opacity: 1; }
 .sb-resize:focus-visible { outline: none; }
 .sb-resizing, .sb-resizing * { cursor: col-resize !important; user-select: none !important; }
+.crumb-ic { display: inline-flex; align-items: center; gap: 4px; vertical-align: bottom; }

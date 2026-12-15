@@ -4,7 +4,7 @@ Tasks, docs and a morning briefing for Chachi and Emily, with Nook Bot connected
 Spaces (it starts with Marketing Hub, Client Hub, Business Operations and Apps & Website; add as many
 as you like, each with its own icon and color). Four levels, as many of each as you like: spaces hold folders,
 folders hold projects, projects hold lists. Projects can also sit straight in a space, and lists in a folder or a space.
-Docs can live in a folder.
+Docs can live in a folder or a project (a project's + or New button, or "Move to" in a doc's … menu).
 
 App: `/apps/nook/` · MCP: `/apps/nook/mcp` · API: `/apps/nook/api/…` (fallback: `api.php?route=…`)
 
@@ -90,7 +90,7 @@ that name. Anything done with the API key shows up as **Nook Bot**.
 
 MCP tools: `nook_overview`, `list_spaces` (client boards show each branch's stages and fields, and each client's branch, stage and values), `list_fields`, `find_tasks`, `get_task`, `create_task`, `update_task`,
 `complete_task`, `comment_on_task`, `add_subtask`, `check_subtask`, `delete_task`, `list_docs`,
-`read_doc`, `create_doc`, `edit_doc`, `create_project`, `create_list` (`project` to put it in one; on a client board: a client, with `branch`, `stage` and `fields`), `update_client` (`branch` moves it), `create_branch` (`copy_from` copies another branch's stages and fields). `create_task` and `update_task` take
+`read_doc`, `create_doc` (`project` puts it inside one), `edit_doc`, `create_project`, `create_list` (`project` to put it in one; on a client board: a client, with `branch`, `stage` and `fields`), `update_client` (`branch` moves it), `create_branch` (`copy_from` copies another branch's stages and fields). `create_task` and `update_task` take
 `custom: {"Field name": value}` (labels take a list); only the fields sent change. `list_spaces` shows
 folders, projects and each list's fields.
 
@@ -124,8 +124,8 @@ PUT    /api/field-templates             [{id?, name, fields}] (screens only)
 POST   /api/tasks/:id/subtasks          {title}
 PATCH  /api/subtasks/:id                {title?, done?, delete?}
 POST   /api/tasks/:id/comments          {text}
-GET    /api/docs · POST /api/docs       {title, space?, folder_id?, list_id? (a client's doc), text? | blocks?}
-GET    /api/docs/:id · PATCH /api/docs/:id {title?, text? | blocks? | append_text?} · DELETE /api/docs/:id
+GET    /api/docs · POST /api/docs       {title, space?, folder_id?, project_id? (inside a project), list_id? (a client's doc), text? | blocks?}
+GET    /api/docs/:id · PATCH /api/docs/:id {title?, text? | blocks? | append_text?, space_id?, folder_id?, project_id?} · DELETE /api/docs/:id
 GET    /api/views · POST /api/views     {id?, name?, filters?, pinned?, scope?, private?, delete?}
 GET    /api/home?range=7|30|mtd         stats cards, weather, quote
 GET    /api/notifications

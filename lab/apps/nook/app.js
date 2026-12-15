@@ -609,12 +609,15 @@ const inProject = (l) => !!(l.project_id && project(l.project_id));
 const projectsOfFolder = (f) => S.projects.filter((p) => p.folder_id === f.id);
 const listsOfFolder = (f) => S.lists.filter((l) => l.space_id === f.space_id && l.folder === f.name && !inProject(l));
 const listsOfProject = (p) => S.lists.filter((l) => l.project_id === p.id);
-const docsOfFolder = (f) => S.docs.filter((d) => d.folder_id === f.id);
+const inProj = (d) => !!(d.project_id && project(d.project_id));
+const docsOfFolder = (f) => S.docs.filter((d) => d.folder_id === f.id && !inProj(d));
+const docsOfProject = (p) => S.docs.filter((d) => d.project_id === p.id);
 const rootProjects = (sid) => S.projects.filter((p) => p.space_id === sid && !(p.folder_id && folder(p.folder_id)));
 const rootLists = (sid) => S.lists.filter((l) => l.space_id === sid && !l.folder && !inProject(l));
-const rootDocs = (sid) => S.docs.filter((d) => d.space_id === sid && !(d.folder_id && folder(d.folder_id)));
+const rootDocs = (sid) => S.docs.filter((d) => d.space_id === sid && !d.list_id && !inProj(d) && !(d.folder_id && folder(d.folder_id)));
 const tasksOfFolder = (f) => S.tasks.filter((t) => { const l = list(t.list_id); return l && l.space_id === f.space_id && l.folder === f.name; });
 const tasksOfProject = (p) => S.tasks.filter((t) => list(t.list_id)?.project_id === p.id);
+const sbDocLink = (d) => sbLink(`#/docs/${esc(d.id)}`, d.title, docRouteId() === d.id, 'doc');
 const sbLink = (href, name, on, ic) => `<a class="sb-sub${ic ? ' sb-ico' : ''}" href="${href}" ${on ? 'aria-current="page"' : ''}>${ic ? icon(ic, 15, 2.1) : ''}<span>${esc(name)}</span></a>`;
 const sbListLink = (l) => sbLink(`#/list/${esc(l.id)}`, l.name, S.route.name === 'list' && S.route.id === l.id);
 function sbTools(add, more, label) {
@@ -638,10 +641,10 @@ function sbNode(kind, x, inner, branch = false) {
   return `<div class="sb-row sb-folder${kind === 'project' ? ' sb-proj' : ''}">
       <button type="button" class="sb-ic" data-a="sb-toggle" data-id="${esc(key)}" aria-expanded="${open}" aria-label="${open ? 'Hide' : 'Show'} what’s in ${esc(x.name)}">${icon(ic, 16, 2)}</button>
       <a class="sb-fname" href="#/${kind}/${esc(x.id)}" ${on ? 'aria-current="page"' : ''}>${esc(x.name)}</a>
-      ${sbTools([kind + '-add', `data-id="${esc(x.id)}"`, kind === 'folder' ? 'Add to ' + x.name : 'Add a list to ' + x.name], [kind + '-more', `data-id="${esc(x.id)}"`], x.name)}</div>
+      ${sbTools([kind + '-add', `data-id="${esc(x.id)}"`, 'Add to ' + x.name], [kind + '-more', `data-id="${esc(x.id)}"`], x.name)}</div>
     ${open ? `<div class="sb-in">${inner || '<span class="sb-none">Empty</span>'}</div>` : ''}`;
 }
-function sbProject(p) { return sbNode('project', p, listsOfProject(p).map(sbListLink).join('')); }
+function sbProject(p) { return sbNode('project', p, listsOfProject(p).map(sbListLink).join('') + docsOfProject(p).map(sbDocLink).join('')); }
 // One space in the sidebar: its link, hover tools (+ and …), and when open its folders, projects, lists and folder docs.
 function sbSpace(s, current) {
   const open = S.ui.sbOpen[s.id] ?? current;
@@ -1486,9 +1489,9 @@ function screenFolder(r) {
   else if (view === 'gallery') body = cardsOr(ps.map(projectCard).join('') + ls.map(listCard).join('') + ds.map(docCard).join(''), 'Nothing in this folder yet. Use New to add a project, list or doc.');
   else {
     body = `${ps.map((p) => `<div class="folder-row"><h2 class="folder-h"><a href="#/project/${esc(p.id)}">${icon('layers', 16)}${esc(p.name)}</a></h2>
-      <button type="button" class="btn ghost small" data-a="project-add" data-id="${esc(p.id)}">${icon('plus', 14)} Add list</button>
+      <button type="button" class="btn ghost small" data-a="project-add" data-id="${esc(p.id)}" aria-haspopup="menu">${icon('plus', 14)} Add</button>
       <button type="button" class="ib" data-a="project-more" data-id="${esc(p.id)}" aria-label="${esc(p.name)} options" data-tip="Project options">${icon('more', 18)}</button></div>
-      ${cardsOr(listsOfProject(p).map(listCard).join(''), 'No lists in this project yet.')}`).join('')}
+      ${cardsOr(listsOfProject(p).map(listCard).join('') + docsOfProject(p).map(docCard).join(''), 'No lists in this project yet.')}`).join('')}
     ${ls.length ? `<h2 class="folder-h">Lists</h2><div class="cards">${ls.map(listCard).join('')}</div>` : ''}
     ${!ps.length && !ls.length ? '<p class="empty">No projects or lists here yet. Use New to add one.</p>' : ''}
     <h2 class="folder-h">Docs</h2>${docChips(ds, `data-folder="${esc(f.id)}"`)}`;
@@ -1501,15 +1504,16 @@ function screenProject(r) {
   if (!p) return { main: '<p class="empty">That project doesn’t exist any more. <a href="#/home">Go home</a></p>', panel: null };
   const s = space(p.space_id), f = p.folder_id && folder(p.folder_id);
   const view = pick3(r.view, p.default_view);
-  const ls = listsOfProject(p), tasks = tasksOfProject(p);
+  const ls = listsOfProject(p), ds = docsOfProject(p), tasks = tasksOfProject(p);
   let body;
   if (view === 'kanban') body = kanbanOf(tasks);
-  else if (view === 'gallery') body = cardsOr(ls.map(listCard).join(''), 'No lists in this project yet.');
+  else if (view === 'gallery') body = cardsOr(ls.map(listCard).join('') + ds.map(docCard).join(''), 'No lists or docs in this project yet. Use New to add one.');
   else {
     body = `${cardsOr(ls.map(listCard).join(''), 'No lists in this project yet. Use New to add one.')}
+      <h2 class="folder-h">Docs</h2>${docChips(ds, `data-project="${esc(p.id)}"`)}
       ${tasks.length ? `<h2 class="folder-h">Tasks</h2>${rowsOpen(DEF_COLS)}${rowHead(DEF_COLS)}${ls.map((l) => { const ts = sortTasks(tasks.filter((t) => t.list_id === l.id && t.status !== 'done'), S.ui.sort); return ts.length ? groupHead({ name: l.name, cls: 'c-' + cn(s?.color), tasks: ts }) + ts.map((t) => rowHtml(t, { path: false, cols: DEF_COLS })).join('') : ''; }).join('')}</div>` : ''}`;
   }
-  const sub = `<a href="#/space/${esc(s?.id)}">${esc(s?.name)}</a>${f ? ` › <a href="#/folder/${esc(f.id)}">${esc(f.name)}</a>` : ''} · ${ls.length} list${ls.length === 1 ? '' : 's'}`;
+  const sub = `<a href="#/space/${esc(s?.id)}">${esc(s?.name)}</a>${f ? ` › <a href="#/folder/${esc(f.id)}">${esc(f.name)}</a>` : ''} · ${ls.length} list${ls.length === 1 ? '' : 's'} · ${ds.length} doc${ds.length === 1 ? '' : 's'}`;
   return { main: placeHeader(p.name, sub, 'project', p, view) + body, panel: comingPanel(tasks.filter((t) => t.status !== 'done')), title: p.name };
 }
 // Where a new list (or a moved one) can go in a space: the space itself, a folder, or a project.
@@ -2330,7 +2334,7 @@ function screenDocs(r, panelOnly) {
   const D = S.docFull[id];
   if (!D && !panelOnly) loadDoc(id);
   const fkey = D ? (D.space_id && space(D.space_id) ? D.space_id : 'wiki') : (doc(id) ? docFolderOf(doc(id)) : 'wiki');
-  const meta = D ? `<div class="doc-meta"><span class="crumbs"><a href="#/docs">Docs</a> › <a href="#/docs/f/${esc(fkey)}">${esc(docFolder(fkey)?.name)}</a></span> · last edited by ${esc(firstName(D.updated_by) || 'someone')}, ${esc(ago(D.updated_at))} <span id="docsave" class="muted" aria-live="polite"></span><span style="margin-left:auto"></span>${favBtn('doc', D.id)}<button type="button" class="ib" data-a="doc-more" aria-label="Doc options" data-tip="Doc options">${icon('more', 18)}</button></div>` : '';
+  const meta = D ? `<div class="doc-meta"><span class="crumbs"><a href="#/docs">Docs</a> › <a href="#/docs/f/${esc(fkey)}">${esc(docFolder(fkey)?.name)}</a>${D.project_id && project(D.project_id) ? ` › <a class="crumb-ic" href="#/project/${esc(D.project_id)}">${icon('layers', 14)}${esc(project(D.project_id).name)}</a>` : ''}</span> · last edited by ${esc(firstName(D.updated_by) || 'someone')}, ${esc(ago(D.updated_at))} <span id="docsave" class="muted" aria-live="polite"></span><span style="margin-left:auto"></span>${favBtn('doc', D.id)}<button type="button" class="ib" data-a="doc-more" aria-label="Doc options" data-tip="Doc options">${icon('more', 18)}</button></div>` : '';
   const main = !doc(id) && !D ? '<p class="empty">That doc was deleted. <a href="#/docs">See all docs</a></p>'
     : !D ? '<p class="muted doc">Opening the doc…</p>'
     : `<article class="doc solo">${meta}
@@ -2365,7 +2369,7 @@ actions['doc-search'] = () => { S.docSearch = !S.docSearch; if (!S.docSearch) S.
 actions['new-doc'] = async (el) => {
   const sp = el.dataset.space ?? (curDoc()?.space_id || '');
   try {
-    const { doc: d } = await api('POST', 'docs', { title: 'Untitled', space: sp || '', ...(el.dataset.folder ? { folder_id: el.dataset.folder } : {}), ...(el.dataset.client ? { list_id: el.dataset.client } : {}), blocks: [{ type: 'text', text: '' }] });
+    const { doc: d } = await api('POST', 'docs', { title: 'Untitled', space: sp || '', ...(el.dataset.folder ? { folder_id: el.dataset.folder } : {}), ...(el.dataset.client ? { list_id: el.dataset.client } : {}), ...(el.dataset.project ? { project_id: el.dataset.project } : {}), blocks: [{ type: 'text', text: '' }] });
     S.docs.push({ ...d, blocks: undefined });
     S.docFull[d.id] = d;
     S.focusDocTitle = true;
@@ -2374,8 +2378,9 @@ actions['new-doc'] = async (el) => {
 };
 actions['doc-more'] = (el) => {
   const D = curDoc();
-  openMenu(el, [{ header: 'Move to' }, { label: 'Team wiki', value: 'wiki', checked: !D.space_id }, ...S.spaces.flatMap((s) => [{ label: s.name, value: s.id, checked: D.space_id === s.id && !D.folder_id },
-    ...S.folders.filter((f) => f.space_id === s.id).map((f) => ({ label: s.name + ' › ' + f.name, value: 'f:' + f.id, checked: D.folder_id === f.id, icon: icon('folder', 16) }))]), { sep: true }, { label: 'Delete doc', value: '@delete', danger: true }], async (v) => {
+  openMenu(el, [{ header: 'Move to' }, { label: 'Team wiki', value: 'wiki', checked: !D.space_id }, ...S.spaces.flatMap((s) => [{ label: s.name, value: s.id, checked: D.space_id === s.id && !D.folder_id && !D.project_id },
+    ...S.folders.filter((f) => f.space_id === s.id).map((f) => ({ label: s.name + ' › ' + f.name, value: 'f:' + f.id, checked: D.folder_id === f.id && !D.project_id, icon: icon('folder', 16) })),
+    ...S.projects.filter((p) => p.space_id === s.id).map((p) => ({ label: s.name + ' › ' + (p.folder_id && folder(p.folder_id) ? folder(p.folder_id).name + ' › ' : '') + p.name, value: 'p:' + p.id, checked: D.project_id === p.id, icon: icon('layers', 16) }))]), { sep: true }, { label: 'Delete doc', value: '@delete', danger: true }], async (v) => {
     try {
       if (v === '@delete') {
         if (!await confirmBox('Delete “' + D.title + '”?', 'Tasks and lists linked to it stay, just without the link. This can’t be undone.')) return;
@@ -2384,8 +2389,9 @@ actions['doc-more'] = (el) => {
         S.tasks.forEach((t) => { if (t.doc_id === D.id) t.doc_id = null; });
         return go('#/docs/f/' + (D.space_id && space(D.space_id) ? D.space_id : 'wiki'));
       }
-      const { doc: n } = await api('PATCH', 'docs/' + D.id, v.startsWith('f:') ? { folder_id: v.slice(2) } : { space_id: v === 'wiki' ? '' : v, folder_id: '' });
-      D.space_id = n.space_id; D.folder_id = n.folder_id; Object.assign(doc(D.id), { space_id: n.space_id, folder_id: n.folder_id }); render();
+      const { doc: n } = await api('PATCH', 'docs/' + D.id, v.startsWith('p:') ? { project_id: v.slice(2) } : v.startsWith('f:') ? { folder_id: v.slice(2) } : { space_id: v === 'wiki' ? '' : v, folder_id: '' });
+      const at = { space_id: n.space_id, folder_id: n.folder_id, project_id: n.project_id };
+      Object.assign(D, at); Object.assign(doc(D.id), at); render();
     } catch (e) { fail(e); }
   });
 };
@@ -2898,7 +2904,12 @@ actions['folder-add'] = (el) => {
     if (v === 'doc') { const b = document.createElement('button'); b.dataset.space = f.space_id; b.dataset.folder = f.id; actions['new-doc'](b); }
   });
 };
-actions['project-add'] = (el) => { const p = project(el.dataset.id); if (p) newListDialog(p.space_id, '', p.id); };
+const newProjectDoc = (p) => { const b = document.createElement('button'); b.dataset.space = p.space_id; b.dataset.project = p.id; actions['new-doc'](b); };
+actions['project-add'] = (el) => {
+  const p = project(el.dataset.id);
+  if (!p) return;
+  openMenu(el, [{ label: 'New list', value: 'list', icon: icon('list', 18) }, { label: 'New doc', value: 'doc', icon: icon('doc', 18) }], (v) => (v === 'list' ? newListDialog(p.space_id, '', p.id) : newProjectDoc(p)));
+};
 async function newProject(spaceId, folderId) {
   const name = await ask('New project', 'Project name', '', { placeholder: 'e.g. Spring launch', okLabel: 'Make project', note: 'A project groups lists. You can add lists to it next.' });
   if (!name) return;
@@ -2924,18 +2935,19 @@ function defaultViewMenu(anchor, path, x) {
 actions['project-more'] = (el) => {
   const p = project(el.dataset.id);
   if (!p) return;
-  openMenu(el, [{ label: 'New list in this project', value: 'list' }, { label: 'Rename project', value: 'rename' }, { label: 'Move to a folder', value: 'move' },
+  openMenu(el, [{ label: 'New list in this project', value: 'list' }, { label: 'New doc in this project', value: 'doc' }, { sep: true }, { label: 'Rename project', value: 'rename' }, { label: 'Move to a folder', value: 'move' },
     { label: 'Default view', value: 'dview', hint: VIEW_NAME[p.default_view || 'list'] }, { label: isFav('project', p.id) ? 'Remove from favorites' : 'Add to favorites', value: 'fav' }, { sep: true },
     { label: 'Delete project', value: 'delete', danger: true }], async (a) => {
     try {
       if (a === 'list') newListDialog(p.space_id, '', p.id);
+      if (a === 'doc') newProjectDoc(p);
       if (a === 'fav') toggleFav('project', p.id);
       if (a === 'dview') defaultViewMenu(el, 'projects', p);
       if (a === 'rename') { const n = await ask('Rename project', 'Project name', p.name); if (n && n !== p.name) { const { project: x } = await api('PATCH', 'projects/' + p.id, { name: n }); Object.assign(p, x); render(); } }
       if (a === 'move') openMenu(el, [{ label: 'No folder', value: '', checked: !p.folder_id }, ...S.folders.filter((f) => f.space_id === p.space_id).map((f) => ({ label: f.name, value: f.id, checked: p.folder_id === f.id, icon: icon('folder', 16) }))], async (fid) => {
         try { await api('PATCH', 'projects/' + p.id, { folder_id: fid, space_id: p.space_id }); await reload(); } catch (e) { fail(e); }
       });
-      if (a === 'delete' && await confirmBox('Delete the project “' + p.name + '”?', 'Its lists and tasks stay, moved up to ' + (p.folder_id && folder(p.folder_id) ? folder(p.folder_id).name : space(p.space_id)?.name || 'the space') + '.', 'Delete project')) {
+      if (a === 'delete' && await confirmBox('Delete the project “' + p.name + '”?', 'Its lists, docs and tasks stay, moved up to ' + (p.folder_id && folder(p.folder_id) ? folder(p.folder_id).name : space(p.space_id)?.name || 'the space') + '.', 'Delete project')) {
         await api('DELETE', 'projects/' + p.id);
         if (S.route.name === 'project' && S.route.id === p.id) location.hash = p.folder_id && folder(p.folder_id) ? '#/folder/' + p.folder_id : '#/space/' + p.space_id;
         await reload(); toast('Project deleted');
