@@ -65,18 +65,18 @@ function mcp_tools(): array
         'assignee' => $person, 'due' => $date, 'platform' => ['type' => 'string'], 'est_hours' => ['type' => 'number'],
         'tags' => ['type' => 'array', 'items' => ['type' => 'string']], 'doc' => $doc,
         'list' => ['type' => 'string', 'description' => 'List name or id (moves the task when updating)'], 'space' => $space,
-        'custom' => ['type' => 'object', 'additionalProperties' => ['type' => ['string', 'number', 'boolean']],
-            'description' => 'Custom field values by field name, e.g. {"Price": 40}. list_fields shows the fields; an empty string clears one.'],
+        'custom' => ['type' => 'object', 'additionalProperties' => ['type' => ['string', 'number', 'boolean', 'array']],
+            'description' => 'Custom field values by field name, e.g. {"Price": 40, "Channels": ["IG", "Email"]}. list_fields shows the fields and their types; labels take a list; file fields can only be uploaded in Nook. An empty string clears one.'],
     ];
     return [
         ['name' => 'nook_overview', 'title' => 'Nook overview',
             'description' => "Start here. Today's date, open task counts by person and space, what's overdue, what's due today, and the tasks assigned to Nook Bot (you).",
             'inputSchema' => ['type' => 'object', 'properties' => new stdClass()], 'annotations' => $ro],
         ['name' => 'list_spaces', 'title' => 'Spaces and lists',
-            'description' => 'The spaces and the lists inside each, with ids. Tasks live in lists. A space with kind "clients" is a client board: each list is a client, with a stage and field values (package, payment option, dates, notes…), and its tasks are that client\'s tasks.',
+            'description' => 'The spaces with their folders, projects and lists, with ids. Spaces hold folders, folders hold projects, projects hold lists (a project or list can also sit straight in a space or folder). Tasks live in lists; each list shows the fields named in its "fields". A space with kind "clients" is a client board: each list is a client, with a stage and field values (package, payment option, dates, notes…), and its tasks are that client\'s tasks.',
             'inputSchema' => ['type' => 'object', 'properties' => new stdClass()], 'annotations' => $ro],
         ['name' => 'list_fields', 'title' => 'Custom fields',
-            'description' => 'The custom task fields (name, type, dropdown options) and any built-in fields Chachi or Emily renamed.',
+            'description' => 'The library of custom task fields (name, type, options) shared by every list, and any built-in fields Chachi or Emily renamed. Types: text, paragraph, number, money, url, email, select (one option; a new value adds an option), labels (several), person (chachi, emily, bot), date (YYYY-MM-DD), file, location, checkbox.',
             'inputSchema' => ['type' => 'object', 'properties' => new stdClass()], 'annotations' => $ro],
         ['name' => 'find_tasks', 'title' => 'Find tasks',
             'description' => 'List tasks. Defaults to open tasks (not done). Filter by status, assignee, space, list, priority, due window or text.',
@@ -134,10 +134,16 @@ function mcp_tools(): array
             'inputSchema' => ['type' => 'object', 'properties' => ['doc' => $doc, 'title' => ['type' => 'string'], 'append_text' => ['type' => 'string'], 'text' => ['type' => 'string']], 'required' => ['doc']],
             'annotations' => $rw],
         ['name' => 'create_list', 'title' => 'Create a list or client',
-            'description' => 'Add a list to a space, optionally in a folder (like "Launches") with a short note. In a client board this adds a client: give stage and fields too.',
-            'inputSchema' => ['type' => 'object', 'properties' => ['space' => $space, 'name' => ['type' => 'string'], 'folder' => ['type' => 'string'], 'note' => ['type' => 'string'],
+            'description' => 'Add a list to a space, optionally in a folder (like "Launches") or a project, with a short note. In a client board this adds a client: give stage and fields too.',
+            'inputSchema' => ['type' => 'object', 'properties' => ['space' => $space, 'name' => ['type' => 'string'], 'folder' => ['type' => 'string'],
+                'project' => ['type' => 'string', 'description' => 'Project name or id; sets the space and folder for you'], 'note' => ['type' => 'string'],
                 'stage' => ['type' => 'string', 'description' => 'Client boards only: stage name, e.g. Lead'],
                 'fields' => ['type' => 'object', 'description' => 'Client boards only: field values by field name, e.g. {"Package type": "VIP", "Start date": "2027-01-10"}']], 'required' => ['space', 'name']],
+            'annotations' => $rw],
+        ['name' => 'create_project', 'title' => 'Create a project',
+            'description' => 'Add a project (a group of lists) to a space, optionally inside a folder.',
+            'inputSchema' => ['type' => 'object', 'properties' => ['space' => $space, 'folder' => ['type' => 'string', 'description' => 'Folder name in that space'],
+                'name' => ['type' => 'string']], 'required' => ['space', 'name']],
             'annotations' => $rw],
         ['name' => 'update_client', 'title' => 'Update a client',
             'description' => 'Move a client to another stage on its board, or change its field values. Only send what changes; an empty string clears a field.',
@@ -160,7 +166,7 @@ function mcp_task_fields(PDO $db, array $a): array
 function mcp_client(array $l, array $s): array
 {
     $o = ['id' => $l['id'], 'name' => $l['name'], 'folder' => $l['folder'], 'note' => $l['note']];
-    if ($s['kind'] !== 'clients') return $o;
+    if ($s['kind'] !== 'clients') return $o + ['project_id' => $l['project_id'] ?? '', 'fields' => mcp_layout($l)];
     $stages = array_column($s['board']['stages'], 'name', 'id');
     $names = array_column($s['board']['fields'], 'name', 'id');
     $rec = [];
@@ -168,6 +174,23 @@ function mcp_client(array $l, array $s): array
         if (isset($names[$k])) $rec[$names[$k]] = $v;
     }
     return $o + ['stage' => $stages[$l['stage']] ?? '', 'fields' => (object) $rec];
+}
+
+// A list's field layout by name.
+function mcp_layout(array $l): array
+{
+    static $names = null, $renamed = [];
+    if ($names === null) {
+        $db = nk_db();
+        $names = array_column(nk_fields($db), 'name', 'id');
+        $renamed = nk_field_names($db);
+    }
+    $out = [];
+    foreach ((array) ($l['fields'] ?? []) as $k) {
+        if (str_starts_with($k, 'cf:')) { if (isset($names[substr($k, 3)])) $out[] = $names[substr($k, 3)]; }
+        else $out[] = $renamed[$k] ?? NK_BUILTIN_FIELDS[$k] ?? $k;
+    }
+    return $out;
 }
 
 // A task with its custom values keyed by field name instead of id.
@@ -198,6 +221,8 @@ function mcp_call(PDO $db, string $name, array $a): array
         'list_spaces' => ['spaces' => array_map(fn ($s) => ['id' => $s['id'], 'name' => $s['name'], 'kind' => $s['kind']]
             + ($s['kind'] === 'clients' ? ['stages' => array_column($s['board']['stages'], 'name'),
                 'fields' => array_map(fn ($f) => array_diff_key($f, ['id' => 1]), $s['board']['fields'])] : [])
+            + ['folders' => array_values(array_map(fn ($f) => ['id' => $f['id'], 'name' => $f['name']], array_filter(nk_folders($db), fn ($f) => $f['space_id'] === $s['id'])))]
+            + ['projects' => array_values(array_map(fn ($p) => ['id' => $p['id'], 'name' => $p['name'], 'folder_id' => $p['folder_id']], array_filter(nk_projects($db), fn ($p) => $p['space_id'] === $s['id'])))]
             + ['lists' => array_values(array_map(fn ($l) => mcp_client($l, $s), array_filter(nk_lists($db), fn ($l) => $l['space_id'] === $s['id'])))], nk_spaces($db))],
         'update_client' => (function () use ($db, $a) {
             $l = nk_find_list($db, $a['client'] ?? '', $a['space'] ?? null);
@@ -232,6 +257,7 @@ function mcp_call(PDO $db, string $name, array $a): array
         'read_doc' => mcp_doc_text($db, nk_find_doc($db, $a['doc'] ?? '')),
         'create_doc' => mcp_doc_text($db, nk_create_doc($db, ['title' => $a['title'] ?? '', 'space' => $a['space'] ?? '', 'text' => $a['text'] ?? ''], $bot)),
         'edit_doc' => mcp_doc_text($db, nk_update_doc($db, nk_find_doc($db, $a['doc'] ?? '')['id'], array_intersect_key($a, array_flip(['title', 'append_text', 'text'])), $bot)),
+        'create_project' => ['project' => nk_create_project($db, $a)],
         'create_list' => (function () use ($db, $a) {
             $l = nk_create_list($db, $a + (isset($a['fields']) ? ['record' => (array) $a['fields']] : []));
             return ['list' => mcp_client($l, nk_get_space($db, $l['space_id']))];

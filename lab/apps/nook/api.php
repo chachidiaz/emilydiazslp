@@ -6,7 +6,9 @@
 //   GET    /api/spaces                      spaces with their lists
 //   POST   /api/spaces                      {name, icon?, color?, kind?: tasks|clients} · PATCH /api/spaces/:id
 //                                           {name?, icon?, color?, kind?, board?: {stages, fields}} · DELETE /api/spaces/:id
-//   GET    /api/folders · POST /api/folders {space, name} · PATCH /api/folders/:id {name} · DELETE /api/folders/:id
+//   GET    /api/folders · POST /api/folders {space, name} · PATCH /api/folders/:id {name?, default_view?} · DELETE /api/folders/:id
+//   GET    /api/projects · POST /api/projects {space, folder_id? | folder?, name} · PATCH /api/projects/:id {name?, folder_id?,
+//          space_id?, default_view?} · DELETE /api/projects/:id (its lists move up)
 //   POST   /api/lists                       {space, name, folder?, note?, stage?, record?}  (in a client board, a list is a client)
 //   PATCH  /api/lists/:id                   {name?, folder?, note?, doc_id?, archived?, hide_everything?, stage?, record?}
 //   GET    /api/tasks?status=&list=&space=&who=&priority=&due=&q=&tag=
@@ -20,13 +22,15 @@
 //   GET    /api/docs · POST /api/docs       {title, space?, text? | blocks?}
 //   GET    /api/docs/:id · PATCH /api/docs/:id {title?, text? | blocks? | append_text?} · DELETE /api/docs/:id
 //   GET    /api/fields                      custom fields [{id, name, type, options}] and renamed labels
-//   GET    /api/views · POST /api/views     {id?, name?, filters?, pinned?, delete?}
+//   GET    /api/views · POST /api/views     {id?, name?, filters?, pinned?, delete?, scope?, private?}
+//   GET    /api/files/:id                   download a file from a "File upload" field
+//   POST   /api/tasks/:id/files?field=      multipart "file": add a file to a file field
 //   GET    /api/home?range=7|30|mtd         stats cards, weather, quote
 //   GET    /api/notifications
 //
 // Screens only: GET /api/boot, POST /api/me, POST /api/tasks/:id/cover, GET|POST /api/key,
 // GET|POST /api/integrations, POST /api/sample, PUT /api/widgets, POST /api/seen,
-// PUT /api/fields {fields?, names?}, PUT /api/favorites {items: [{type: folder|list|doc, id}]}.
+// PUT /api/fields {fields?, names?}, PUT /api/field-templates {templates}, PUT /api/favorites {items: [{type: folder|list|doc, id}]}.
 
 declare(strict_types=1);
 
@@ -124,6 +128,30 @@ try {
         if ($id !== null && $method === 'DELETE') { nk_delete_folder($db, $id); nk_out(200, ['deleted' => $id]); }
     }
 
+    if ($r0 === 'projects') {
+        if ($id === null && $method === 'GET') nk_out(200, ['projects' => nk_projects($db)]);
+        if ($id === null && $method === 'POST') nk_out(201, ['project' => nk_create_project($db, $body)]);
+        if ($id !== null && $method === 'PATCH') nk_out(200, ['project' => nk_update_project($db, $id, $body)]);
+        if ($id !== null && $method === 'DELETE') { nk_delete_project($db, $id); nk_out(200, ['deleted' => $id]); }
+    }
+    if ($r0 === 'files' && $id !== null && $method === 'GET') {
+        $f = nk_get_file($db, $id);
+        $path = nk_files_dir() . '/' . basename($f['path']);
+        if (!is_file($path)) throw new NkError('That file is missing on the server.', 404);
+        $inline = preg_match('#^(image/(png|jpeg|gif|webp)|application/pdf)$#', $f['mime']);
+        header('Content-Type: ' . ($inline ? $f['mime'] : 'application/octet-stream'));
+        header('X-Content-Type-Options: nosniff');
+        header("Content-Security-Policy: default-src 'none'; img-src 'self'; style-src 'unsafe-inline'; sandbox");
+        header('Content-Length: ' . filesize($path));
+        header('Content-Disposition: ' . ($inline ? 'inline' : 'attachment') . "; filename*=UTF-8''" . rawurlencode($f['name']));
+        header('Cache-Control: private, max-age=3600');
+        readfile($path);
+        exit;
+    }
+    if ($r0 === 'field-templates' && $method === 'PUT') {
+        $screensOnly();
+        nk_out(200, ['field_templates' => nk_save_field_templates($db, $body['templates'] ?? [])]);
+    }
     if ($r0 === 'lists') {
         if ($id === null && $method === 'GET') nk_out(200, ['lists' => nk_lists($db)]);
         if ($id === null && $method === 'POST') nk_out(201, ['list' => nk_create_list($db, $body)]);
@@ -140,6 +168,9 @@ try {
         if ($id !== null && $sub === null && $method === 'DELETE') nk_out(200, ['deleted' => nk_delete_task($db, $id)]);
         if ($id !== null && $sub === 'subtasks' && $method === 'POST') nk_out(201, ['task' => nk_add_subtask($db, $id, $body['title'] ?? '', $by)]);
         if ($id !== null && $sub === 'comments' && $method === 'POST') nk_out(201, ['task' => nk_comment($db, $id, $body['text'] ?? '', $by)]);
+        if ($id !== null && $sub === 'files' && $method === 'POST') {
+            nk_out(200, ['task' => nk_add_file($db, $id, (string) ($_GET['field'] ?? ''), $_FILES['file'] ?? [], $by)]);
+        }
         if ($id !== null && $sub === 'cover' && $method === 'POST') {
             $screensOnly();
             nk_out(200, ['task' => nk_update_task($db, $id, ['cover' => nk_save_upload($_FILES['file'] ?? [])], $by)]);
@@ -158,8 +189,8 @@ try {
     }
 
     if ($r0 === 'views') {
-        if ($method === 'GET') nk_out(200, ['views' => nk_views($db)]);
-        if ($method === 'POST') nk_out(200, ['views' => nk_save_view($db, $body)]);
+        if ($method === 'GET') nk_out(200, ['views' => nk_views($db, $by)]);
+        if ($method === 'POST') nk_out(200, ['views' => nk_save_view($db, $body, $by)]);
     }
 
     if ($r0 === 'home' && $method === 'GET') {
