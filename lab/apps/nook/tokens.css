@@ -25,48 +25,16 @@
   --neutral: #F8F1E9;
   --cream: #FDF5E9;
   --white: #FFFFFF;
-  --page: #FFFBF8;
-  --line-soft: #F1ECEF;
-  --neutral-hover: #F1E6DA;
-  --check-line: #CDBFC7;
-  --placeholder: #B7A9B1;
-
-  /* states */
-  --maroon-dark: #56223A;
-  --danger: #8E2F45;
-  --ok: #4E6A3C;
-  --sage-ink: #4E4F45;
-  --sun: #9E5526;
-
-  /* overlays: white on dark surfaces, ink on light ones */
-  --on-dark-06: rgba(255, 255, 255, .06);
-  --on-dark-08: rgba(255, 255, 255, .08);
-  --on-dark-10: rgba(255, 255, 255, .1);
-  --on-dark-12: rgba(255, 255, 255, .12);
-  --on-dark-14: rgba(255, 255, 255, .14);
-  --on-dark-15: rgba(255, 255, 255, .15);
-  --on-dark-22: rgba(255, 255, 255, .22);
-  --on-dark-25: rgba(255, 255, 255, .25);
-  --on-dark-35: rgba(255, 255, 255, .35);
-  --on-dark-55: rgba(255, 255, 255, .55);
-  --on-dark-60: rgba(255, 255, 255, .6);
-  --ink-03: rgba(46, 26, 40, .03);
-  --ink-06: rgba(46, 26, 40, .06);
-  --ink-12: rgba(46, 26, 40, .12);
-  --ink-13: rgba(46, 26, 40, .13);
-  --ink-15: rgba(46, 26, 40, .15);
-  --ink-35: rgba(46, 26, 40, .35);
 
   /* sidebar */
-  --sidebar-bg: #662A45;
-  --sidebar-link: #FBEDEF;
+  --sidebar-bg: linear-gradient(180deg, #74344F 0%, #662A45 48%, #56223A 100%);
   --sidebar-text: #FFFFFF;
   --sidebar-muted: #EBD3DD;
 
   /* stat card themes */
-  --card-maroon: #662A45;
-  --card-butter: #FDD9A0;
-  --card-mauve: #9A5263;
+  --card-maroon: linear-gradient(160deg, #7A3554 0%, #662A45 60%, #56223A 100%);
+  --card-butter: linear-gradient(160deg, #FDD9A0 0%, #E0A97C 100%);
+  --card-mauve: linear-gradient(160deg, #B0687A 0%, #A55A6B 55%, #8E4A5B 100%);
 
   /* type */
   --font-serif: 'Radley', Georgia, serif;
