@@ -34,6 +34,7 @@
 .tab:focus-visible{box-shadow:var(--shadow-focus)}
 .tab .count{min-width:26px;height:26px;padding:0 8px;border-radius:var(--r);background:var(--blush-100);color:var(--plum-700);font-size:13px;display:inline-grid;place-items:center}
 .tab[aria-selected="true"] .count{background:var(--rose-500);color:var(--white)}
+.tabbar{border-bottom:var(--border-hairline) solid var(--ink-200);padding-bottom:32px}
 [role="tabpanel"][hidden]{display:none}
 .panel{padding-top:40px}
 
@@ -148,7 +149,7 @@
 .print-only{display:none}
 @media print{
   body{background:#fff}
-  .site-head,.hero,.tabs,#panel-bank,#panel-training,.foot,.list-actions,.list-head p,.remove,.toast{display:none!important}
+  .site-head,.hero,.tabbar,#panel-bank,#panel-training,.foot,.list-actions,.list-head p,.remove,.toast{display:none!important}
   #panel-list{display:block!important;padding:0}
   .list-card{border:0;padding:0}
   .print-only{display:block;font-size:12px;color:var(--ink-500);margin-top:24px}
@@ -182,12 +183,17 @@
     </div>
   </section>
 
-  <div class="wrap">
+  <div class="tabbar">
+    <div class="wrap">
     <div class="tabs" role="tablist" aria-label="Goal bank sections">
       <button class="tab" role="tab" id="tab-bank" aria-controls="panel-bank" aria-selected="true" type="button">goal bank</button>
       <button class="tab" role="tab" id="tab-list" aria-controls="panel-list" aria-selected="false" tabindex="-1" type="button">my list <span class="count" id="count">0</span></button>
       <button class="tab" role="tab" id="tab-training" aria-controls="panel-training" aria-selected="false" tabindex="-1" type="button">aac for glp training</button>
     </div>
+    </div>
+  </div>
+
+  <div class="wrap">
 
     <section class="panel" role="tabpanel" id="panel-bank" aria-labelledby="tab-bank">
       <div class="controls" aria-label="Personalize the goals">
