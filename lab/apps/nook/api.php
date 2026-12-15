@@ -17,9 +17,10 @@
 //   PATCH  /api/tasks/:id                   any task field
 //   DELETE /api/tasks/:id
 //   POST   /api/tasks/:id/subtasks          {title}
-//   PATCH  /api/subtasks/:id                {title?, done?, delete?}
+//   PATCH  /api/subtasks/:id                {title?, done?, delete?, any task field} (a subtask is a task: PATCH /api/tasks/:id works too)
 //   POST   /api/tasks/:id/comments          {text}
 //   GET    /api/docs · POST /api/docs       {title, space?, folder_id?, project_id?, list_id?, text? | blocks?}
+//   POST   /api/uploads                     multipart "file": a picture for a doc or description (JPG, PNG, GIF, WebP, up to 20 MB)
 //   GET    /api/docs/:id · PATCH /api/docs/:id {title?, text? | blocks? | append_text?, space_id?, folder_id?, project_id?} · DELETE /api/docs/:id
 //   GET    /api/fields                      custom fields [{id, name, type, options}] and renamed labels
 //   GET    /api/views · POST /api/views     {id?, name?, filters?, pinned?, delete?, scope?, private?}
@@ -171,7 +172,7 @@ try {
         if ($id !== null && $sub === null && $method === 'GET') nk_out(200, ['task' => nk_get_task($db, $id, true)]);
         if ($id !== null && $sub === null && $method === 'PATCH') nk_out(200, ['task' => nk_update_task($db, $id, $body, $by)]);
         if ($id !== null && $sub === null && $method === 'DELETE') nk_out(200, ['deleted' => nk_delete_task($db, $id)]);
-        if ($id !== null && $sub === 'subtasks' && $method === 'POST') nk_out(201, ['task' => nk_add_subtask($db, $id, $body['title'] ?? '', $by)]);
+        if ($id !== null && $sub === 'subtasks' && $method === 'POST') nk_out(201, ['task' => nk_add_subtask($db, $id, $body, $by)]);
         if ($id !== null && $sub === 'comments' && $method === 'POST') nk_out(201, ['task' => nk_comment($db, $id, $body['text'] ?? '', $by)]);
         if ($id !== null && $sub === 'files' && $method === 'POST') {
             nk_out(200, ['task' => nk_add_file($db, $id, (string) ($_GET['field'] ?? ''), $_FILES['file'] ?? [], $by)]);
@@ -185,6 +186,9 @@ try {
         nk_out(200, ['task' => nk_update_subtask($db, $id, $body, $by)]);
     }
 
+    if ($r0 === 'uploads' && $id === null && $method === 'POST') {
+        nk_out(201, ['file' => nk_add_upload($db, $_FILES['file'] ?? [], $by)]);
+    }
     if ($r0 === 'docs') {
         if ($id === null && $method === 'GET') nk_out(200, ['docs' => nk_docs($db)]);
         if ($id === null && $method === 'POST') nk_out(201, ['doc' => nk_create_doc($db, $body, $by)]);

@@ -66,8 +66,21 @@ App: `/apps/nook/` · MCP: `/apps/nook/mcp` · API: `/apps/nook/api/…` (fallba
   gallery shows its folders, the projects and docs straight in it, and no lists; a folder's gallery shows
   its projects, lists and docs. Drag cards between columns, or use a card's "…" button to change status from
   the keyboard.
-- **Task details**: opens in the right panel, or as a full page with the expand button. Title, then the
-  list and the list's fields (status and priority among them), subtasks, activity and comments. New tasks start here as a draft.
+- **Task details**: opens in the right panel, or as a full page with the expand button. Title, the
+  description, the list's fields (a full-width card on the full page), subtasks, activity and comments.
+  New tasks start here as a draft.
+- **Description**: the same block editor as Docs. Type `/` for blocks: text, headings 1 to 3, bulleted,
+  numbered and check lists, toggle lists and toggle headings, quote, pull quote, callout and banner (with
+  colors), code, divider, image (upload, paste or drop), database (a live table of a list's tasks) and a
+  task link. Select text for bold, italic, underline, strikethrough, inline code and links. Type `@` to
+  mention Chachi, Emily or Nook Bot (it shows in the task's activity). Tab indents; the handle on the
+  left of a block turns it into another kind, moves, duplicates or deletes it.
+- **Statuses**: every list has its own, in order (default To do, In progress, Review, Done). Edit them
+  from the list's "…" menu, any status menu, or the board: rename, recolor, reorder, add, delete. The
+  last one closes a task; it can be renamed but stays (its id is always `done`). Tasks in a deleted
+  status move to the first one. Views that mix lists match statuses by name.
+- **Subtasks** are tasks with a parent: same list, same fields (status, assignee, due date, priority,
+  custom fields, description). Set the quick ones on the row, or open the subtask for everything.
 - **Docs**: folders first (Team wiki plus one per space); open a folder to see its docs, open a doc
   to see only that doc. Search looks across every doc. Type `/` for blocks (heading, to-do, bulleted list,
   callout, divider, link a task), or Markdown shortcuts (`# `, `- `, `[] `, `> `, `---`). Saves as you type.
@@ -115,14 +128,17 @@ PATCH  /api/lists/:id                   {name?, folder?, project_id?, fields?, d
 POST   /api/lists/:id/files?field=      a client's file: multipart "file" (up to 20 MB); no field = the Files box
 GET    /api/fields                      custom fields [{id, name, type, options}] and renamed built-in labels
 GET    /api/tasks?status=&list=&space=&who=&priority=&due=&q=&tag=
-POST   /api/tasks                       {title, list|list_id, status?, priority?, assignee?, due?, tags?, …}
-GET    /api/tasks/:id                   one task with subtasks and activity
+POST   /api/tasks                       {title, list|list_id, status? (the list's status, by name or id), priority?, assignee?,
+                                        due?, tags?, description? | desc_blocks?, parent_id? (makes a subtask), subtasks?, …}
+GET    /api/tasks/:id                   one task with subtasks, desc_blocks and activity (also works for a subtask)
 PATCH  /api/tasks/:id                   any task field; custom: {"field id or name": value} merges
 DELETE /api/tasks/:id
 POST   /api/tasks/:id/files?field=      multipart "file" (up to 20 MB) · GET /api/files/:id
 PUT    /api/field-templates             [{id?, name, fields}] (screens only)
-POST   /api/tasks/:id/subtasks          {title}
-PATCH  /api/subtasks/:id                {title?, done?, delete?}
+POST   /api/tasks/:id/subtasks          {title, status?, assignee?, due?, priority?, custom?, …} (any task field)
+PATCH  /api/subtasks/:id                {title?, done?, delete?, or any task field}; both return the parent
+PATCH  /api/lists/:id                   {statuses: [{id?, name, color}]} sets the list's statuses (keep id "done", last)
+POST   /api/uploads                     multipart "file": a picture for an image block; returns {file: {id}}
 POST   /api/tasks/:id/comments          {text}
 GET    /api/docs · POST /api/docs       {title, space?, folder_id?, project_id? (inside a project), list_id? (a client's doc), text? | blocks?}
 GET    /api/docs/:id · PATCH /api/docs/:id {title?, text? | blocks? | append_text?, space_id?, folder_id?, project_id?} · DELETE /api/docs/:id
