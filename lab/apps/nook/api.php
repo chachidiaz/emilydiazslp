@@ -33,6 +33,8 @@
 //
 // Screens only: GET /api/boot, POST /api/me, POST /api/tasks/:id/cover, GET|POST /api/key,
 // GET|POST /api/integrations, POST /api/sample, PUT /api/widgets, POST /api/seen,
+// GET|POST /api/dash, PATCH|DELETE /api/dash/:id, PUT /api/dash/order, GET /api/dash/:id/calendar?from=&to=  (home widgets)
+// POST|DELETE /api/photo  (your profile photo)
 // PUT /api/fields {fields?, names?}, PUT /api/field-templates {templates}, PUT /api/favorites {items: [{type: folder|list|doc, id}]}.
 
 declare(strict_types=1);
@@ -222,6 +224,20 @@ try {
     if ($r0 === 'favorites' && $method === 'PUT') {
         $screensOnly();
         nk_out(200, ['favorites' => nk_save_favorites($db, $by, $body['items'] ?? [])]);
+    }
+    if ($r0 === 'dash') {
+        $screensOnly();
+        if ($id === null && $method === 'GET') nk_out(200, ['dash' => nk_dash($db, $by)]);
+        if ($id === null && $method === 'POST') nk_out(201, ['widget' => nk_dash_create($db, $body, $by)]);
+        if ($id === 'order' && $method === 'PUT') nk_out(200, ['dash' => nk_dash_order($db, (array) ($body['ids'] ?? []), $by)]);
+        if ($id !== null && $sub === 'calendar' && $method === 'GET') nk_out(200, nk_dash_calendar($db, $id, $by, (string) ($_GET['from'] ?? ''), (string) ($_GET['to'] ?? '')));
+        if ($id !== null && $sub === null && $method === 'PATCH') nk_out(200, ['widget' => nk_dash_update($db, $id, $body, $by)]);
+        if ($id !== null && $sub === null && $method === 'DELETE') { nk_dash_delete($db, $id, $by); nk_out(200, ['deleted' => $id]); }
+    }
+    if ($r0 === 'photo') {
+        $screensOnly();
+        if ($method === 'POST') nk_out(200, ['people' => nk_set_photo($db, $by, $_FILES['file'] ?? [])]);
+        if ($method === 'DELETE') nk_out(200, ['people' => nk_set_photo($db, $by, null)]);
     }
     if ($r0 === 'widgets' && $method === 'PUT') {
         $screensOnly();

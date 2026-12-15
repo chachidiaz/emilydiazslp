@@ -10,7 +10,22 @@ App: `/apps/nook/` · MCP: `/apps/nook/mcp` · API: `/apps/nook/api/…` (fallba
 
 ## Screens
 
-- **Home**: greeting and clock, a one-line New Braunfels weather pill, then revenue (Stripe), new
+- **Home widgets**: each person builds their own grid at the top of Home with **Add widget**. Widgets sit
+  on four columns; drag the corner (or use the size list in the widget's menu, or the arrow keys on the
+  corner) to make one cover 1 to 4 columns and 1 to 3 rows. The kinds: **event countdown** (name, date,
+  optional time, days / days-hours-minutes / plus seconds, your own icon or a photo behind it),
+  **Pomodoro timer** (focus and break minutes, a ring that runs down, the break starts by itself, keeps
+  running across a refresh), **calendar** (paste a Google Calendar "secret address in iCal format"; day,
+  week or month; read-only, the address stays on the server and is cached for 10 minutes), **quick note**
+  (a sticky note in six colors, saved to the database as you type), **app or link** (big icon or your own
+  picture, to a lab app or any site), **large date** (weekday, date, time) and **weather** (condition icon,
+  temperature, high and low; shows `img/weather/<kind>.jpg` behind it when that photo exists, kinds: sunny,
+  hot_sunny, cold_sunny, overcast, cold_overcast, humid, raining, storm, snow, cold).
+- **Profile photo and dark mode**: click your name at the bottom of the sidebar to upload or remove a
+  profile photo (it replaces your initial everywhere) or switch person. The moon button next to it turns
+  dark mode on and off; the choice is remembered in that browser. All colors for both themes are in
+  `tokens.css`.
+- **Home**: greeting and clock, then your widgets, then revenue (Stripe), new
   subscribers (Flodesk) and new followers (Instagram) as three short cards for 7 days, 30 days or
   month to date. Below that, one task list (yours, the other person's, or everyone's) grouped
   Overdue, Today and Next 7 days, with an "Add task" row under Today.
@@ -145,6 +160,9 @@ GET    /api/docs/:id · PATCH /api/docs/:id {title?, text? | blocks? | append_te
 GET    /api/views · POST /api/views     {id?, name?, filters?, pinned?, scope?, private?, delete?}
 GET    /api/home?range=7|30|mtd         stats cards, weather, quote
 GET    /api/notifications
+GET    /api/dash · POST /api/dash       {type, title?, config?, w?, h?}  (home widgets; screens only, each person has their own)
+PATCH  /api/dash/:id · DELETE /api/dash/:id · PUT /api/dash/order {ids} · GET /api/dash/:id/calendar?from=&to=
+POST   /api/photo (multipart "file") · DELETE /api/photo   your profile photo
 ```
 
 Docs as plain text use `# heading`, `- bullet`, `[ ] to-do` / `[x] done`, `> callout` and `---`.
@@ -171,9 +189,9 @@ Keys are stored on the server in `data/nook.sqlite` and never sent back to the b
 ## Files
 
 - `index.php` page shell and lab login · `app.js`, `app.css`, `tokens.css` the screens
-- `api.php` HTTP API · `mcp.php` MCP server · `lib/core.php` data · `lib/stats.php` Stripe, Flodesk,
-  Instagram, weather, quote
-- `data/` SQLite database (not in git, not reachable from the web) · `uploads/` task cover pictures
+- `api.php` HTTP API · `mcp.php` MCP server · `lib/core.php` data · `lib/dash.php` home widgets, calendar
+  feed, profile photos · `lib/stats.php` Stripe, Flodesk, Instagram, weather, quote
+- `data/` SQLite database (not in git, not reachable from the web) · `uploads/` task cover pictures and profile photos
 
 The design follows the Nook hand-off (Radley and Bricolage Grotesque, maroon, coral, butter and sage),
 not the general Emily Diaz SLP palette.

@@ -67,6 +67,7 @@ $v = fn (string $f) => $f . '?v=' . filemtime(__DIR__ . '/' . $f);
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400;12..96,500;12..96,600;12..96,700;12..96,800&family=Radley:ital@0;1&display=swap">
+<script>try{if(JSON.parse(localStorage.getItem('nook-ui')||'{}').theme==='dark')document.documentElement.dataset.theme='dark'}catch(e){}</script>
 <link rel="stylesheet" href="<?= dl_h($v('tokens.css')) ?>">
 <link rel="stylesheet" href="<?= dl_h($v('app.css')) ?>">
 <?= $ga ?>

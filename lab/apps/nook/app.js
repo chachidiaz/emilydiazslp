@@ -90,6 +90,16 @@ const ICONS = {
   up: 'M12 19V5M6.5 10.5 12 5l5.5 5.5',
   clip: 'M20 11.5l-8 8a5 5 0 0 1-7-7l8.5-8.5a3.3 3.3 0 0 1 4.7 4.7L9.7 17.2a1.7 1.7 0 0 1-2.4-2.4L15 7',
   mappin: 'M12 21s-6.5-5.6-6.5-11a6.5 6.5 0 0 1 13 0c0 5.4-6.5 11-6.5 11z' + circle(12, 10, 2.3),
+  moon: 'M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z',
+  gear: 'M4 7h9M19 7h1M4 17h1M11 17h9' + circle(16, 7, 2.6) + circle(8, 17, 2.6),
+  timer: circle(12, 13.5, 7.5) + 'M12 9.5v4l2.5 2M9.5 3h5M12 3v3',
+  ring: circle(12, 12, 8.5) + 'M12 3.5a8.5 8.5 0 0 1 8.5 8.5M12 8v4l2.5 1.5',
+  clock: circle(12, 12, 8.5) + 'M12 7.5V12l3 2',
+  note: 'M5 4h14a1 1 0 0 1 1 1v9l-6 6H5a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1zM20 14h-5a1 1 0 0 0-1 1v5M8 9h8M8 12.5h4',
+  thermo: 'M10 13.5V5a2 2 0 1 1 4 0v8.5a4 4 0 1 1-4 0zM12 9v7',
+  flake: 'M12 3v18M4.2 7.5l15.6 9M19.8 7.5l-15.6 9M9.5 4.5 12 7l2.5-2.5M9.5 19.5 12 17l2.5 2.5',
+  drop: 'M12 3.5s6 6.3 6 10.5a6 6 0 0 1-12 0c0-4.2 6-10.5 6-10.5z',
+  storm: 'M7 14.5h1.5M15.5 14.5H17a3.6 3.6 0 0 0 .5-7.2 5 5 0 0 0-9.6 1A3.1 3.1 0 0 0 7 14.5M12.5 11l-2.5 4.5h4L11.5 20',
   eye: 'M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z' + circle(12, 12, 3),
 };
 function icon(name, size = 20, sw = 2) {
@@ -151,7 +161,7 @@ const cn = (c) => (isHex(c) ? 'x' + c.slice(1).toLowerCase() : (c || 'sage'));
 const sbColor = (c) => (isHex(c) ? c : `var(--${c === 'maroon' ? 'mauve-tint' : c || 'sage'})`);
 function colorCss() {
   const hexes = [...new Set(S.spaces.map((x) => x.color).filter(isHex))];
-  return hexes.map((h) => `.c-${cn(h)}{--c:${h};--ct:color-mix(in srgb, ${h} 18%, #fff)}`).join('');
+  return hexes.map((h) => `.c-${cn(h)}{--c:${h};--ct:color-mix(in srgb, ${h} 18%, var(--white))}`).join('');
 }
 const SPACE_ICON = Object.fromEntries(SPACE_ICONS.map((n) => [n, n]));
 const PLATFORMS = ['Website', 'Instagram', 'Email', 'Shop', 'Kajabi', 'TikTok', 'YouTube', 'Podcast', 'Facebook'];
@@ -159,7 +169,7 @@ const DEFAULT_F = { q: '', who: '', space: '', status: 'open', due: '', priority
 
 // ---------------------------------------------------------------- state
 const S = {
-  me: 'chachi', today: '', people: [], spaces: [], lists: [], folders: [], tasks: [], docs: [], views: [], widgets: [], seen: {},
+  me: 'chachi', today: '', people: [], spaces: [], lists: [], folders: [], tasks: [], docs: [], views: [], widgets: [], dash: [], linkIcons: [], seen: {},
   fields: [], fieldNames: {}, favorites: [], projects: [], templates: [], openSubs: new Set(),
   full: {}, docFull: {}, home: null, homeLoading: false, notes: null,
   ui: Object.assign({
@@ -169,6 +179,7 @@ const S = {
   draft: null, route: null, docFilter: '',
 };
 const saveUi = () => localStorage.setItem('nook-ui', JSON.stringify(S.ui));
+if (S.ui.theme === 'dark') document.documentElement.dataset.theme = 'dark';
 
 /* Sidebar width: drag the edge (or use the arrow keys on it) between SB_MIN and most of the window. */
 const SB_MIN = 200, SB_DEFAULT = 256;
@@ -208,7 +219,7 @@ document.addEventListener('keydown', (e) => {
 addEventListener('resize', () => { if (document.querySelector('.shell')) sbSet(sbWidth()); });
 
 function applyBoot(b) {
-  Object.assign(S, { me: b.me, today: b.today, people: b.people, spaces: b.spaces, lists: b.lists, folders: b.folders || [], tasks: b.tasks, docs: b.docs, views: b.views, widgets: b.widgets, seen: b.seen_at || {},
+  Object.assign(S, { me: b.me, today: b.today, people: b.people, spaces: b.spaces, lists: b.lists, folders: b.folders || [], tasks: b.tasks, docs: b.docs, views: b.views, widgets: b.widgets, dash: b.dash || [], linkIcons: b.link_icons || [], seen: b.seen_at || {},
     fields: b.fields || [], fieldNames: b.field_names || {}, favorites: b.favorites || [], projects: b.projects || [], templates: b.field_templates || [], subs: b.subtasks || [] });
 }
 
@@ -227,6 +238,7 @@ const firstName = (id) => person(id)?.name || '';
 function avatar(id, cls = '') {
   if (!id) return `<span class="av none ${cls}" title="Nobody yet" aria-label="Unassigned">–</span>`;
   const p = person(id);
+  if (p?.photo) return `<span class="av pic ${esc(id)} ${cls}" title="${esc(p.name)}" role="img" aria-label="${esc(p.name)}"><img src="${BASE + esc(p.photo)}" alt=""></span>`;
   return `<span class="av ${esc(id)} ${cls}" title="${esc(p?.name)}" aria-label="${esc(p?.name)}">${esc(p?.initial)}</span>`;
 }
 const toUTC = (d) => { const [y, m, dd] = d.split('-').map(Number); return Date.UTC(y, m - 1, dd); };
@@ -599,10 +611,11 @@ function sidebar() {
       ${S.spaces.map((s) => sbSpace(s, cur('space', s.id) !== '')).join('')}
     </div>
     <div class="sb-foot">
-      <span class="sb-avatar ${esc(S.me)}" aria-hidden="true">${esc(me?.initial)}</span>
-      <span class="sb-who"><b>${esc(me?.name)}</b><small>${esc(S.me === 'chachi' ? 'Admin' : 'Owner')}</small></span>
-      <button type="button" class="sb-tool" data-a="switch" aria-label="Switch account" data-tip="Switch account">${icon('swap', 18)}</button>
-      <a class="sb-tool" href="#/settings" ${cur('settings')} aria-label="Settings &amp; API" data-tip="Settings &amp; API">${icon('sun', 18)}</a>
+      <button type="button" class="sb-me" data-a="profile" aria-label="${esc(me?.name)}: profile photo and account" data-tip="Profile photo and account">
+        <span class="sb-avatar ${esc(S.me)}${me?.photo ? ' pic' : ''}" aria-hidden="true">${me?.photo ? `<img src="${BASE + esc(me.photo)}" alt="">` : esc(me?.initial)}</span>
+        <span class="sb-who"><b>${esc(me?.name)}</b><small>${esc(S.me === 'chachi' ? 'Admin' : 'Owner')}</small></span></button>
+      <button type="button" class="sb-tool" data-a="theme" aria-pressed="${isDark()}" aria-label="Dark mode" data-tip="${isDark() ? 'Light mode' : 'Dark mode'}">${icon(isDark() ? 'sun' : 'moon', 18)}</button>
+      <a class="sb-tool" href="#/settings" ${cur('settings')} aria-label="Settings &amp; API" data-tip="Settings &amp; API">${icon('gear', 18)}</a>
     </div>
   </nav>`;
 }
@@ -1225,6 +1238,501 @@ document.addEventListener('dragover', (e) => { const col = e.target.closest?.('.
 document.addEventListener('drop', (e) => { const col = e.target.closest?.('.col'); if (!col || !dragId) return; e.preventDefault(); const id = dragId; dragId = null; col.classList.remove('over'); if (col.dataset.stage) { if (list(id)?.stage !== col.dataset.stage) saveClient(id, { stage: col.dataset.stage }); return; } const t = task(id); if (!t) return; const st = resolveStatus(t.list_id, col.dataset.status); if (!st) return toast(list(t.list_id)?.name + ' has no ' + (col.getAttribute('aria-label') || 'such') + ' status.', true); if (st !== t.status) patchTask(id, { status: st }); });
 document.addEventListener('dragend', () => { dragId = null; $$('.dragging, .col.over').forEach((x) => x.classList.remove('dragging', 'over')); });
 
+// ---------------------------------------------------------------- Home widgets
+// Each person arranges their own widgets on a four-column grid. A widget covers w columns and h rows.
+const DASH_TYPES = [
+  ['countdown', 'Event countdown', 'timer', 'Count down to a date, with your own icon or photo.'],
+  ['pomodoro', 'Pomodoro timer', 'ring', 'Focus and break timer with a ring that runs down.'],
+  ['calendar', 'Calendar', 'cal', 'Your Google Calendar by day, week or month.'],
+  ['notes', 'Quick note', 'note', 'A sticky note that saves as you type.'],
+  ['quicklink', 'App or link', 'link', 'A big button to one of your apps or a website.'],
+  ['bigdate', 'Large date', 'clock', 'The day, date and time, nice and big.'],
+  ['weather', 'Weather', 'sun', 'Today in New Braunfels, with a photo of the sky.'],
+];
+const DASH_NAME = Object.fromEntries(DASH_TYPES.map((t) => [t[0], t[1]]));
+const DASH_SIZES = [[1, 1, 'Small'], [2, 1, 'Wide'], [1, 2, 'Tall'], [2, 2, 'Large'], [3, 1, 'Extra wide'], [3, 2, 'Extra large'], [4, 1, 'Full width'], [4, 2, 'Full width, tall']];
+const NOTE_COLORS = [['butter', 'Butter'], ['coral', 'Coral'], ['sage', 'Sage'], ['mauve', 'Mauve'], ['tan', 'Tan'], ['neutral', 'Paper']];
+const LAB_APPS = [['Deadline timers', '/apps/deadlines/'], ['Links', '/apps/links/'], ['Lab dashboard', '/admin/']];
+const WX_ICONS = { sunny: ['sun'], hot_sunny: ['thermo', 'sun'], cold_sunny: ['flake', 'sun'], overcast: ['cloud'], cold_overcast: ['flake', 'cloud'], humid: ['drop', 'sun'], raining: ['rain'], storm: ['storm'], snow: ['snow'], cold: ['flake'] };
+const dashW = (id) => S.dash.find((w) => w.id === id);
+const pad2 = (n) => String(n).padStart(2, '0');
+const localDay = (d = new Date()) => d.toLocaleDateString('en-CA', { timeZone: TZ });
+
+function dashSection() {
+  const cells = S.dash.map(dashCard).join('');
+  return `<section class="dash-sec" aria-labelledby="h-dash">
+    <div class="sec-head"><h2 class="sec" id="h-dash">My widgets</h2>
+      <button type="button" class="btn small" data-a="dash-add">${icon('plus', 16)} Add widget</button></div>
+    ${S.dash.length ? `<div class="dash" id="dash">${cells}</div>` : `<button type="button" class="dash-empty" data-a="dash-add">${icon('grid', 20)}<span><b>Add your first widget</b><small>Countdowns, a Pomodoro timer, your calendar, notes, app links, the date and the weather.</small></span></button>`}
+  </section>`;
+}
+function dashCard(w) {
+  const name = w.title || DASH_NAME[w.type];
+  const tone = w.type === 'notes' ? ' note n-' + esc(w.config.color || 'butter') : '';
+  return `<article class="dw t-${esc(w.type)} w${w.w} h${w.h}${tone}" data-wid="${esc(w.id)}" style="--w:${w.w};--h:${w.h}" aria-label="${esc(name)}">
+    ${dashBody(w)}
+    <button type="button" class="dw-more" data-a="dash-menu" data-id="${esc(w.id)}" aria-label="Widget options for ${esc(name)}">${icon('more', 18)}</button>
+    <span class="dw-size" data-dash-resize="${esc(w.id)}" role="slider" tabindex="0" aria-label="Resize ${esc(name)}. Arrow keys change the size." aria-valuetext="${w.w} wide, ${w.h} tall" aria-valuenow="${w.w}" aria-valuemin="1" aria-valuemax="4"></span>
+  </article>`;
+}
+function dashBody(w) {
+  const c = w.config || {};
+  if (w.type === 'countdown') {
+    const img = c.image ? `<img src="${esc(fileUrl(c.image))}" alt="">` : icon('timer', 30, 1.8);
+    const photo = c.image && c.fit === 'photo';
+    return `${photo ? `<div class="dw-photo"><img src="${esc(fileUrl(c.image))}" alt=""></div>` : ''}
+      <div class="cd${photo ? ' on-photo' : ''}">${photo ? '' : `<span class="cd-ico">${img}</span>`}
+        <div class="cd-main"><h3>${esc(w.title || 'Countdown')}</h3>
+          ${c.at ? `<div class="cd-num" data-cd="${esc(w.id)}">${cdHtml(w)}</div><p class="cd-when">${esc(cdWhen(c.at))}</p>` : `<button type="button" class="linkbtn" data-a="dash-edit" data-id="${esc(w.id)}">Pick a date</button>`}
+        </div></div>`;
+  }
+  if (w.type === 'pomodoro') {
+    const p = pomo(w), R = 52, C = 2 * Math.PI * R;
+    return `<div class="pomo" data-pomo="${esc(w.id)}">
+      <div class="pomo-ring"><svg viewBox="0 0 120 120" aria-hidden="true"><circle class="trk" cx="60" cy="60" r="${R}"/><circle class="arc ${p.mode}" cx="60" cy="60" r="${R}" stroke-dasharray="${C.toFixed(2)}" stroke-dashoffset="${(C * (1 - pomoFrac(w))).toFixed(2)}" transform="rotate(-90 60 60)"/></svg>
+        <div class="pomo-t"><b data-pomo-time>${pomoClock(pomoLeft(w))}</b><small data-pomo-mode>${p.mode === 'focus' ? 'Focus' : 'Break'}</small></div></div>
+      <div class="pomo-side"><h3>${esc(w.title || 'Pomodoro')}</h3><p>${c.focus} min focus, ${c.break} min break</p>
+        <div class="pomo-b"><button type="button" class="btn small primary" data-a="pomo-toggle" data-id="${esc(w.id)}">${p.running ? 'Pause' : pomoLeft(w) < pomoTotal(w) ? 'Resume' : 'Start'}</button>
+          <button type="button" class="btn small" data-a="pomo-reset" data-id="${esc(w.id)}">Reset</button>
+          <button type="button" class="btn small ghost" data-a="pomo-skip" data-id="${esc(w.id)}">${p.mode === 'focus' ? 'Take a break' : 'Back to focus'}</button></div></div></div>`;
+  }
+  if (w.type === 'calendar') return calBody(w);
+  if (w.type === 'notes') {
+    return `<label class="note-l"><span class="vh">${esc(w.title || 'Quick note')}</span>
+      <textarea data-in="dash-note" data-id="${esc(w.id)}" data-k="note-${esc(w.id)}" placeholder="Write a note…" maxlength="5000" spellcheck="true">${esc(c.text || '')}</textarea></label>
+      <span class="note-s" data-note-state="${esc(w.id)}" aria-live="polite"></span>`;
+  }
+  if (w.type === 'quicklink') {
+    const body = `<span class="ql-ico q-${esc(c.color || 'coral')}">${c.image ? `<img src="${esc(fileUrl(c.image))}" alt="">` : icon(c.icon || 'globe', 44, 1.7)}</span><b>${esc(w.title || 'Link')}</b>${c.url ? `<small>${esc(linkHost(c.url))}</small>` : ''}`;
+    return c.url ? `<a class="ql" href="${esc(c.url)}" ${/^https?:/i.test(c.url) ? 'target="_blank" rel="noopener"' : ''}>${body}</a>`
+      : `<button type="button" class="ql" data-a="dash-edit" data-id="${esc(w.id)}">${body}<small>Add a link</small></button>`;
+  }
+  if (w.type === 'bigdate') return `<div class="bd" data-bd="${esc(w.id)}">${bdHtml(w)}</div>`;
+  if (w.type === 'weather') return wxBody();
+  return '';
+}
+
+// ---- countdown
+const cdTarget = (at) => { const [d, t = '00:00'] = String(at).split('T'); return zonedMs(d, t); };
+// The moment a wall-clock time in Texas happens, whatever time zone this computer is in.
+function zonedMs(day, time) {
+  const [y, m, d] = day.split('-').map(Number), [hh, mm] = time.split(':').map(Number);
+  const guess = Date.UTC(y, m - 1, d, hh, mm);
+  const p = Object.fromEntries(new Intl.DateTimeFormat('en-US', { timeZone: TZ, hour12: false, year: 'numeric', month: 'numeric', day: 'numeric', hour: 'numeric', minute: 'numeric' }).formatToParts(new Date(guess)).map((x) => [x.type, +x.value]));
+  return guess - (Date.UTC(p.year, p.month - 1, p.day, p.hour % 24, p.minute) - guess);
+}
+function cdWhen(at) {
+  const [d, t = '00:00'] = at.split('T');
+  const day = fmtDate(d, { weekday: 'short', month: 'long', day: 'numeric', year: 'numeric' });
+  if (t === '00:00') return day;
+  const [h, m] = t.split(':').map(Number);
+  return day + ' at ' + ((h % 12) || 12) + ':' + pad2(m) + (h < 12 ? ' am' : ' pm');
+}
+function cdHtml(w) {
+  const c = w.config, ms = cdTarget(c.at) - Date.now(), past = ms < 0;
+  let s = Math.floor(Math.abs(ms) / 1000);
+  const unit = (n, l) => `<span><b>${n}</b><small>${l}${n === 1 ? '' : 's'}</small></span>`;
+  if (c.show === 'd') {
+    const days = Math.round((toUTC(c.at.slice(0, 10)) - toUTC(localDay())) / 86400000);
+    if (days === 0) return '<span><b>Today</b></span>';
+    return unit(Math.abs(days), 'day') + (days < 0 ? '<span class="ago">ago</span>' : '');
+  }
+  const d = Math.floor(s / 86400); s -= d * 86400;
+  const h = Math.floor(s / 3600); s -= h * 3600;
+  const m = Math.floor(s / 60); s -= m * 60;
+  return unit(d, 'day') + unit(h, 'hour') + unit(m, 'min') + (c.show === 'dhms' ? unit(s, 'sec') : '') + (past ? '<span class="ago">ago</span>' : '');
+}
+
+// ---- pomodoro (the running state lives in this browser, so a refresh keeps the timer going)
+const POMO = JSON.parse(localStorage.getItem('nook-pomo') || '{}');
+const savePomo = () => localStorage.setItem('nook-pomo', JSON.stringify(POMO));
+const pomo = (w) => POMO[w.id] || (POMO[w.id] = { mode: 'focus', running: false, left: null, end: 0 });
+const pomoTotal = (w) => (pomo(w).mode === 'focus' ? w.config.focus : w.config.break) * 60;
+function pomoLeft(w) {
+  const p = pomo(w);
+  if (p.running) return Math.max(0, Math.ceil((p.end - Date.now()) / 1000));
+  return p.left == null ? pomoTotal(w) : Math.min(p.left, pomoTotal(w));
+}
+const pomoFrac = (w) => pomoLeft(w) / pomoTotal(w);
+const pomoClock = (s) => pad2(Math.floor(s / 60)) + ':' + pad2(s % 60);
+function pomoChime() {
+  try {
+    const ctx = new (window.AudioContext || window.webkitAudioContext)();
+    [0, 0.28].forEach((t, i) => {
+      const o = ctx.createOscillator(), g = ctx.createGain();
+      o.type = 'sine'; o.frequency.value = i ? 880 : 660;
+      g.gain.setValueAtTime(0.0001, ctx.currentTime + t); g.gain.exponentialRampToValueAtTime(0.18, ctx.currentTime + t + 0.03); g.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + t + 0.5);
+      o.connect(g).connect(ctx.destination); o.start(ctx.currentTime + t); o.stop(ctx.currentTime + t + 0.55);
+    });
+    setTimeout(() => ctx.close(), 1500);
+  } catch { /* no sound is fine */ }
+}
+function pomoDone(w) {
+  const p = pomo(w), was = p.mode;
+  p.mode = was === 'focus' ? 'break' : 'focus';
+  p.left = null; p.running = was === 'focus'; // the break starts by itself; the next focus waits for you
+  p.end = p.running ? Date.now() + pomoTotal(w) * 1000 : 0;
+  savePomo(); pomoChime();
+  toast(was === 'focus' ? 'Focus time is up. Take ' + w.config.break + ' minutes.' : 'Break is over. Ready when you are.');
+  dashRedraw(w.id);
+}
+actions['pomo-toggle'] = (el) => {
+  const w = dashW(el.dataset.id); if (!w) return;
+  const p = pomo(w);
+  if (p.running) { p.left = pomoLeft(w); p.running = false; }
+  else { p.end = Date.now() + pomoLeft(w) * 1000; p.running = true; }
+  savePomo(); dashRedraw(w.id, '[data-a="pomo-toggle"]');
+};
+actions['pomo-reset'] = (el) => { const w = dashW(el.dataset.id); if (!w) return; Object.assign(pomo(w), { mode: 'focus', running: false, left: null, end: 0 }); savePomo(); dashRedraw(w.id, '[data-a="pomo-reset"]'); };
+actions['pomo-skip'] = (el) => { const w = dashW(el.dataset.id); if (!w) return; const p = pomo(w); Object.assign(p, { mode: p.mode === 'focus' ? 'break' : 'focus', running: false, left: null, end: 0 }); savePomo(); dashRedraw(w.id, '[data-a="pomo-skip"]'); };
+
+// ---- large date
+function bdHtml(w) {
+  const d = new Date(), c = w.config;
+  const time = d.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', ...(c.seconds ? { second: '2-digit' } : {}), hour12: !c.h24, timeZone: TZ });
+  const [clock, ap = ''] = time.split(' ');
+  return `<p class="bd-day">${esc(d.toLocaleDateString('en-US', { weekday: 'long', timeZone: TZ }))}</p>
+    <p class="bd-date">${esc(d.toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric', timeZone: TZ }))}</p>
+    <p class="bd-time">${esc(clock)}${ap ? `<small>${esc(ap.toLowerCase())}</small>` : ''}</p>`;
+}
+
+// ---- weather
+function wxBody() {
+  const x = S.home?.weather;
+  if (!x) return `<div class="wxw" aria-busy="true"><div class="wxw-in"><p class="wxw-l">Checking the sky…</p></div></div>`;
+  if (x.error) return `<div class="wxw none"><div class="wxw-in"><span class="wxw-i">${icon('cloud', 34, 1.7)}</span><p class="wxw-l">Weather isn’t available right now.</p></div></div>`;
+  const kind = WX_ICONS[x.kind] ? x.kind : 'sunny';
+  return `<div class="wxw k-${kind}" role="group" aria-label="Weather in ${esc(x.place)}: ${esc(x.label || x.sky)}, ${x.temp} degrees, high ${x.high}, low ${x.low}">
+    <img class="wxw-ph" src="${BASE}img/weather/${kind}.jpg" alt="" loading="lazy" onerror="this.remove()">
+    <div class="wxw-in"><span class="wxw-i">${WX_ICONS[kind].map((n) => icon(n, 34, 1.7)).join('')}</span>
+      <p class="wxw-t">${x.temp}°</p><p class="wxw-l">${esc(x.label || x.sky)}</p>
+      <p class="wxw-m"><span>${esc(x.place)}</span><span>High ${x.high}°, low ${x.low}°</span>${x.feels != null ? `<span class="x">Feels like ${x.feels}°</span><span class="x">Humidity ${x.humidity}%</span>` : ''}</p></div></div>`;
+}
+
+// ---- quick link
+function linkHost(u) { if (u.startsWith('/')) return 'lab' + u.replace(/\/$/, ''); try { return new URL(u).hostname.replace(/^www\./, ''); } catch { return u; } }
+
+// ---- calendar
+const CAL = {};
+function calRange(view) {
+  const t = localDay();
+  if (view === 'day') return [t, addDays(t, 1)];
+  if (view === 'week') return [t, addDays(t, 7)];
+  const first = t.slice(0, 8) + '01', dow = new Date(toUTC(first)).getUTCDay();
+  const from = addDays(first, -dow);
+  return [from, addDays(from, 42)];
+}
+function calLoad(w, fresh) {
+  const view = w.config.view || 'week', [from, to] = calRange(view), key = view + from;
+  const st = CAL[w.id];
+  if (!fresh && st && st.key === key && (st.loading || Date.now() - st.at < 600000)) return;
+  CAL[w.id] = { key, loading: true, data: st?.key === key ? st.data : null, at: Date.now() };
+  api('GET', 'dash/' + w.id + '/calendar', undefined, { from, to })
+    .then((data) => { CAL[w.id] = { key, data, at: Date.now() }; }, (e) => { CAL[w.id] = { key, error: e.message, at: Date.now() }; })
+    .then(() => dashRedraw(w.id));
+}
+const calTime = (iso) => { const [h, m] = iso.slice(11).split(':').map(Number); return ((h % 12) || 12) + (m ? ':' + pad2(m) : '') + (h < 12 ? ' am' : ' pm'); };
+const calOn = (ev, day) => ev.start.slice(0, 10) <= day && (ev.all_day ? ev.end.slice(0, 10) > day : ev.end.slice(0, 10) >= day && !(ev.end.slice(0, 10) === day && ev.end.slice(11) === '00:00' && ev.start.slice(0, 10) !== day));
+const calEv = (ev) => `<li class="${ev.all_day ? 'all' : ''}"><span class="t">${ev.all_day ? 'All day' : esc(calTime(ev.start))}</span><span class="n">${esc(ev.title)}${ev.location ? `<small>${esc(ev.location)}</small>` : ''}</span></li>`;
+function calBody(w) {
+  const c = w.config, view = c.view || 'week';
+  const head = `<header class="cal-h"><h3>${icon('cal', 17)} ${esc(w.title || 'Calendar')}</h3>
+    ${c.has_ical ? `<div class="seg tiny" role="group" aria-label="Calendar view">${[['day', 'Day'], ['week', 'Week'], ['month', 'Month']].map(([v, l]) => `<button type="button" data-a="cal-view" data-id="${esc(w.id)}" data-v="${v}" aria-pressed="${view === v}">${l}</button>`).join('')}</div>` : ''}</header>`;
+  if (!c.has_ical) return head + `<div class="cal-empty"><p>See what’s coming up from your Google Calendar.</p><button type="button" class="btn small primary" data-a="dash-edit" data-id="${esc(w.id)}">Connect Google Calendar</button></div>`;
+  calLoad(w);
+  const st = CAL[w.id] || {};
+  if (st.error) return head + `<div class="cal-empty"><p>${esc(st.error)}</p><button type="button" class="btn small" data-a="cal-retry" data-id="${esc(w.id)}">Try again</button></div>`;
+  if (!st.data) return head + '<div class="cal-empty" aria-busy="true"><p>Loading your calendar…</p></div>';
+  const evs = st.data.events || [], today = localDay();
+  if (view === 'day') {
+    const list = evs.filter((e) => calOn(e, today));
+    return head + `<div class="cal-b"><p class="cal-d">${esc(fmtDate(today, { weekday: 'long', month: 'long', day: 'numeric' }))}</p>${list.length ? `<ul class="cal-l">${list.map(calEv).join('')}</ul>` : '<p class="cal-none">Nothing on the calendar today.</p>'}</div>`;
+  }
+  if (view === 'week') {
+    let html = '';
+    for (let i = 0; i < 7; i++) {
+      const d = addDays(today, i), list = evs.filter((e) => calOn(e, d));
+      if (!list.length) continue;
+      html += `<p class="cal-d">${i === 0 ? 'Today' : i === 1 ? 'Tomorrow' : esc(fmtDate(d, { weekday: 'long', month: 'short', day: 'numeric' }))}</p><ul class="cal-l">${list.map(calEv).join('')}</ul>`;
+    }
+    return head + `<div class="cal-b">${html || '<p class="cal-none">Nothing in the next 7 days.</p>'}</div>`;
+  }
+  const from = st.data.from, month = today.slice(0, 7), sel = CAL[w.id].sel || today;
+  let cells = '';
+  for (let i = 0; i < 42; i++) {
+    const d = addDays(from, i), n = evs.filter((e) => calOn(e, d)).length;
+    cells += `<button type="button" class="${d.slice(0, 7) === month ? '' : 'out'}${d === today ? ' today' : ''}${n ? ' has' : ''}" data-a="cal-day" data-id="${esc(w.id)}" data-d="${d}" aria-pressed="${d === sel}" aria-label="${esc(fmtDate(d, { weekday: 'long', month: 'long', day: 'numeric' }))}${n ? ', ' + n + (n === 1 ? ' event' : ' events') : ''}">${+d.slice(8)}</button>`;
+  }
+  const list = evs.filter((e) => calOn(e, sel));
+  return head + `<div class="cal-b month"><div class="cal-m"><p class="cal-d">${esc(fmtDate(month + '-01', { month: 'long', year: 'numeric' }))}</p>
+      <div class="cal-g" role="group" aria-label="Days">${['S', 'M', 'T', 'W', 'T', 'F', 'S'].map((x) => `<span aria-hidden="true">${x}</span>`).join('')}${cells}</div></div>
+    <div class="cal-s"><p class="cal-d">${sel === today ? 'Today' : esc(fmtDate(sel, { weekday: 'long', month: 'short', day: 'numeric' }))}</p>${list.length ? `<ul class="cal-l">${list.map(calEv).join('')}</ul>` : '<p class="cal-none">Nothing this day.</p>'}</div></div>`;
+}
+actions['cal-view'] = async (el) => {
+  const w = dashW(el.dataset.id); if (!w) return;
+  w.config.view = el.dataset.v; dashRedraw(w.id, `[data-a="cal-view"][data-v="${el.dataset.v}"]`);
+  try { await api('PATCH', 'dash/' + w.id, { config: { view: el.dataset.v } }); } catch (e) { fail(e); }
+};
+actions['cal-day'] = (el) => { const st = CAL[el.dataset.id]; if (st) { st.sel = el.dataset.d; dashRedraw(el.dataset.id, `[data-a="cal-day"][data-d="${el.dataset.d}"]`); } };
+actions['cal-retry'] = (el) => { const w = dashW(el.dataset.id); if (w) { calLoad(w, true); dashRedraw(w.id); } };
+
+// ---- drawing one widget again without touching the rest of the page
+function dashRedraw(id, focusSel) {
+  const w = dashW(id), el = $(`.dw[data-wid="${CSS.escape(id)}"]`);
+  if (!w || !el) return;
+  const had = focusSel || (el.contains(document.activeElement) && document.activeElement.dataset.a ? `[data-a="${document.activeElement.dataset.a}"]` : '');
+  const tmp = document.createElement('div');
+  tmp.innerHTML = dashCard(w);
+  el.replaceWith(tmp.firstElementChild);
+  if (had) $(`.dw[data-wid="${CSS.escape(id)}"] ${had}`)?.focus({ preventScroll: true });
+}
+// One tick a second keeps countdowns, timers and the clock moving without redrawing the screen.
+setInterval(() => {
+  if (!$('#dash')) return;
+  for (const w of S.dash) {
+    if (w.type === 'countdown' && w.config.at) { const el = $(`[data-cd="${CSS.escape(w.id)}"]`); if (el) { const h = cdHtml(w); if (el.innerHTML !== h) el.innerHTML = h; } }
+    else if (w.type === 'bigdate') { const el = $(`[data-bd="${CSS.escape(w.id)}"]`); if (el) { const h = bdHtml(w); if (el.innerHTML !== h) el.innerHTML = h; } }
+    else if (w.type === 'pomodoro' && pomo(w).running) {
+      const left = pomoLeft(w);
+      if (left <= 0) { pomoDone(w); continue; }
+      const el = $(`[data-pomo="${CSS.escape(w.id)}"]`);
+      if (!el) continue;
+      $('[data-pomo-time]', el).textContent = pomoClock(left);
+      const arc = $('.arc', el), C = +arc.getAttribute('stroke-dasharray');
+      arc.setAttribute('stroke-dashoffset', (C * (1 - left / pomoTotal(w))).toFixed(2));
+    }
+  }
+  const run = S.dash.find((w) => w.type === 'pomodoro' && pomo(w).running);
+  const base = document.title.replace(/^\d\d:\d\d · /, '');
+  document.title = run ? pomoClock(pomoLeft(run)) + ' · ' + base : base;
+}, 1000);
+
+// ---- notes: save a moment after typing stops
+const noteTimers = {};
+inputs['dash-note'] = (el) => {
+  const id = el.dataset.id, w = dashW(id); if (!w) return;
+  w.config.text = el.value;
+  const st = $(`[data-note-state="${CSS.escape(id)}"]`); if (st) st.textContent = '';
+  clearTimeout(noteTimers[id]);
+  noteTimers[id] = setTimeout(() => saveNote(id), 700);
+};
+async function saveNote(id) {
+  const w = dashW(id); if (!w) return;
+  clearTimeout(noteTimers[id]); delete noteTimers[id];
+  try {
+    await api('PATCH', 'dash/' + id, { config: { text: w.config.text || '' } });
+    const st = $(`[data-note-state="${CSS.escape(id)}"]`); if (st) st.textContent = 'Saved';
+  } catch (e) { fail(e); }
+}
+addEventListener('pagehide', () => Object.keys(noteTimers).forEach((id) => {
+  const w = dashW(id); if (!w) return;
+  fetch(BASE + 'api.php?route=' + encodeURIComponent('dash/' + id), { method: 'POST', keepalive: true, credentials: 'same-origin', headers: { 'X-CSRF': CSRF, 'X-HTTP-Method-Override': 'PATCH', 'Content-Type': 'application/json' }, body: JSON.stringify({ config: { text: w.config.text || '' } }) });
+}));
+
+// ---- add, edit, size, order, remove
+actions['dash-add'] = (el) => openMenu(el, [{ header: 'Add a widget' }, ...DASH_TYPES.map(([value, label, ic, hint]) => ({ label, value, hint, icon: `<span class="ico">${icon(ic, 16)}</span>` }))], (type) => {
+  if (['countdown', 'quicklink', 'calendar'].includes(type)) return dashEdit(null, type);
+  dashCreate({ type });
+});
+async function dashCreate(body) {
+  try {
+    const { widget } = await api('POST', 'dash', body);
+    S.dash.push(widget); render();
+    $(`.dw[data-wid="${CSS.escape(widget.id)}"]`)?.scrollIntoView({ block: 'nearest', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+    return widget;
+  } catch (e) { fail(e); }
+}
+async function dashPatch(id, body, redraw = true) {
+  try {
+    const { widget } = await api('PATCH', 'dash/' + id, body);
+    const i = S.dash.findIndex((w) => w.id === id);
+    if (i >= 0) S.dash[i] = widget;
+    if (redraw) dashRedraw(id);
+    return widget;
+  } catch (e) { fail(e); }
+}
+actions['dash-edit'] = (el) => { const w = dashW(el.dataset.id); if (w) dashEdit(w, w.type); };
+actions['dash-menu'] = (el) => {
+  const w = dashW(el.dataset.id); if (!w) return;
+  const i = S.dash.indexOf(w);
+  const items = [{ label: 'Edit', value: 'edit', icon: `<span class="ico">${icon('edit', 16)}</span>` }];
+  if (w.type === 'notes') items.push({ header: 'Color' }, ...NOTE_COLORS.map(([v, l]) => ({ label: l, value: 'c:' + v, checked: (w.config.color || 'butter') === v, icon: `<span class="ico n-${v}"></span>` })));
+  items.push({ header: 'Size' }, ...DASH_SIZES.map(([cw, ch, l]) => ({ label: l, hint: cw + ' × ' + ch, value: 's:' + cw + ':' + ch, checked: w.w === cw && w.h === ch })), { sep: true });
+  if (i > 0) items.push({ label: 'Move earlier', value: 'up', icon: `<span class="ico">${icon('up', 16)}</span>` });
+  if (i < S.dash.length - 1) items.push({ label: 'Move later', value: 'down', icon: `<span class="ico">${icon('down', 16)}</span>` });
+  items.push({ label: 'Remove', value: 'remove', danger: true, icon: `<span class="ico">${icon('trash', 16)}</span>` });
+  openMenu(el, items, async (v) => {
+    const refocus = () => $(`.dw[data-wid="${CSS.escape(w.id)}"] .dw-more`)?.focus({ preventScroll: true });
+    if (v === 'edit') return dashEdit(w, w.type);
+    if (v.startsWith('c:')) { w.config.color = v.slice(2); dashRedraw(w.id); refocus(); return void dashPatch(w.id, { config: { color: w.config.color } }, false); }
+    if (v.startsWith('s:')) { const [, cw, ch] = v.split(':').map(Number); return dashResize(w.id, cw, ch).then(refocus); }
+    if (v === 'up' || v === 'down') return dashMove(w.id, v === 'up' ? -1 : 1).then(refocus);
+    if (v === 'remove' && await confirmBox('Remove “' + (w.title || DASH_NAME[w.type]) + '”?', w.type === 'notes' ? 'The note inside goes away with it.' : 'You can add it again any time.', 'Remove')) {
+      try { await api('DELETE', 'dash/' + w.id); S.dash = S.dash.filter((x) => x.id !== w.id); delete POMO[w.id]; savePomo(); delete CAL[w.id]; render(); } catch (e) { fail(e); }
+    }
+  });
+};
+async function dashResize(id, cw, ch) {
+  const w = dashW(id); if (!w) return;
+  cw = Math.max(1, Math.min(4, cw)); ch = Math.max(1, Math.min(3, ch));
+  if (w.w === cw && w.h === ch) return;
+  w.w = cw; w.h = ch; dashRedraw(id);
+  try { await api('PATCH', 'dash/' + id, { w: cw, h: ch }); } catch (e) { fail(e); }
+}
+async function dashMove(id, by) {
+  const i = S.dash.findIndex((w) => w.id === id), j = i + by;
+  if (i < 0 || j < 0 || j >= S.dash.length) return;
+  S.dash.splice(j, 0, S.dash.splice(i, 1)[0]);
+  render();
+  try { await api('PUT', 'dash/order', { ids: S.dash.map((w) => w.id) }); } catch (e) { fail(e); }
+}
+// Drag the corner to make a widget cover more or fewer cells; arrow keys do the same.
+document.addEventListener('pointerdown', (e) => {
+  const h = e.target.closest?.('[data-dash-resize]');
+  if (!h || e.button) return;
+  const id = h.dataset.dashResize, w = dashW(id), card = h.closest('.dw'), grid = $('#dash');
+  if (!w || !grid) return;
+  e.preventDefault();
+  h.setPointerCapture(e.pointerId);
+  const cs = getComputedStyle(grid), cols = cs.gridTemplateColumns.split(' ').length;
+  const gap = parseFloat(cs.columnGap) || 0, colW = parseFloat(cs.gridTemplateColumns) || 1, rowH = parseFloat(cs.gridAutoRows) || 1;
+  const box = card.getBoundingClientRect();
+  let cw = w.w, ch = w.h;
+  card.classList.add('sizing');
+  const move = (ev) => {
+    const nw = Math.max(1, Math.min(Math.min(4, cols), Math.round((ev.clientX - box.left + gap) / (colW + gap))));
+    const nh = Math.max(1, Math.min(3, Math.round((ev.clientY - box.top + gap) / (rowH + gap))));
+    if (nw === cw && nh === ch) return;
+    cw = nw; ch = nh;
+    card.style.setProperty('--w', cw); card.style.setProperty('--h', ch);
+    card.className = card.className.replace(/\bw\d\b/, 'w' + cw).replace(/\bh\d\b/, 'h' + ch);
+  };
+  const up = () => {
+    h.removeEventListener('pointermove', move); h.removeEventListener('pointerup', up); h.removeEventListener('pointercancel', up);
+    card.classList.remove('sizing');
+    const [ow, oh] = [w.w, w.h];
+    if (cw !== ow || ch !== oh) { w.w = -1; dashResize(id, cw, ch); }
+  };
+  h.addEventListener('pointermove', move); h.addEventListener('pointerup', up); h.addEventListener('pointercancel', up);
+});
+document.addEventListener('keydown', (e) => {
+  const h = e.target.closest?.('[data-dash-resize]');
+  if (!h) return;
+  const w = dashW(h.dataset.dashResize); if (!w) return;
+  const d = { ArrowRight: [1, 0], ArrowLeft: [-1, 0], ArrowDown: [0, 1], ArrowUp: [0, -1] }[e.key];
+  if (!d) return;
+  e.preventDefault();
+  dashResize(w.id, w.w + d[0], w.h + d[1]).then(() => $(`[data-dash-resize="${CSS.escape(w.id)}"]`)?.focus({ preventScroll: true }));
+});
+
+// The form for a new widget or one being changed.
+function dashEdit(w, type) {
+  const c = w?.config || {}, isNew = !w;
+  const f = (label, html, note = '') => `<label class="field"><span>${label}</span>${html}${note ? `<small>${note}</small>` : ''}</label>`;
+  const seg = (name, opts, cur) => `<div class="pickrow" role="radiogroup">${opts.map(([v, l]) => `<label class="chip-r"><input type="radio" name="${name}" value="${v}" ${String(cur) === String(v) ? 'checked' : ''}><span>${l}</span></label>`).join('')}</div>`;
+  const pic = (label) => `<div class="field"><span>${label}</span><div class="picrow"><span class="picprev" data-prev>${c.image ? `<img src="${esc(fileUrl(c.image))}" alt="">` : icon('image', 22)}</span>
+      <button type="button" class="btn small" data-pick>${icon('up', 15)} Upload</button><button type="button" class="btn small ghost" data-clear ${c.image ? '' : 'hidden'}>Remove</button>
+      <input type="file" accept="image/png,image/jpeg,image/webp,image/gif" hidden data-file><input type="hidden" name="image" value="${esc(c.image || '')}"></div></div>`;
+  let body = f('Name', `<input name="title" value="${esc(w?.title || '')}" maxlength="80" placeholder="${esc(DASH_NAME[type])}" ${type === 'countdown' || type === 'quicklink' ? 'required' : ''} autofocus>`);
+  if (type === 'countdown') {
+    const [d = '', t = ''] = (c.at || '').split('T');
+    body += `<div class="two">${f('Date', `<input type="date" name="d" value="${esc(d)}" required>`)}${f('Time (optional)', `<input type="time" name="t" value="${esc(t === '00:00' ? '' : t)}">`)}</div>
+      <div class="field"><span>Count down in</span>${seg('show', [['d', 'Days'], ['dhm', 'Days, hours, minutes'], ['dhms', 'Days, hours, minutes, seconds']], c.show || 'd')}</div>
+      ${pic('Icon or photo')}
+      <div class="field"><span>Show the picture as</span>${seg('fit', [['icon', 'A small icon'], ['photo', 'A photo behind the countdown']], c.fit || 'icon')}</div>`;
+  } else if (type === 'pomodoro') {
+    body += `<div class="two">${f('Focus minutes', `<input type="number" name="focus" min="1" max="180" value="${c.focus || 25}" required>`)}${f('Break minutes', `<input type="number" name="break" min="1" max="60" value="${c.break || 5}" required>`)}</div>`;
+  } else if (type === 'calendar') {
+    body += f('Google Calendar secret address', `<input name="ical" type="url" placeholder="${c.has_ical ? 'Connected. Paste a new address to change it.' : 'https://calendar.google.com/calendar/ical/…/basic.ics'}" ${c.has_ical ? '' : 'required'} autocomplete="off">`,
+      'In Google Calendar on a computer: Settings, pick your calendar on the left, then copy “Secret address in iCal format”. Nook only reads it, and keeps the address on the server.')
+      + `<div class="field"><span>Show</span>${seg('view', [['day', 'Day'], ['week', 'Week'], ['month', 'Month']], c.view || 'week')}</div>`
+      + (c.has_ical ? '<p><button type="button" class="linkbtn" data-disconnect>Disconnect this calendar</button></p>' : '');
+  } else if (type === 'notes') {
+    body += `<div class="field"><span>Color</span>${seg('color', NOTE_COLORS, c.color || 'butter')}</div>`;
+  } else if (type === 'quicklink') {
+    body += f('Link', `<input name="url" value="${esc(c.url || '')}" placeholder="https://… or /apps/deadlines/" required maxlength="900" list="dash-apps"><datalist id="dash-apps">${LAB_APPS.map(([l, u]) => `<option value="${u}">${l}</option>`).join('')}</datalist>`, 'A website, or one of your lab apps: ' + LAB_APPS.map(([l, u]) => `<button type="button" class="linkbtn" data-url="${u}" data-name="${l}">${l}</button>`).join(', ') + '.')
+      + `<div class="field"><span>Icon</span><div class="icons">${(S.linkIcons || ['globe']).map((n) => `<label class="iconpick" title="${n}"><input type="radio" name="icon" value="${n}" ${(c.icon || 'globe') === n ? 'checked' : ''}><span aria-hidden="true">${icon(n, 20)}</span><span class="vh">${n}</span></label>`).join('')}</div></div>
+      ${pic('Or your own picture')}
+      <div class="field"><span>Color</span>${seg('color', [...NOTE_COLORS, ['maroon', 'Maroon']], c.color || 'coral')}</div>`;
+  } else if (type === 'bigdate') {
+    body += `<label class="check"><input type="checkbox" name="seconds" ${c.seconds ? 'checked' : ''}> Show seconds</label><label class="check"><input type="checkbox" name="h24" ${c.h24 ? 'checked' : ''}> 24-hour clock</label>`;
+  } else if (type === 'weather') {
+    body += '<p>Weather is for New Braunfels and updates every half hour.</p>';
+  }
+  const d = dialog(`<form class="dashform"><h2>${isNew ? 'Add' : 'Edit'} ${esc(DASH_NAME[type].toLowerCase())}</h2>${body}
+    <div class="row"><button type="button" class="btn ghost" data-x>Cancel</button><button type="submit" class="btn primary">${isNew ? 'Add widget' : 'Save'}</button></div></form>`);
+  const form = $('form', d);
+  $('[data-x]', d).onclick = closeDialog;
+  $$('[data-url]', d).forEach((b) => { b.onclick = () => { form.url.value = b.dataset.url; if (!form.title.value) form.title.value = b.dataset.name; }; });
+  const file = $('[data-file]', d);
+  if (file) {
+    $('[data-pick]', d).onclick = () => file.click();
+    $('[data-clear]', d).onclick = () => { form.image.value = ''; $('[data-prev]', d).innerHTML = icon('image', 22); $('[data-clear]', d).hidden = true; };
+    file.onchange = async () => {
+      if (!file.files[0]) return;
+      const fd = new FormData(); fd.append('file', file.files[0]);
+      $('[data-pick]', d).disabled = true;
+      try {
+        const res = await api('POST', 'uploads', fd);
+        form.image.value = res.file.id;
+        $('[data-prev]', d).innerHTML = `<img src="${esc(fileUrl(res.file.id))}" alt="">`;
+        $('[data-clear]', d).hidden = false;
+        if (type === 'countdown' && !c.image) { const r = form.querySelector('input[name=fit][value=photo]'); if (r && file.files[0].size > 150000) r.checked = true; }
+      } catch (e) { fail(e); }
+      $('[data-pick]', d).disabled = false; file.value = '';
+    };
+  }
+  const dis = $('[data-disconnect]', d);
+  if (dis) dis.onclick = async () => { closeDialog(); delete CAL[w.id]; await dashPatch(w.id, { config: { ical: '' } }); };
+  form.onsubmit = async (e) => {
+    e.preventDefault();
+    const v = (n) => form.elements[n]?.value ?? '';
+    const cfg = {};
+    if (type === 'countdown') Object.assign(cfg, { at: v('d') + (v('t') ? 'T' + v('t') : ''), show: v('show'), image: v('image'), fit: v('fit') });
+    if (type === 'pomodoro') Object.assign(cfg, { focus: +v('focus'), break: +v('break') });
+    if (type === 'calendar') { cfg.view = v('view'); if (v('ical').trim()) cfg.ical = v('ical').trim(); }
+    if (type === 'notes') cfg.color = v('color');
+    if (type === 'quicklink') Object.assign(cfg, { url: v('url').trim(), icon: v('icon'), image: v('image'), color: v('color') });
+    if (type === 'bigdate') Object.assign(cfg, { seconds: form.seconds.checked, h24: form.h24.checked });
+    const btn = $('[type=submit]', d); btn.disabled = true;
+    try {
+      if (isNew) { const { widget } = await api('POST', 'dash', { type, title: v('title').trim(), config: cfg }); S.dash.push(widget); closeDialog(); render(); }
+      else {
+        const { widget } = await api('PATCH', 'dash/' + w.id, { title: v('title').trim(), config: cfg });
+        S.dash[S.dash.findIndex((x) => x.id === w.id)] = widget;
+        if (type === 'calendar') delete CAL[w.id];
+        if (type === 'pomodoro') { const p = pomo(widget); if (!p.running) p.left = null; savePomo(); }
+        closeDialog(); dashRedraw(w.id);
+      }
+    } catch (err) { btn.disabled = false; fail(err); }
+  };
+}
+
+// ---------------------------------------------------------------- profile photo and dark mode
+actions['profile'] = (el) => {
+  const me = person(S.me), other = S.people.find((p) => !p.bot && p.id !== S.me);
+  openMenu(el, [{ header: me?.name || '' }, { label: me?.photo ? 'Change profile photo' : 'Upload a profile photo', value: 'up', icon: `<span class="ico">${icon('camera', 16)}</span>` },
+    ...(me?.photo ? [{ label: 'Remove photo', value: 'rm', icon: `<span class="ico">${icon('trash', 16)}</span>` }] : []),
+    ...(other ? [{ sep: true }, { label: 'Switch to ' + other.name, value: 'sw', icon: avatar(other.id, 'sm') }] : [])], async (v) => {
+    if (v === 'sw') return setMe(other.id);
+    if (v === 'rm') { try { S.people = (await api('DELETE', 'photo')).people; render(); } catch (e) { fail(e); } return; }
+    const inp = Object.assign(document.createElement('input'), { type: 'file', accept: 'image/png,image/jpeg,image/webp,image/gif' });
+    inp.onchange = async () => {
+      if (!inp.files[0]) return;
+      const fd = new FormData(); fd.append('file', inp.files[0]);
+      try { S.people = (await api('POST', 'photo', fd)).people; render(); toast('Looking good.'); } catch (e) { fail(e); }
+    };
+    inp.click();
+  });
+};
+const isDark = () => document.documentElement.dataset.theme === 'dark';
+actions['theme'] = () => {
+  S.ui.theme = isDark() ? 'light' : 'dark'; saveUi();
+  document.documentElement.dataset.theme = S.ui.theme;
+  render();
+  $('[data-a="theme"]')?.focus({ preventScroll: true });
+};
+
 // ---------------------------------------------------------------- Home
 const RANGE_TITLE = { 7: 'This week', 30: 'This month', mtd: 'Month to date' };
 async function loadHome(fresh = false) {
@@ -1272,7 +1780,7 @@ function screenHome(r) {
   const who = S.ui.homeWho === 'everyone' ? '' : S.ui.homeWho === 'me' ? S.me : S.ui.homeWho;
   const todays = sortTasks(S.tasks.filter((t) => t.status !== 'done' && t.due && t.due <= S.today && (!who || t.assignee === who)), { key: 'priority', dir: 1 });
   const open = S.tasks.filter((t) => t.status !== 'done');
-  const w = S.home?.weather, q = S.home?.quote;
+  const q = S.home?.quote;
   const mine = sortTasks(open.filter((t) => t.due && dayDiff(t.due) <= 7 && (!who || t.assignee === who)), { key: 'due', dir: 1 });
   const CAP = 8;
   const groups = [['overdue', 'Overdue', 'c-mauve'], ['today', 'Today', 'c-coral'], ['week', 'Next 7 days', 'c-tan']]
@@ -1284,12 +1792,12 @@ function screenHome(r) {
   const title = !who ? 'Everyone’s tasks' : who === S.me ? 'My tasks' : esc(firstName(who)) + '’s tasks';
   const main = `
     <header class="ph home"><div><h1>Hello, <em>${esc(me?.name)}</em></h1><p class="sub" id="clock">${esc(clockText())}</p></div>
-      ${weatherWidget(w)}
       <div class="ph-actions">
         <button type="button" class="ib soft" data-a="bell" aria-label="Notifications" data-tip="Notifications">${icon('bell', 20)}${hasUnread() ? '<span class="dot" aria-label="New activity"></span>' : ''}</button>
         <span class="gap"></span>
         <button type="button" class="btn primary" data-a="new-task">${icon('plus', 18)} New task</button>
       </div></header>
+    ${dashSection()}
     <section aria-labelledby="h-month">
       <div class="sec-head"><h2 class="sec" id="h-month">${RANGE_TITLE[S.ui.homeRange]}</h2>
         <div class="seg" role="group" aria-label="Time range">${[['7', '7 days'], ['30', '30 days'], ['mtd', 'Month to date']].map(([v, l]) => `<button type="button" data-a="range" data-v="${v}" aria-pressed="${S.ui.homeRange === v}">${l}</button>`).join('')}</div></div>
@@ -1305,15 +1813,6 @@ function screenHome(r) {
   const quote = q ? `<p class="quote-line">“${esc(q.text)}” ${esc(q.author)}${q.via ? ' <span>via <a href="https://zenquotes.io/" target="_blank" rel="noopener">ZenQuotes</a></span>' : ''}</p>` : '';
   const panel = detailsPanel() ?? panelShell(who ? 'Coming up' : 'Pinned views', team + (pins ? `<div class="pins">${pins}</div>` : who ? '' : '<p class="muted">Pin a saved view from Everything to see it here.</p>') + quote);
   return { main, panel, title: 'Home' };
-}
-// Small weather line in the Home header (Open-Meteo, New Braunfels).
-function weatherWidget(w) {
-  if (!w) return '<div class="wx" aria-busy="true"><span class="wx-i">' + icon('sun', 18) + '</span><span><b>…</b></span></div>';
-  if (w.error) return `<div class="wx"><span class="wx-i">${icon('cloud', 18)}</span><span><b>Weather unavailable</b></span></div>`;
-  const sky = (w.sky || '').toLowerCase();
-  const ic = /snow/.test(sky) ? 'snow' : /rain|drizzle|shower|storm|thunder/.test(sky) ? 'rain' : /cloud|overcast|fog/.test(sky) ? 'cloud' : 'sun';
-  return `<div class="wx" role="group" aria-label="Weather in ${esc(w.place)}: ${esc(w.sky)}, ${w.temp} degrees, high ${w.high}, low ${w.low}">
-    <span class="wx-i">${icon(ic, 18)}</span><span><b>${w.temp}° ${esc(w.sky)}</b><small>H ${w.high}° L ${w.low}°</small></span></div>`;
 }
 function comingUp(tasks, days = 7, from = 0) {
   let html = '';
