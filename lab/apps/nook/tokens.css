@@ -45,7 +45,11 @@
   --r-control: 13px;
   --r-card: 16px;
   --r-column: 21px;
-  --shadow-float: 0 10px 30px rgba(46, 26, 40, .07);
-  --shadow-pop: 0 18px 50px rgba(46, 26, 40, .16);
+  /* No drop shadows anywhere: cards and popovers get a 1px line and a light fill instead. */
+  --shadow-float: none;
+  --shadow-pop: none;
+  --card-bg: #FFFCF9;
+  --card-line: #EBE3DE;
+  --card-line-hover: #D6C9C2;
   --focus: 2px solid #2E1A28;
 }

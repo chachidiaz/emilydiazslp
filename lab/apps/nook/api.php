@@ -25,6 +25,8 @@
 //   GET    /api/views · POST /api/views     {id?, name?, filters?, pinned?, delete?, scope?, private?}
 //   GET    /api/files/:id                   download a file from a "File upload" field
 //   POST   /api/tasks/:id/files?field=      multipart "file": add a file to a file field
+//   POST   /api/lists/:id/files?field=      multipart "file": add a file to a client (its Files, or a file field)
+//   Client boards: folders are branches. POST /api/folders {space, name, copy_from?} · PATCH /api/folders/:id {board: {stages, fields}}
 //   GET    /api/home?range=7|30|mtd         stats cards, weather, quote
 //   GET    /api/notifications
 //
@@ -155,7 +157,10 @@ try {
     if ($r0 === 'lists') {
         if ($id === null && $method === 'GET') nk_out(200, ['lists' => nk_lists($db)]);
         if ($id === null && $method === 'POST') nk_out(201, ['list' => nk_create_list($db, $body)]);
-        if ($id !== null && $method === 'PATCH') nk_out(200, ['list' => nk_update_list($db, $id, $body)]);
+        if ($id !== null && $sub === null && $method === 'PATCH') nk_out(200, ['list' => nk_update_list($db, $id, $body)]);
+        if ($id !== null && $sub === 'files' && $method === 'POST') {
+            nk_out(200, ['list' => nk_add_client_file($db, $id, (string) ($_GET['field'] ?? ''), $_FILES['file'] ?? [], $by)]);
+        }
     }
 
     if ($r0 === 'tasks') {

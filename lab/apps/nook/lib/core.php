@@ -18,7 +18,7 @@ const NK_PEOPLE = [
 const NK_COVERS = ['gift', 'page', 'envelope', 'camera', 'chart', 'calendar', 'heart', 'star'];
 // Icons and colors a space can have (the icon names match the screens' icon set).
 const NK_SPACE_ICONS = ['megaphone', 'people', 'briefcase', 'globe', 'heart', 'star', 'book', 'cal', 'chart', 'gift', 'camera', 'mail', 'chat', 'home', 'spark', 'folder'];
-const NK_SPACE_COLORS = ['coral', 'sage', 'mauve', 'tan', 'maroon'];
+const NK_SPACE_COLORS = ['coral', 'sage', 'mauve', 'tan', 'maroon', 'butter'];
 const NK_BLOCK_TYPES = ['text', 'heading', 'todo', 'bullet', 'callout', 'divider', 'task'];
 
 class NkError extends Exception
@@ -111,6 +111,9 @@ function nk_migrate(PDO $db): void
     nk_add_col($db, 'docs', 'folder_id', "TEXT NOT NULL DEFAULT ''");
     nk_add_col($db, 'views', 'scope', "TEXT NOT NULL DEFAULT ''");
     nk_add_col($db, 'views', 'owner', "TEXT NOT NULL DEFAULT ''");
+    nk_add_col($db, 'folders', 'board', "TEXT NOT NULL DEFAULT ''");
+    nk_add_col($db, 'docs', 'list_id', "TEXT NOT NULL DEFAULT ''");
+    nk_add_col($db, 'files', 'list_id', "TEXT NOT NULL DEFAULT ''");
     $hadLayouts = in_array('fields', array_column($db->query('PRAGMA table_info(lists)')->fetchAll(), 'name'), true);
     nk_add_col($db, 'lists', 'fields', "TEXT NOT NULL DEFAULT ''");
     $cols = array_column($db->query('PRAGMA table_info(lists)')->fetchAll(), 'name');
@@ -148,6 +151,7 @@ function nk_migrate(PDO $db): void
         $st->execute(['business-clients']);
         if (!$st->fetchColumn()) nk_create_space($db, ['name' => 'Business clients', 'icon' => 'briefcase', 'color' => 'coral', 'kind' => 'clients']);
     }
+    if (nk_setting($db, 'branches_v1') === null) nk_migrate_branches($db);
     if (nk_setting($db, 'fields') === null) {
         // Custom fields used to be free-form names on each task. Turn every name in use into a text field,
         // and key each task's values by the new field's id.
@@ -719,14 +723,13 @@ function nk_space_out(array $r): array
     $kind = ($r['kind'] ?? 'tasks') === 'clients' ? 'clients' : 'tasks';
     $o = ['id' => $r['id'], 'name' => $r['name'], 'color' => $r['color'], 'icon' => $r['icon'], 'sort' => (int) $r['sort'], 'kind' => $kind,
         'default_view' => $r['default_view'] ?? ''];
-    if ($kind === 'clients') $o['board'] = (json_decode($r['board'] ?? '', true) ?: []) + nk_default_board();
     return $o;
 }
 
 // ---------- client boards: a space whose lists are clients, each at a stage with its own field values ----------
 
-// Client board fields keep the original, simpler set of types.
-const NK_RECORD_TYPES = ['text' => 'Text', 'number' => 'Number', 'date' => 'Date', 'select' => 'Dropdown', 'checkbox' => 'Checkbox', 'note' => 'Long text'];
+// Client fields take every task field type, plus "note": a big notes area.
+const NK_RECORD_TYPES = NK_FIELD_TYPES + ['note' => 'Notes'];
 
 function nk_default_board(): array
 {
@@ -753,7 +756,7 @@ function nk_clean_board(array $b, array $old): array
     if (!$stages) throw new NkError('A client board needs at least one stage.');
     $fields = [];
     $seen = [];
-    foreach (array_slice((array) ($b['fields'] ?? []), 0, 24) as $f) {
+    foreach (array_slice((array) ($b['fields'] ?? []), 0, 40) as $f) {
         if (!is_array($f)) continue;
         $name = nk_text($f['name'] ?? '', 40, 'field name', true);
         if (isset($seen[mb_strtolower($name)])) throw new NkError("Two fields are called \"$name\".");
@@ -761,7 +764,7 @@ function nk_clean_board(array $b, array $old): array
         $type = (string) ($f['type'] ?? 'text');
         if (!isset(NK_RECORD_TYPES[$type])) throw new NkError('Field type must be one of: ' . implode(', ', array_keys(NK_RECORD_TYPES)) . '.');
         $opts = [];
-        foreach ($type === 'select' ? (array) ($f['options'] ?? []) : [] as $o) {
+        foreach (in_array($type, ['select', 'labels'], true) ? (array) ($f['options'] ?? []) : [] as $o) {
             $o = nk_text(is_scalar($o) ? $o : '', 40, 'option');
             if ($o !== '' && !in_array(mb_strtolower($o), array_map('mb_strtolower', $opts), true)) $opts[] = $o;
         }
@@ -771,26 +774,20 @@ function nk_clean_board(array $b, array $old): array
     return ['stages' => $stages, 'fields' => $fields];
 }
 
-// One client field value, checked against its type. Dropdowns take a new option and add it to the board.
-function nk_record_value(array $f, $v): string
+// One client field value, checked against its type. Dropdowns and labels take new options (added to the branch).
+function nk_record_value(array $f, $v)
 {
-    if ($f['type'] === 'note') return nk_text(is_scalar($v) ? $v : '', 4000, $f['name']);
-    if ($f['type'] === 'select') {
-        $v = trim((string) (is_scalar($v) ? $v : ''));
-        foreach ($f['options'] as $o) {
-            if (mb_strtolower($o) === mb_strtolower($v)) return $o;
-        }
-        return mb_substr($v, 0, 40);
-    }
+    if ($f['type'] === 'note') return mb_substr(trim(is_scalar($v) ? (string) $v : ''), 0, 20000);
+    if (is_array($v) && !in_array($f['type'], ['labels', 'file'], true)) $v = implode(', ', array_map(fn ($x) => is_scalar($x) ? (string) $x : '', $v));
     return nk_field_value($f, $v);
 }
 
-// Stage and field values for a client (a list in a client board). Keys are field ids or names.
-function nk_shape_record(PDO $db, array $space, array $l, array $b): array
+// Stage and field values for a client (a list in a branch of a client board). Keys are field ids or names;
+// "_files" is the client's own Files section. File values are the ids of files to keep.
+function nk_shape_record(PDO $db, array $br, array $l, array $b): array
 {
     $o = [];
-    $board = $space['board'] ?? null;
-    if (!$board) return $o;
+    $board = $br['board'];
     if (array_key_exists('stage', $b)) {
         $ref = mb_strtolower(trim((string) $b['stage']));
         $hit = null;
@@ -805,23 +802,193 @@ function nk_shape_record(PDO $db, array $space, array $l, array $b): array
         $rec = (array) ($l['record'] ?? []);
         $addOpts = false;
         foreach ($vals as $k => $v) {
+            if ($k === '_files') { $rec['_files'] = nk_keep_client_files($db, $l['id'] ?? '', '_files', $v); continue; }
             $fi = null;
             foreach ($board['fields'] as $i => $f) {
                 if ($f['id'] === $k || mb_strtolower($f['name']) === mb_strtolower((string) $k)) $fi = $i;
             }
-            if ($fi === null) throw new NkError("No field called \"$k\" on {$space['name']}. Fields: " . implode(', ', array_column($board['fields'], 'name')) . '.');
+            if ($fi === null) throw new NkError("No field called \"$k\" in {$br['name']}. Fields: " . implode(', ', array_column($board['fields'], 'name')) . '.');
             $f = $board['fields'][$fi];
+            if ($f['type'] === 'file') { $rec[$f['id']] = nk_keep_client_files($db, $l['id'] ?? '', $f['id'], $v); continue; }
             $val = nk_record_value($f, $v);
-            if ($f['type'] === 'select' && $val !== '' && !in_array($val, $f['options'], true)) {
-                $board['fields'][$fi]['options'][] = $val;
-                $addOpts = true;
+            foreach (in_array($f['type'], ['select', 'labels'], true) ? (array) $val : [] as $x) {
+                if ($x !== '' && !in_array($x, $board['fields'][$fi]['options'], true)) { $board['fields'][$fi]['options'][] = $x; $addOpts = true; }
             }
             $rec[$f['id']] = $val;
         }
-        $o['record'] = json_encode((object) array_filter($rec, fn ($v) => $v !== ''), JSON_UNESCAPED_UNICODE);
-        if ($addOpts) $db->prepare('UPDATE spaces SET board = ? WHERE id = ?')->execute([json_encode($board, JSON_UNESCAPED_UNICODE), $space['id']]);
+        $o['record'] = json_encode((object) array_filter($rec, fn ($v) => $v !== '' && $v !== []), JSON_UNESCAPED_UNICODE);
+        if ($addOpts) $db->prepare('UPDATE folders SET board = ? WHERE id = ?')->execute([json_encode($board, JSON_UNESCAPED_UNICODE), $br['id']]);
     }
     return $o;
+}
+
+// The files a client keeps under one key: the ids sent that belong to it. Files not sent are deleted.
+function nk_keep_client_files(PDO $db, string $listId, string $key, $v): array
+{
+    if ($listId === '') return [];
+    $ids = [];
+    foreach (is_array($v) ? $v : [] as $x) $ids[] = is_array($x) ? (string) ($x['id'] ?? '') : (string) $x;
+    $st = $db->prepare('SELECT * FROM files WHERE list_id = ? AND field_id = ?');
+    $st->execute([$listId, $key]);
+    $keep = [];
+    foreach ($st->fetchAll() as $r) {
+        if (in_array($r['id'], $ids, true)) $keep[] = ['id' => $r['id'], 'name' => $r['name'], 'size' => (int) $r['size'], 'mime' => $r['mime'], 'at' => $r['created_at']];
+        else nk_delete_file_row($db, $r);
+    }
+    return $keep;
+}
+
+// Add an uploaded file to a client: to its Files section (no field) or to one of its file fields.
+function nk_add_client_file(PDO $db, string $listId, string $fieldRef, array $file, string $by): array
+{
+    $l = nk_get_list($db, $listId);
+    $br = nk_branch_of_list($db, $l);
+    if (!$br) throw new NkError("{$l['name']} isn't a client.");
+    $key = '_files';
+    if ($fieldRef !== '') {
+        $f = null;
+        foreach ($br['board']['fields'] as $x) if ($x['id'] === $fieldRef || mb_strtolower($x['name']) === mb_strtolower($fieldRef)) $f = $x;
+        if (!$f || $f['type'] !== 'file') throw new NkError('That isn\'t a file field.');
+        $key = $f['id'];
+    }
+    if (($file['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_OK) throw new NkError("The file didn't upload. Files can be up to 20 MB.");
+    if ($file['size'] > 20 * 1024 * 1024) throw new NkError('That file is over 20 MB.');
+    $name = mb_substr(preg_replace('/[\x00-\x1f\/\\\\]+/', '', (string) ($file['name'] ?? 'file')) ?: 'file', 0, 120);
+    $mime = (new finfo(FILEINFO_MIME_TYPE))->file($file['tmp_name']) ?: 'application/octet-stream';
+    $id = nk_uid();
+    if (!move_uploaded_file($file['tmp_name'], nk_files_dir() . '/' . $id)) throw new NkError("Couldn't save the file on the server.", 500);
+    $db->prepare('INSERT INTO files (id, task_id, list_id, field_id, name, mime, size, path, created_by, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
+        ->execute([$id, '', $l['id'], $key, $name, $mime, (int) $file['size'], $id, $by, nk_now()]);
+    $cur = array_column((array) (((array) $l['record'])[$key] ?? []), 'id');
+    $cur[] = $id;
+    return nk_update_list($db, $l['id'], ['record' => [$key => $cur]]);
+}
+
+// ---------- branches: the folders of a client board. Each has its own stages and client fields. ----------
+
+function nk_folder_out(array $r): array
+{
+    $o = ['id' => $r['id'], 'space_id' => $r['space_id'], 'name' => $r['name'], 'sort' => (int) $r['sort'], 'default_view' => $r['default_view'] ?? ''];
+    if (($r['board'] ?? '') !== '') $o['board'] = (json_decode($r['board'], true) ?: []) + ['stages' => [], 'fields' => []];
+    return $o;
+}
+
+// The branches of a client board, each with a board (one is given to a branch that has none).
+function nk_branches(PDO $db, string $spaceId): array
+{
+    $out = [];
+    foreach (nk_folders($db) as $f) {
+        if ($f['space_id'] !== $spaceId) continue;
+        if (empty($f['board']['stages'])) {
+            $f['board'] = nk_default_board();
+            $db->prepare('UPDATE folders SET board = ? WHERE id = ?')->execute([json_encode($f['board'], JSON_UNESCAPED_UNICODE), $f['id']]);
+        }
+        $out[] = $f;
+    }
+    return $out;
+}
+
+// A branch by id or name. With no name: the only branch, or a new "Clients" branch when there are none.
+function nk_branch_for(PDO $db, array $space, $ref): array
+{
+    $ref = trim((string) $ref);
+    $brs = nk_branches($db, $space['id']);
+    if ($ref !== '') {
+        foreach ($brs as $br) if ($br['id'] === $ref || mb_strtolower($br['name']) === mb_strtolower($ref)) return $br;
+        throw new NkError("No branch called \"$ref\" in {$space['name']}. Branches: " . (implode(', ', array_column($brs, 'name')) ?: 'none yet') . '.');
+    }
+    if (count($brs) === 1) return $brs[0];
+    if (!$brs) return nk_create_folder($db, ['space_id' => $space['id'], 'name' => 'Clients']);
+    throw new NkError("Say which branch of {$space['name']}: " . implode(', ', array_column($brs, 'name')) . '.');
+}
+
+function nk_branch_of_list(PDO $db, array $l): ?array
+{
+    $space = nk_get_space($db, $l['space_id']);
+    if ($space['kind'] !== 'clients' || $l['folder'] === '') return null;
+    foreach (nk_branches($db, $space['id']) as $br) if ($br['name'] === $l['folder']) return $br;
+    return null;
+}
+
+// Every client in a client board sits in a branch with a board, at one of its stages. Clients with no branch go
+// into $name; branches with no board get $board (or the default one).
+function nk_ensure_branches(PDO $db, string $spaceId, ?array $board, string $name): void
+{
+    $st = $db->prepare("SELECT COUNT(*) FROM lists WHERE space_id = ? AND folder = ''");
+    $st->execute([$spaceId]);
+    if ((int) $st->fetchColumn() > 0) {
+        nk_ensure_folder($db, $spaceId, $name);
+        $db->prepare("UPDATE lists SET folder = ?, project_id = '' WHERE space_id = ? AND folder = ''")->execute([$name, $spaceId]);
+    }
+    $st = $db->prepare("UPDATE folders SET board = ? WHERE space_id = ? AND board = ''");
+    $st->execute([json_encode($board ?: nk_default_board(), JSON_UNESCAPED_UNICODE), $spaceId]);
+    foreach (nk_branches($db, $spaceId) as $br) {
+        $ids = array_column($br['board']['stages'], 'id');
+        $in = implode(',', array_map([$db, 'quote'], $ids));
+        $db->prepare("UPDATE lists SET stage = ? WHERE space_id = ? AND folder = ? AND stage NOT IN ($in)")->execute([$ids[0], $spaceId, $br['name']]);
+    }
+}
+
+// One-time: client boards get branches. The "Business clients" board becomes a branch of Client Hub, and
+// Client Hub's own clients go into a "Private practice" branch. Each keeps its stages, fields and values.
+function nk_migrate_branches(PDO $db): void
+{
+    $db->beginTransaction();
+    $hub = $db->query("SELECT * FROM spaces WHERE id = 'client' AND kind = 'clients'")->fetch();
+    $biz = $hub ? $db->query("SELECT * FROM spaces WHERE kind = 'clients' AND id != 'client' AND lower(name) = 'business clients'")->fetch() : false;
+    if ($biz) {
+        $name = 'Business clients';
+        nk_ensure_folder($db, 'client', $name);
+        $fid = $db->query("SELECT id FROM folders WHERE space_id = 'client' AND name = " . $db->quote($name))->fetchColumn();
+        $db->prepare('UPDATE folders SET board = ? WHERE id = ?')->execute([$biz['board'] ?: json_encode(nk_default_board(), JSON_UNESCAPED_UNICODE), $fid]);
+        $db->prepare("UPDATE lists SET space_id = 'client', folder = ?, project_id = '' WHERE space_id = ?")->execute([$name, $biz['id']]);
+        $db->prepare("UPDATE docs SET space_id = 'client', folder_id = ? WHERE space_id = ?")->execute([$fid, $biz['id']]);
+        $db->prepare('UPDATE views SET scope = ? WHERE scope = ?')->execute(['folder:' . $fid, 'space:' . $biz['id']]);
+        $db->prepare('DELETE FROM folders WHERE space_id = ?')->execute([$biz['id']]);
+        $db->prepare('DELETE FROM projects WHERE space_id = ?')->execute([$biz['id']]);
+        $db->prepare('DELETE FROM spaces WHERE id = ?')->execute([$biz['id']]);
+    }
+    foreach ($db->query("SELECT * FROM spaces WHERE kind = 'clients'")->fetchAll() as $sp) {
+        nk_ensure_branches($db, $sp['id'], json_decode($sp['board'] ?: 'null', true), $sp['id'] === 'client' ? 'Private practice' : 'Clients');
+    }
+    nk_set_setting($db, 'branches_v1', '1');
+    $db->commit();
+}
+
+// Stages and fields of one branch. Clients in a removed stage move to the first one; values follow type changes.
+function nk_save_branch_board(PDO $db, array $br, array $nb): void
+{
+    $old = nk_index($br['board']['fields']);
+    $board = nk_clean_board($nb, $br['board']);
+    $byId = nk_index($board['fields']);
+    $db->beginTransaction();
+    $stageIds = array_column($board['stages'], 'id');
+    $in = implode(',', array_map([$db, 'quote'], $stageIds));
+    $db->prepare("UPDATE lists SET stage = ? WHERE space_id = ? AND folder = ? AND stage NOT IN ($in)")->execute([$stageIds[0], $br['space_id'], $br['name']]);
+    $st = $db->prepare("SELECT id, record FROM lists WHERE space_id = ? AND folder = ? AND record NOT IN ('', '{}', '[]')");
+    $st->execute([$br['space_id'], $br['name']]);
+    $files = $db->prepare('SELECT * FROM files WHERE list_id = ? AND field_id = ?');
+    foreach ($st->fetchAll() as $r) {
+        $rec = json_decode($r['record'], true) ?: [];
+        $n = [];
+        foreach ($rec as $k => $v) {
+            if ($k === '_files') { $n[$k] = $v; continue; }
+            $was = $old[$k]['type'] ?? '';
+            $now = $byId[$k]['type'] ?? '';
+            if ($was === 'file' || $now === 'file') {
+                if ($was === $now) { $n[$k] = $v; continue; }
+                $files->execute([$r['id'], $k]);
+                foreach ($files->fetchAll() as $fr) nk_delete_file_row($db, $fr);
+                continue;
+            }
+            if ($now === '') continue;
+            try { $v = nk_record_value($byId[$k], $v); } catch (NkError $e) { $v = ''; }
+            if ($v !== '' && $v !== []) $n[$k] = $v;
+        }
+        if ($n != $rec) $db->prepare('UPDATE lists SET record = ? WHERE id = ?')->execute([json_encode((object) $n, JSON_UNESCAPED_UNICODE), $r['id']]);
+    }
+    $db->prepare('UPDATE folders SET board = ? WHERE id = ?')->execute([json_encode($board, JSON_UNESCAPED_UNICODE), $br['id']]);
+    $db->commit();
 }
 
 function nk_get_space(PDO $db, string $id): array
@@ -843,7 +1010,8 @@ function nk_space_fields(array $b, bool $create): array
         $out['icon'] = in_array($b['icon'] ?? '', NK_SPACE_ICONS, true) ? $b['icon'] : ($create ? 'folder' : throw new NkError('Pick one of the icons.'));
     }
     if ($create || array_key_exists('color', $b)) {
-        $out['color'] = in_array($b['color'] ?? '', NK_SPACE_COLORS, true) ? $b['color'] : ($create ? 'sage' : throw new NkError('Pick one of the colors.'));
+        $c = mb_strtolower(trim((string) ($b['color'] ?? '')));
+        $out['color'] = in_array($c, NK_SPACE_COLORS, true) || preg_match('/^#[0-9a-f]{6}$/', $c) ? $c : ($create ? 'sage' : throw new NkError('Pick one of the colors, or a hex color like #3A7CA5.'));
     }
     return $out;
 }
@@ -857,7 +1025,8 @@ function nk_create_space(PDO $db, array $b): array
     $sort = (int) $db->query('SELECT COALESCE(MAX(sort), 0) + 1 FROM spaces')->fetchColumn();
     $clients = ($b['kind'] ?? '') === 'clients';
     $db->prepare('INSERT INTO spaces (id, name, color, icon, sort, kind, board) VALUES (?, ?, ?, ?, ?, ?, ?)')
-        ->execute([$id, $f['name'], $f['color'], $f['icon'], $sort, $clients ? 'clients' : 'tasks', $clients ? json_encode(nk_default_board(), JSON_UNESCAPED_UNICODE) : '']);
+        ->execute([$id, $f['name'], $f['color'], $f['icon'], $sort, $clients ? 'clients' : 'tasks', '']);
+    if ($clients) nk_create_folder($db, ['space_id' => $id, 'name' => 'Clients']);
     return nk_get_space($db, $id);
 }
 
@@ -869,32 +1038,11 @@ function nk_update_space(PDO $db, string $id, array $b): array
     }
     if (array_key_exists('default_view', $b)) $db->prepare('UPDATE spaces SET default_view = ? WHERE id = ?')->execute([nk_view_mode($b['default_view']), $id]);
     if (($b['kind'] ?? '') === 'clients' && $space['kind'] !== 'clients') {
-        $board = nk_default_board();
-        $db->prepare("UPDATE spaces SET kind = 'clients', board = ? WHERE id = ?")->execute([json_encode($board, JSON_UNESCAPED_UNICODE), $id]);
-        $db->prepare("UPDATE lists SET stage = ? WHERE space_id = ?")->execute([$board['stages'][0]['id'], $id]);
-        $space = nk_get_space($db, $id);
-    }
-    if (isset($b['board']) && is_array($b['board']) && $space['kind'] === 'clients') {
-        $board = nk_clean_board($b['board'], $space['board']);
-        $db->beginTransaction();
-        $stageIds = array_column($board['stages'], 'id');
-        $in = implode(',', array_map([$db, 'quote'], $stageIds));
-        $db->prepare("UPDATE lists SET stage = ? WHERE space_id = ? AND stage NOT IN ($in)")->execute([$stageIds[0], $id]);
-        $byId = nk_index($board['fields']);
-        $st = $db->prepare("SELECT id, record FROM lists WHERE space_id = ? AND record NOT IN ('', '{}', '[]')");
-        $st->execute([$id]);
-        foreach ($st->fetchAll() as $r) {
-            $rec = json_decode($r['record'], true) ?: [];
-            $n = [];
-            foreach ($rec as $k => $v) {
-                if (!isset($byId[$k])) continue;
-                try { $v = nk_record_value($byId[$k], $v); } catch (NkError $e) { $v = ''; }
-                if ($v !== '') $n[$k] = $v;
-            }
-            if ($n != $rec) $db->prepare('UPDATE lists SET record = ? WHERE id = ?')->execute([json_encode((object) $n, JSON_UNESCAPED_UNICODE), $r['id']]);
-        }
-        $db->prepare('UPDATE spaces SET board = ? WHERE id = ?')->execute([json_encode($board, JSON_UNESCAPED_UNICODE), $id]);
-        $db->commit();
+        // Its folders become branches and lists outside a folder go into a "Clients" branch.
+        $db->prepare("UPDATE spaces SET kind = 'clients' WHERE id = ?")->execute([$id]);
+        $db->prepare("UPDATE lists SET project_id = '' WHERE space_id = ?")->execute([$id]);
+        $db->prepare("UPDATE projects SET folder_id = '' WHERE space_id = ?")->execute([$id]);
+        nk_ensure_branches($db, $id, null, 'Clients');
     }
     return nk_get_space($db, $id);
 }
@@ -933,7 +1081,7 @@ function nk_folders(PDO $db): array
         SELECT lower(hex(randomblob(8))), l.space_id, l.folder, 0 FROM lists l
         WHERE l.folder != '' AND l.archived = 0 AND NOT EXISTS (SELECT 1 FROM folders f WHERE f.space_id = l.space_id AND f.name = l.folder)
         GROUP BY l.space_id, l.folder");
-    return $db->query('SELECT * FROM folders ORDER BY sort, name COLLATE NOCASE')->fetchAll();
+    return array_map('nk_folder_out', $db->query('SELECT * FROM folders ORDER BY sort, name COLLATE NOCASE')->fetchAll());
 }
 
 function nk_get_folder(PDO $db, string $id): array
@@ -944,7 +1092,7 @@ function nk_get_folder(PDO $db, string $id): array
     if (!$f) {
         throw new NkError('No folder with that id.', 404);
     }
-    return $f;
+    return nk_folder_out($f);
 }
 
 function nk_ensure_folder(PDO $db, string $spaceId, string $name): void
@@ -961,23 +1109,40 @@ function nk_ensure_folder(PDO $db, string $spaceId, string $name): void
 function nk_create_folder(PDO $db, array $b): array
 {
     $space = nk_find_space($db, $b['space_id'] ?? $b['space'] ?? '');
-    $name = nk_text($b['name'] ?? '', 60, 'folder name', true);
+    $clients = $space['kind'] === 'clients';
+    $name = nk_text($b['name'] ?? '', 60, $clients ? 'branch name' : 'folder name', true);
     $st = $db->prepare('SELECT id FROM folders WHERE space_id = ? AND name = ?');
     $st->execute([$space['id'], $name]);
     if ($st->fetchColumn()) {
-        throw new NkError("{$space['name']} already has a folder called \"$name\".");
+        throw new NkError("{$space['name']} already has a " . ($clients ? 'branch' : 'folder') . " called \"$name\".");
     }
     nk_ensure_folder($db, $space['id'], $name);
     $st->execute([$space['id'], $name]);
-    return nk_get_folder($db, (string) $st->fetchColumn());
+    $id = (string) $st->fetchColumn();
+    if ($clients) {
+        // A new branch starts with the default stages and fields, or a copy of another branch's.
+        $board = nk_default_board();
+        if (!empty($b['copy_from'])) { $src = nk_get_folder($db, (string) $b['copy_from']); if (!empty($src['board'])) $board = $src['board']; }
+        if (isset($b['board']) && is_array($b['board'])) $board = nk_clean_board($b['board'], $board);
+        $db->prepare('UPDATE folders SET board = ? WHERE id = ?')->execute([json_encode($board, JSON_UNESCAPED_UNICODE), $id]);
+    }
+    return nk_get_folder($db, $id);
 }
 
 function nk_update_folder(PDO $db, string $id, array $b): array
 {
     $f = nk_get_folder($db, $id);
     if (array_key_exists('default_view', $b)) $db->prepare('UPDATE folders SET default_view = ? WHERE id = ?')->execute([nk_view_mode($b['default_view']), $id]);
+    if (isset($b['board']) && is_array($b['board'])) {
+        if (nk_get_space($db, $f['space_id'])['kind'] !== 'clients') throw new NkError('Only branches of a client board have stages and fields.');
+        $br = array_values(array_filter(nk_branches($db, $f['space_id']), fn ($x) => $x['id'] === $id))[0];
+        nk_save_branch_board($db, $br, $b['board']);
+    }
     if (array_key_exists('name', $b)) {
         $name = nk_text($b['name'], 60, 'folder name', true);
+        $st = $db->prepare('SELECT 1 FROM folders WHERE space_id = ? AND name = ? AND id != ?');
+        $st->execute([$f['space_id'], $name, $id]);
+        if ($st->fetchColumn()) throw new NkError("There's already one called \"$name\" here.");
         $db->prepare('UPDATE folders SET name = ? WHERE id = ?')->execute([$name, $id]);
         $db->prepare('UPDATE lists SET folder = ?, updated_at = ? WHERE space_id = ? AND folder = ?')->execute([$name, nk_now(), $f['space_id'], $f['name']]);
     }
@@ -988,6 +1153,11 @@ function nk_update_folder(PDO $db, string $id, array $b): array
 function nk_delete_folder(PDO $db, string $id): void
 {
     $f = nk_get_folder($db, $id);
+    if (nk_get_space($db, $f['space_id'])['kind'] === 'clients') {
+        $st = $db->prepare('SELECT COUNT(*) FROM lists WHERE space_id = ? AND folder = ? AND archived = 0');
+        $st->execute([$f['space_id'], $f['name']]);
+        if ((int) $st->fetchColumn() > 0) throw new NkError("Move or archive the clients in {$f['name']} first.");
+    }
     $db->prepare("UPDATE lists SET folder = '', updated_at = ? WHERE space_id = ? AND folder = ?")->execute([nk_now(), $f['space_id'], $f['name']]);
     $db->prepare("UPDATE projects SET folder_id = '' WHERE folder_id = ?")->execute([$id]);
     $db->prepare("UPDATE docs SET folder_id = '' WHERE folder_id = ?")->execute([$id]);
@@ -1063,8 +1233,14 @@ function nk_create_list(PDO $db, array $b): array
         $b['project_id'] = $p['id'];
     }
     $space = nk_find_space($db, $b['space_id'] ?? $b['space'] ?? '');
-    // On a client board, check the stage and field values before anything is saved.
-    $rec = $space['kind'] === 'clients' ? nk_shape_record($db, $space, ['record' => []], $b + ['stage' => $space['board']['stages'][0]['id']]) : [];
+    // On a client board a list is a client in a branch: check the stage and field values before anything is saved.
+    $rec = [];
+    if ($space['kind'] === 'clients') {
+        $br = nk_branch_for($db, $space, $b['branch'] ?? $b['folder'] ?? '');
+        $b['folder'] = $br['name'];
+        $b['project_id'] = '';
+        $rec = nk_shape_record($db, $br, ['record' => []], $b + ['stage' => $br['board']['stages'][0]['id']]);
+    }
     $now = nk_now();
     $id = nk_uid();
     $sort = (int) $db->query('SELECT COALESCE(MAX(sort), 0) + 1 FROM lists')->fetchColumn();
@@ -1084,6 +1260,13 @@ function nk_create_list(PDO $db, array $b): array
 function nk_update_list(PDO $db, string $id, array $b): array
 {
     $l = nk_get_list($db, $id);
+    // A client always sits in a branch: work out which before anything changes.
+    $target = nk_get_space($db, array_key_exists('space_id', $b) ? nk_find_space($db, $b['space_id'])['id'] : $l['space_id']);
+    if ($target['kind'] === 'clients') {
+        $ref = $b['branch'] ?? (array_key_exists('folder', $b) ? $b['folder'] : ($target['id'] === $l['space_id'] ? $l['folder'] : ''));
+        $b['folder'] = nk_branch_for($db, $target, $ref)['name'];
+        unset($b['project_id']);
+    }
     // A project decides the list's space and folder. Moving to another folder or space leaves the project.
     if (array_key_exists('project_id', $b)) {
         $pid = (string) $b['project_id'];
@@ -1108,10 +1291,10 @@ function nk_update_list(PDO $db, string $id, array $b): array
     $l = nk_get_list($db, $id);
     nk_ensure_folder($db, $l['space_id'], $l['folder']);
     $space = nk_get_space($db, $l['space_id']);
-    if ($space['kind'] === 'clients') {
-        // A client moved into a board without a stage starts at the first one.
-        $stageOk = in_array($l['stage'], array_column($space['board']['stages'], 'id'), true);
-        $o = nk_shape_record($db, $space, $l, $b + ($stageOk ? [] : ['stage' => $space['board']['stages'][0]['id']]));
+    if ($space['kind'] === 'clients' && ($br = nk_branch_of_list($db, $l))) {
+        // A client moved into a branch without one of its stages starts at the first one.
+        $stageOk = in_array($l['stage'], array_column($br['board']['stages'], 'id'), true);
+        $o = nk_shape_record($db, $br, $l, $b + ($stageOk ? [] : ['stage' => $br['board']['stages'][0]['id']]));
     } else {
         $o = $l['stage'] !== '' ? ['stage' => ''] : [];
     }
@@ -1480,7 +1663,7 @@ function nk_blocks_to_text(array $blocks): string
 
 function nk_doc_out(array $r, bool $full = false): array
 {
-    $d = ['id' => $r['id'], 'space_id' => $r['space_id'], 'folder_id' => $r['folder_id'] ?? '', 'title' => $r['title'], 'sort' => (int) $r['sort'],
+    $d = ['id' => $r['id'], 'space_id' => $r['space_id'], 'folder_id' => $r['folder_id'] ?? '', 'list_id' => $r['list_id'] ?? '', 'title' => $r['title'], 'sort' => (int) $r['sort'],
         'created_by' => $r['created_by'], 'created_at' => $r['created_at'], 'updated_by' => $r['updated_by'], 'updated_at' => $r['updated_at']];
     if ($full) {
         $d['blocks'] = json_decode($r['blocks'], true) ?: [];
@@ -1531,13 +1714,15 @@ function nk_create_doc(PDO $db, array $b, string $by): array
 {
     $space = ($b['space_id'] ?? $b['space'] ?? '');
     $folderId = (string) ($b['folder_id'] ?? '');
-    $spaceId = $folderId !== '' ? nk_get_folder($db, $folderId)['space_id']
-        : (($space === '' || $space === 'wiki' || stripos((string) $space, 'wiki') !== false) ? null : nk_find_space($db, $space)['id']);
+    $listId = (string) ($b['list_id'] ?? $b['client'] ?? '');
+    if ($listId !== '') { $listId = nk_find_list($db, $listId)['id']; $folderId = ''; }
+    $spaceId = $listId !== '' ? nk_get_list($db, $listId)['space_id'] : ($folderId !== '' ? nk_get_folder($db, $folderId)['space_id']
+        : (($space === '' || $space === 'wiki' || stripos((string) $space, 'wiki') !== false) ? null : nk_find_space($db, $space)['id']));
     $blocks = isset($b['blocks']) ? nk_clean_blocks($b['blocks']) : nk_text_to_blocks((string) ($b['text'] ?? ''));
     $now = nk_now();
     $id = nk_uid();
-    $db->prepare('INSERT INTO docs (id, space_id, folder_id, title, blocks, sort, created_by, created_at, updated_by, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
-        ->execute([$id, $spaceId, $folderId, nk_text($b['title'] ?? 'Untitled', 160, 'title') ?: 'Untitled', json_encode($blocks, JSON_UNESCAPED_UNICODE),
+    $db->prepare('INSERT INTO docs (id, space_id, folder_id, list_id, title, blocks, sort, created_by, created_at, updated_by, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
+        ->execute([$id, $spaceId, $folderId, $listId, nk_text($b['title'] ?? 'Untitled', 160, 'title') ?: 'Untitled', json_encode($blocks, JSON_UNESCAPED_UNICODE),
             (int) $db->query('SELECT COALESCE(MAX(sort),0)+1 FROM docs')->fetchColumn(), $by, $now, $by, $now]);
     nk_add_activity($db, $by, 'event', 'created this doc', null, $id);
     return nk_get_doc($db, $id, true);

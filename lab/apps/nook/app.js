@@ -83,6 +83,7 @@ const ICONS = {
   edit: 'M4 20h4L19 9l-4-4L4 16zM13.5 6.5l4 4',
   key: circle(8, 15, 4) + 'M11 12l9-9M16.5 6.5l2.5 2.5',
   layers: 'M12 3 3 7.5l9 4.5 9-4.5zM3 12l9 4.5 9-4.5M3 16.5l9 4.5 9-4.5',
+  branch: 'M6 3v12' + circle(6, 18, 3) + circle(18, 6, 3) + 'M18 9a9 9 0 0 1-9 9',
   lock: 'M6.5 11h11a1 1 0 0 1 1 1v7.5a1 1 0 0 1-1 1h-11a1 1 0 0 1-1-1V12a1 1 0 0 1 1-1zM8.5 11V8a3.5 3.5 0 0 1 7 0v3',
   up: 'M12 19V5M6.5 10.5 12 5l5.5 5.5',
   clip: 'M20 11.5l-8 8a5 5 0 0 1-7-7l8.5-8.5a3.3 3.3 0 0 1 4.7 4.7L9.7 17.2a1.7 1.7 0 0 1-2.4-2.4L15 7',
@@ -112,7 +113,17 @@ const PRIOS = [['urgent', 'Urgent'], ['high', 'High'], ['', 'None']];
 const PRIO_NAME = { urgent: 'Urgent', high: 'High', '': 'None' };
 // Icons and colors a space can have (same lists as the server's NK_SPACE_ICONS and NK_SPACE_COLORS).
 const SPACE_ICONS = ['megaphone', 'people', 'briefcase', 'globe', 'heart', 'star', 'book', 'cal', 'chart', 'gift', 'camera', 'mail', 'chat', 'home', 'spark', 'folder'];
-const SPACE_COLORS = [['coral', 'Coral'], ['sage', 'Sage'], ['mauve', 'Mauve'], ['tan', 'Tan'], ['maroon', 'Maroon']];
+const SPACE_COLORS = [['coral', 'Coral'], ['butter', 'Butter'], ['tan', 'Tan'], ['sage', 'Sage'], ['mauve', 'Mauve'], ['maroon', 'Maroon']];
+// A space color is a brand name (coral, sage…) or a custom #rrggbb. cn() gives its class name (c-<name>); custom
+// colors get a class made on the fly (see colorCss).
+const isHex = (c) => /^#[0-9a-f]{6}$/i.test(c || '');
+const cn = (c) => (isHex(c) ? 'x' + c.slice(1).toLowerCase() : (c || 'sage'));
+// The color of a space's icons in the sidebar (maroon would vanish on the maroon sidebar, so it shows as its tint).
+const sbColor = (c) => (isHex(c) ? c : `var(--${c === 'maroon' ? 'mauve-tint' : c || 'sage'})`);
+function colorCss() {
+  const hexes = [...new Set(S.spaces.map((x) => x.color).filter(isHex))];
+  return hexes.map((h) => `.c-${cn(h)}{--c:${h};--ct:color-mix(in srgb, ${h} 18%, #fff)}`).join('');
+}
 const SPACE_ICON = Object.fromEntries(SPACE_ICONS.map((n) => [n, n]));
 const PLATFORMS = ['Website', 'Instagram', 'Email', 'Shop', 'Kajabi', 'TikTok', 'YouTube', 'Podcast', 'Facebook'];
 const DEFAULT_F = { q: '', who: '', space: '', status: 'open', due: '', priority: '', group: 'due' };
@@ -144,7 +155,7 @@ const doc = (id) => S.docs.find((d) => d.id === id);
 const project = (id) => S.projects.find((p) => p.id === id);
 const folder = (id) => S.folders.find((f) => f.id === id);
 const folderOfList = (l) => S.folders.find((f) => f.space_id === l.space_id && f.name === l.folder);
-const colorOf = (spaceId) => 'c-' + (space(spaceId)?.color || (spaceId === 'wiki' || spaceId == null ? 'maroon' : 'sage'));
+const colorOf = (spaceId) => 'c-' + cn(space(spaceId)?.color || (spaceId === 'wiki' || spaceId == null ? 'maroon' : 'sage'));
 const firstName = (id) => person(id)?.name || '';
 
 function avatar(id, cls = '') {
@@ -190,8 +201,6 @@ const BUILTIN_NAME = Object.fromEntries(BUILTIN.map(([k, n]) => [k, n]));
 const FIELD_TYPES = [['text', 'Text'], ['paragraph', 'Paragraph'], ['number', 'Number'], ['money', 'Money'], ['url', 'URL'], ['email', 'Email'], ['select', 'Dropdown'],
   ['labels', 'Labels (pick several)'], ['person', 'Person'], ['date', 'Date'], ['file', 'File upload'], ['location', 'Location'], ['checkbox', 'Checkbox']];
 const FIELD_TYPE_NAME = Object.fromEntries(FIELD_TYPES);
-// Client board fields keep the simpler set of types.
-const REC_TYPES = [['text', 'Text'], ['number', 'Number'], ['date', 'Date'], ['select', 'Dropdown'], ['checkbox', 'Checkbox']];
 // The built-in fields a list can show or remove (the server's NK_LAYOUT_DEFAULT). Title and List always show.
 const LAYOUT_KEYS = ['status', 'priority', 'assignee', 'due', 'platform', 'est_hours', 'tags', 'doc', 'cover'];
 // How each custom field type filters and sorts.
@@ -319,7 +328,7 @@ function groupTasks(arr, by) {
   const G = {
     due: [['overdue', 'Overdue', 'c-mauve'], ['today', 'Today', 'c-coral'], ['week', 'Next 7 days', 'c-tan'], ['later', 'Later', 'c-sage'], ['none', 'No due date', 'c-sage']],
     status: STATUSES.map(([k, n], i) => [k, n, ['c-sage', 'c-coral', 'c-tan', 'c-maroon'][i]]),
-    space: S.spaces.map((s) => [s.id, s.name, 'c-' + s.color]),
+    space: S.spaces.map((s) => [s.id, s.name, 'c-' + cn(s.color)]),
     assignee: [...S.people.map((p) => [p.id, p.name, { chachi: 'c-coral', emily: 'c-sage', bot: 'c-tan' }[p.id]]), ['', 'Unassigned', 'c-sage']],
     priority: PRIOS.map(([k, n], i) => [k, k ? n : 'No priority', ['c-mauve', 'c-coral', 'c-sage'][i]]),
   }[by];
@@ -577,11 +586,18 @@ function sbTools(add, more, label) {
       <button type="button" class="sb-tool" data-a="${more[0]}" ${more[1]} aria-label="${esc(label)} options" data-tip="Options">${icon('more', 16)}</button></span>`;
 }
 // A folder or project row: its icon opens and closes it, its name opens its page.
-function sbNode(kind, x, inner) {
+function sbNode(kind, x, inner, branch = false) {
   const key = (kind === 'folder' ? 'f:' : 'p:') + x.id;
   const open = S.ui.sbOpen[key] ?? true;
   const on = S.route.name === kind && S.route.id === x.id;
-  const ic = kind === 'folder' ? 'folder' : 'layers';
+  const ic = branch ? 'branch' : kind === 'folder' ? 'folder' : 'layers';
+  if (branch) {
+    return `<div class="sb-row sb-folder">
+      <button type="button" class="sb-ic" data-a="sb-toggle" data-id="${esc(key)}" aria-expanded="${open}" aria-label="${open ? 'Hide' : 'Show'} the clients in ${esc(x.name)}">${icon(ic, 16, 2)}</button>
+      <a class="sb-fname" href="#/folder/${esc(x.id)}" ${on ? 'aria-current="page"' : ''}>${esc(x.name)}</a>
+      ${sbTools(['branch-add', `data-id="${esc(x.id)}"`, 'Add a client to ' + x.name], ['folder-more', `data-id="${esc(x.id)}"`], x.name)}</div>
+    ${open ? `<div class="sb-in">${inner || '<span class="sb-none">No clients yet</span>'}</div>` : ''}`;
+  }
   return `<div class="sb-row sb-folder${kind === 'project' ? ' sb-proj' : ''}">
       <button type="button" class="sb-ic" data-a="sb-toggle" data-id="${esc(key)}" aria-expanded="${open}" aria-label="${open ? 'Hide' : 'Show'} what’s in ${esc(x.name)}">${icon(ic, 16, 2)}</button>
       <a class="sb-fname" href="#/${kind}/${esc(x.id)}" ${on ? 'aria-current="page"' : ''}>${esc(x.name)}</a>
@@ -594,17 +610,19 @@ function sbSpace(s, current) {
   const open = S.ui.sbOpen[s.id] ?? current;
   const folders = S.folders.filter((f) => f.space_id === s.id);
   const projects = rootProjects(s.id), lists = rootLists(s.id);
-  const tree = !open ? '' : `<div class="sb-tree" id="sbt-${esc(s.id)}">
+  const tree = !open ? '' : s.kind === 'clients' ? `<div class="sb-tree" id="sbt-${esc(s.id)}">
+      ${folders.map((f) => sbNode('folder', f, clientsOf(f).map(sbListLink).join(''), true)).join('') || '<span class="sb-none">No branches yet. Use + to add one.</span>'}</div>`
+    : `<div class="sb-tree" id="sbt-${esc(s.id)}">
       ${folders.map((f) => sbNode('folder', f, projectsOfFolder(f).map(sbProject).join('') + listsOfFolder(f).map(sbListLink).join('')
         + docsOfFolder(f).map((d) => sbLink(`#/docs/${esc(d.id)}`, d.title, docRouteId() === d.id, 'doc')).join(''))).join('')}
       ${projects.map(sbProject).join('')}
       ${lists.map(sbListLink).join('')}
-      ${!folders.length && !projects.length && !lists.length ? `<span class="sb-none">${s.kind === 'clients' ? 'No clients yet. Use + to add one.' : 'Empty. Use + to add a folder, project or list.'}</span>` : ''}
+      ${!folders.length && !projects.length && !lists.length ? '<span class="sb-none">Empty. Use + to add a folder, project or list.</span>' : ''}
     </div>`;
-  return `<div class="sb-space">
+  return `<div class="sb-space" style="--sbc:${esc(sbColor(s.color))}">
     <div class="sb-row">
       <a class="sb-link" href="#/space/${esc(s.id)}" ${current ? 'aria-current="page"' : ''}>${icon(SPACE_ICON[s.icon] || 'folder', 19, 2.1)}<span>${esc(s.name)}</span></a>
-      ${sbTools(['space-add', `data-id="${esc(s.id)}"`, (s.kind === 'clients' ? 'Add a client to ' : 'Add to ') + s.name], ['space-more', `data-id="${esc(s.id)}"`], s.name)}
+      ${sbTools(['space-add', `data-id="${esc(s.id)}"`, (s.kind === 'clients' ? 'Add a branch or client to ' : 'Add to ') + s.name], ['space-more', `data-id="${esc(s.id)}"`], s.name)}
       <button type="button" class="sb-tool sb-caret" data-a="sb-toggle" data-id="${esc(s.id)}" aria-expanded="${open}" aria-controls="sbt-${esc(s.id)}" aria-label="${open ? 'Hide' : 'Show'} what’s in ${esc(s.name)}">${icon('chev', 16, 2.4)}</button>
     </div>${tree}</div>`;
 }
@@ -635,6 +653,8 @@ function render() {
   const fk = active?.dataset?.k;
   const sy = scrollY;
   const { main, panel, title } = fn(r);
+  const cc = colorCss(), st = $('#nk-colors') || document.head.appendChild(Object.assign(document.createElement('style'), { id: 'nk-colors' }));
+  if (st.textContent !== cc) st.textContent = cc;
   APP.innerHTML = `<div class="shell">${sidebar()}<main class="main" id="main" tabindex="-1">${main}</main>${panel ?? ''}</div>`;
   document.title = (title ? title + ' · ' : '') + 'Nook';
   if (S.route.name === r.name && S.prevPath === r.path) scrollTo(0, sy); else scrollTo(0, 0);
@@ -1363,18 +1383,18 @@ function listCard(l) {
   const s = space(l.space_id);
   const ts = S.tasks.filter((t) => t.list_id === l.id), done = ts.filter((t) => t.status === 'done').length;
   const who = [...new Set(ts.filter((t) => t.status !== 'done').map((t) => t.assignee).filter(Boolean))];
-  return `<a class="list-card c-${esc(s?.color || 'sage')}" href="#/list/${esc(l.id)}"><span class="lc-k">${icon('list', 16)}List</span><b>${esc(l.name)}</b>${l.note ? `<small>${esc(l.note)}</small>` : ''}
+  return `<a class="list-card c-${cn(s?.color)}" href="#/list/${esc(l.id)}"><span class="lc-k">${icon('list', 16)}List</span><b>${esc(l.name)}</b>${l.note ? `<small>${esc(l.note)}</small>` : ''}
     <small>${ts.length - done} open · ${done} done</small><div class="progress"><i style="width:${ts.length ? done / ts.length * 100 : 0}%"></i></div>${who.length ? `<span class="avs">${who.map((p) => avatar(p, 'sm')).join('')}</span>` : ''}</a>`;
 }
 function projectCard(p) {
   const ls = listsOfProject(p), ts = tasksOfProject(p), done = ts.filter((t) => t.status === 'done').length;
-  return `<a class="list-card c-${esc(space(p.space_id)?.color || 'sage')}" href="#/project/${esc(p.id)}"><span class="lc-k">${icon('layers', 16)}Project</span><b>${esc(p.name)}</b>
+  return `<a class="list-card c-${cn(space(p.space_id)?.color)}" href="#/project/${esc(p.id)}"><span class="lc-k">${icon('layers', 16)}Project</span><b>${esc(p.name)}</b>
     <small>${ls.length} list${ls.length === 1 ? '' : 's'} · ${ts.length - done} open task${ts.length - done === 1 ? '' : 's'}</small><div class="progress"><i style="width:${ts.length ? done / ts.length * 100 : 0}%"></i></div></a>`;
 }
 function folderCard(f) {
   const ps = projectsOfFolder(f), ls = listsOfFolder(f), ds = docsOfFolder(f);
   const bits = [[ps.length, 'project'], [ls.length, 'list'], [ds.length, 'doc']].filter(([n]) => n).map(([n, w]) => n + ' ' + w + (n === 1 ? '' : 's'));
-  return `<a class="list-card c-${esc(space(f.space_id)?.color || 'sage')}" href="#/folder/${esc(f.id)}"><span class="lc-k">${icon('folder', 16)}Folder</span><b>${esc(f.name)}</b><small>${esc(bits.join(', ') || 'Empty')}</small></a>`;
+  return `<a class="list-card c-${cn(space(f.space_id)?.color)}" href="#/folder/${esc(f.id)}"><span class="lc-k">${icon('folder', 16)}Folder</span><b>${esc(f.name)}</b><small>${esc(bits.join(', ') || 'Empty')}</small></a>`;
 }
 function docCard(d) {
   return `<a class="list-card c-maroon" href="#/docs/${esc(d.id)}"><span class="lc-k">${icon('doc', 16)}Doc</span><b>${esc(d.title)}</b><small>Edited ${esc(ago(d.updated_at))}${d.updated_by ? ' by ' + esc(firstName(d.updated_by)) : ''}</small></a>`;
@@ -1421,6 +1441,7 @@ function screenFolder(r) {
   const f = folder(r.id);
   if (!f) return { main: '<p class="empty">That folder doesn’t exist any more. <a href="#/home">Go home</a></p>', panel: null };
   const s = space(f.space_id);
+  if (s?.kind === 'clients') return screenBranch(f, s, r);
   const view = pick3(r.view, f.default_view);
   const ps = projectsOfFolder(f), ls = listsOfFolder(f), ds = docsOfFolder(f), tasks = tasksOfFolder(f);
   let body;
@@ -1449,7 +1470,7 @@ function screenProject(r) {
   else if (view === 'gallery') body = cardsOr(ls.map(listCard).join(''), 'No lists in this project yet.');
   else {
     body = `${cardsOr(ls.map(listCard).join(''), 'No lists in this project yet. Use New to add one.')}
-      ${tasks.length ? `<h2 class="folder-h">Tasks</h2>${rowsOpen(DEF_COLS)}${rowHead(DEF_COLS)}${ls.map((l) => { const ts = sortTasks(tasks.filter((t) => t.list_id === l.id && t.status !== 'done'), S.ui.sort); return ts.length ? groupHead({ name: l.name, cls: 'c-' + (s?.color || 'sage'), tasks: ts }) + ts.map((t) => rowHtml(t, { path: false, cols: DEF_COLS })).join('') : ''; }).join('')}</div>` : ''}`;
+      ${tasks.length ? `<h2 class="folder-h">Tasks</h2>${rowsOpen(DEF_COLS)}${rowHead(DEF_COLS)}${ls.map((l) => { const ts = sortTasks(tasks.filter((t) => t.list_id === l.id && t.status !== 'done'), S.ui.sort); return ts.length ? groupHead({ name: l.name, cls: 'c-' + cn(s?.color), tasks: ts }) + ts.map((t) => rowHtml(t, { path: false, cols: DEF_COLS })).join('') : ''; }).join('')}</div>` : ''}`;
   }
   const sub = `<a href="#/space/${esc(s?.id)}">${esc(s?.name)}</a>${f ? ` › <a href="#/folder/${esc(f.id)}">${esc(f.name)}</a>` : ''} · ${ls.length} list${ls.length === 1 ? '' : 's'}`;
   return { main: placeHeader(p.name, sub, 'project', p, view) + body, panel: comingPanel(tasks.filter((t) => t.status !== 'done')), title: p.name };
@@ -1497,8 +1518,9 @@ function screenList(r) {
   const ordered = [...shown.filter((t) => t.status !== 'done'), ...shown.filter((t) => t.status === 'done')];
   const members = [...new Set(all.map((t) => t.assignee).filter(Boolean))];
   const ld = l.doc_id && doc(l.doc_id);
-  const cs = s?.kind === 'clients' ? s : null;
-  const stage = cs && (cs.board.stages.find((x) => x.id === l.stage) || cs.board.stages[0]);
+  const br = s?.kind === 'clients' ? branchOf(l) : null;
+  const cs = br ? s : null;
+  const stage = br && stageOf(l);
   const cols = colsNow();
   const addrow = `<label class="addrow">${icon('plus', 18)}<span class="sr">Add a task to ${esc(l.name)}</span><input placeholder="Add task" data-key="addrow" data-k="addrow" maxlength="200"></label>`;
   let body;
@@ -1507,13 +1529,13 @@ function screenList(r) {
   else body = `${rowsOpen(cols)}${rowHead(cols)}${groupTasks(ordered, st.filters.group).map((g) => `${g.name ? groupHead(g) : ''}${g.tasks.map((t) => rowHtml(t, { path: false, cols })).join('')}`).join('')}
     ${all.length && !shown.length ? '<p class="empty" style="margin:16px 0">No tasks match these filters.</p>' : ''}${addrow}</div>`;
   const f = folderOfList(l), p = inProject(l) && project(l.project_id);
-  const crumbs = [`<a href="#/space/${esc(s?.id)}">${esc(s?.name)}</a>`, f ? `<a href="#/folder/${esc(f.id)}">${esc(f.name)}</a>` : l.folder ? esc(l.folder) : '', p ? `<a href="#/project/${esc(p.id)}">${esc(p.name)}</a>` : ''].filter(Boolean).join(' › ');
+  const crumbs = [`<a href="#/space/${esc(s?.id)}">${esc(s?.name)}</a>`, f ? `<a href="#/folder/${esc(f.id)}">${br ? icon('branch', 14) + ' ' : ''}${esc(f.name)}</a>` : l.folder ? esc(l.folder) : '', p ? `<a href="#/project/${esc(p.id)}">${esc(p.name)}</a>` : ''].filter(Boolean).join(' › ');
   const main = `
     <header class="ph"><div><h1>${esc(l.name)}</h1><p class="sub">${crumbs}${l.note ? ' · ' + esc(l.note) : ''}</p></div>
-      <div class="ph-actions">${cs ? `<button type="button" class="stage-btn ${stageCls(cs, stage.id)}" data-a="client-stage" aria-haspopup="menu" aria-label="Stage: ${esc(stage.name)}. Change stage">${esc(stage.name)}${icon('chev', 14)}</button>` : ''}${viewIcons(view, l.id)}${favBtn('list', l.id)}<button type="button" class="ib" data-a="list-more" aria-label="List options" data-tip="List options">${icon('more', 20)}</button><span class="gap"></span>${newTaskBtn()}</div></header>
+      <div class="ph-actions">${cs ? `<button type="button" class="stage-btn ${stageCls(boardOf(l), stage.id)}" data-a="client-stage" aria-haspopup="menu" aria-label="Stage: ${esc(stage.name)}. Change stage">${esc(stage.name)}${icon('chev', 14)}</button>` : ''}${viewIcons(view, l.id)}${favBtn('list', l.id)}<button type="button" class="ib" data-a="list-more" aria-label="List options" data-tip="List options">${icon('more', 20)}</button><span class="gap"></span>${newTaskBtn()}</div></header>
     <div class="chips">${ld ? `<a class="chip" href="#/docs/${esc(ld.id)}">${icon('doc', 16)}${esc(ld.title)}</a>` : `<button type="button" class="chip" data-a="list-doc">${icon('link', 16)}Link a doc</button>`}
       <span class="chip">${all.length} task${all.length === 1 ? '' : 's'} · ${done} done</span>${l.hide_everything ? `<button type="button" class="chip" data-a="list-hide" data-tip="Show this list’s tasks in Everything again">Hidden from Everything</button>` : ''}${members.length ? `<span class="avs">${members.map((pp) => avatar(pp, 'lg')).join('')}</span>` : ''}</div>
-    ${cs ? recordHtml(l, cs) + `<h2 class="sec ctasks-h">${esc(l.name)}’s tasks</h2>` : ''}
+    ${cs ? clientHtml(l, br) + `<h2 class="sec ctasks-h">${esc(l.name)}’s tasks</h2>` : ''}
     ${viewBar(st, { mode: view, everything: false })}
     ${body}`;
   const panel = detailsPanel() ?? panelShell('Task details', '<p class="muted">Pick a task to see its details here.</p>', { wide: false });
@@ -1536,14 +1558,16 @@ function pickDoc(anchor, current, cb) {
 }
 actions['list-more'] = (el) => {
   const l = list(S.route.id);
-  openMenu(el, [{ label: 'Rename list', value: 'name' }, { label: l.note ? 'Edit note' : 'Add a note', value: 'note' }, { label: 'Move to a folder or project', value: 'folder' }, { label: l.doc_id ? 'Change linked doc' : 'Link a doc', value: 'doc' }, { label: 'Move to another space', value: 'move' }, { sep: true },
+  const cs = space(l.space_id)?.kind === 'clients';
+  openMenu(el, [{ label: cs ? 'Rename client' : 'Rename list', value: 'name' }, { label: l.note ? 'Edit note' : 'Add a note', value: 'note' }, { label: cs ? 'Move to another branch' : 'Move to a folder or project', value: 'folder' }, { label: l.doc_id ? 'Change linked doc' : 'Link a doc', value: 'doc' }, { label: 'Move to another space', value: 'move' }, { sep: true },
     { label: 'Fields', value: 'fields', hint: 'Add, remove or change this list’s fields' }, { label: 'Default view', value: 'dview', hint: VIEW_NAME[l.default_view || 'list'] }, { sep: true },
     { label: isFav('list', l.id) ? 'Remove from favorites' : 'Add to favorites', value: 'fav' },
     { label: l.hide_everything ? 'Show in Everything' : 'Hide from Everything', value: 'hide', hint: l.hide_everything ? '' : 'Its tasks stay here and on Home' }, { sep: true }, { label: 'Archive list', value: 'archive', danger: true }], async (a) => {
     const save = async (f) => { try { const { list: n } = await api('PATCH', 'lists/' + l.id, f); Object.assign(l, n); render(); } catch (e) { fail(e); } };
     if (a === 'name') { const v = await ask('Rename list', 'Name', l.name); if (v) save({ name: v }); }
     if (a === 'note') { const v = await ask('List note', 'Note', l.note, { placeholder: 'e.g. cart opens Dec 8, closes Dec 15' }); if (v !== null) save({ note: v }); }
-    if (a === 'folder') { const now = inProject(l) ? 'p:' + l.project_id : l.folder ? 'f:' + l.folder : ''; openMenu($('[data-a="list-more"]'), placesIn(l.space_id).map((x) => ({ label: x.label, value: x.v, checked: x.v === now, icon: x.ic ? icon(x.ic, 16) : '' })), (v) => save(placeBody(v))); }
+    if (a === 'folder' && cs) openMenu($('[data-a="list-more"]'), [{ header: 'Move to branch' }, ...branchesOf(l.space_id).map((b) => ({ label: b.name, value: b.id, checked: b.name === l.folder, icon: icon('branch', 16) }))], (v) => save({ branch: v }).then(() => toast('Moved to ' + folder(v)?.name)));
+    if (a === 'folder' && !cs) { const now = inProject(l) ? 'p:' + l.project_id : l.folder ? 'f:' + l.folder : ''; openMenu($('[data-a="list-more"]'), placesIn(l.space_id).map((x) => ({ label: x.label, value: x.v, checked: x.v === now, icon: x.ic ? icon(x.ic, 16) : '' })), (v) => save(placeBody(v))); }
     if (a === 'fields') listFieldsDialog(l);
     if (a === 'dview') defaultViewMenu($('[data-a="list-more"]'), 'lists', l);
     if (a === 'doc') actions['list-doc']($('[data-a="list-more"]'));
@@ -1556,59 +1580,105 @@ actions['list-more'] = (el) => {
   });
 };
 
-// ---------------------------------------------------------------- Client boards: a space whose lists are clients
+// ---------------------------------------------------------------- Client boards: a space of branches. Each branch (a folder)
+// has its own stages and client fields; each list in it is a client.
 const STAGE_COLORS = [['sage-tint', 'sage'], ['coral-tint', 'coral'], ['butter-tint', 'tan'], ['mauve-tint', 'mauve'], ['neutral', 'beige-line']];
-const stageIdx = (sp, id) => Math.max(0, sp.board.stages.findIndex((x) => x.id === id));
-const stageCls = (sp, id) => 'st-' + (stageIdx(sp, id) % STAGE_COLORS.length);
-const stageOf = (l) => { const sp = space(l.space_id); return sp?.board?.stages.find((x) => x.id === l.stage) || sp?.board?.stages[0]; };
-function clientCard(l, sp) {
-  const rec = l.record || {};
+const REC_TYPES = [...FIELD_TYPES, ['note', 'Notes (a big writing area)']];
+const REC_TYPE_NAME = Object.fromEntries(REC_TYPES);
+const EMPTY_BOARD = { stages: [{ id: '', name: 'Lead' }], fields: [] };
+const branchesOf = (sid) => S.folders.filter((f) => f.space_id === sid);
+const branchOf = (l) => folderOfList(l);
+const boardOf = (l) => branchOf(l)?.board || EMPTY_BOARD;
+const clientsOf = (br) => S.lists.filter((l) => l.space_id === br.space_id && l.folder === br.name);
+const stageIdx = (bd, id) => Math.max(0, bd.stages.findIndex((x) => x.id === id));
+const stageCls = (bd, id) => 'st-' + (stageIdx(bd, id) % STAGE_COLORS.length);
+const stageOf = (l) => { const bd = boardOf(l); return bd.stages.find((x) => x.id === l.stage) || bd.stages[0]; };
+const nOf = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
+const hasVal = (v) => v !== undefined && v !== '' && !(Array.isArray(v) && !v.length);
+// A field value as short text (cards, lists).
+function recText(f, v) {
+  if (f.type === 'money') return '$' + Number(v).toLocaleString('en-US', { minimumFractionDigits: 2 });
+  if (f.type === 'person') return firstName(v);
+  if (f.type === 'date') return fmtDate(v);
+  if (f.type === 'checkbox') return 'Yes';
+  return Array.isArray(v) ? v.join(', ') : String(v);
+}
+function clientCard(l) {
+  const bd = boardOf(l), rec = l.record || {};
   const ts = S.tasks.filter((t) => t.list_id === l.id && t.status !== 'done');
   const next = sortTasks(ts.filter((t) => t.due), { key: 'due', dir: 1 })[0];
-  const fs = sp.board.fields.filter((f) => rec[f.id] && f.type !== 'note');
-  const pills = fs.filter((f) => f.type === 'select').map((f) => `<span class="pill tag" title="${esc(f.name)}">${esc(rec[f.id])}</span>`).join('');
+  const fs = bd.fields.filter((f) => hasVal(rec[f.id]) && !['note', 'file', 'paragraph', 'checkbox'].includes(f.type));
+  const pills = fs.filter((f) => f.type === 'select' || f.type === 'labels').flatMap((f) => [].concat(rec[f.id]).map((x) => `<span class="pill tag" title="${esc(f.name)}">${esc(x)}</span>`)).join('');
   const dates = fs.filter((f) => f.type === 'date').map((f) => esc(fmtDate(rec[f.id]))).join(' – ');
-  const other = fs.filter((f) => !['select', 'date', 'checkbox'].includes(f.type)).slice(0, 2).map((f) => `<small>${esc(f.name)}: ${esc(rec[f.id])}</small>`).join('');
+  const other = fs.filter((f) => !['select', 'labels', 'date'].includes(f.type)).slice(0, 2).map((f) => `<small>${esc(f.name)}: ${esc(recText(f, rec[f.id]))}</small>`).join('');
   return `<div class="kcard ccard" draggable="true" role="button" tabindex="0" data-a="open-client" data-id="${esc(l.id)}" aria-label="${esc(l.name)}">
     <button type="button" class="ib kmenu" data-a="client-move" data-id="${esc(l.id)}" aria-label="Move ${esc(l.name)} to another stage" data-tip="Move to stage" data-tip-left>${icon('more', 18)}</button>
     <div class="ktitle">${esc(l.name)}</div>
     ${pills ? `<div class="tags">${pills}</div>` : ''}${dates ? `<small class="cdates">${icon('cal', 14)}${dates}</small>` : ''}${other}
-    <div class="cfoot"><span class="muted">${ts.length ? `${ts.length} open task${ts.length === 1 ? '' : 's'}` : 'No open tasks'}</span>${next ? `<span class="due${isOver(next) ? ' over' : ''}" title="Next: ${esc(next.title)}">${esc(dueLabel(next.due))}</span>` : ''}</div>
+    <div class="cfoot"><span class="muted">${ts.length ? nOf(ts.length, 'open task') : 'No open tasks'}</span>${next ? `<span class="due${isOver(next) ? ' over' : ''}" title="Next: ${esc(next.title)}">${esc(dueLabel(next.due))}</span>` : ''}</div>
   </div>`;
 }
+// A branch's pipeline: one column per stage.
+function pipelineHtml(br) {
+  const stages = br.board.stages, clients = clientsOf(br);
+  return `<div class="board-wrap"><div class="board" style="grid-template-columns:repeat(${stages.length}, minmax(250px, 1fr));min-width:${stages.length * 264}px">${stages.map((st, i) => {
+    const col = clients.filter((l) => (l.stage || stages[0].id) === st.id || (i === 0 && !stages.some((x) => x.id === l.stage)));
+    return `<section class="col ${stageCls(br.board, st.id)}" data-stage="${esc(st.id)}" aria-label="${esc(st.name)}">
+      <div class="col-h">${esc(st.name)}<span class="count">${col.length}</span><button type="button" class="ib" data-a="new-client" data-space="${esc(br.space_id)}" data-branch="${esc(br.id)}" data-stage="${esc(st.id)}" aria-label="Add a client to ${esc(st.name)}" data-tip="Add client" data-tip-left>${icon('plus', 16)}</button></div>
+      ${col.map(clientCard).join('')}
+      ${!col.length ? '<div class="dropzone">Drag a client here</div>' : ''}</section>`;
+  }).join('')}</div></div>`;
+}
+// Every task of these clients, grouped by client (with its branch when showBranch).
+function clientTasksHtml(clients, showBranch) {
+  const showDone = S.ui.clientDone;
+  const order = [...clients].sort((a, b) => (showBranch ? a.folder.localeCompare(b.folder) : 0) || stageIdx(boardOf(a), a.stage) - stageIdx(boardOf(b), b.stage) || a.name.localeCompare(b.name));
+  if (!order.length) return '<p class="empty">No clients yet. Add your first one with New client.</p>';
+  return `<div class="ctools"><label class="switch"><input type="checkbox" data-ch="client-done" ${showDone ? 'checked' : ''}> Show done tasks</label></div>
+    <div class="rows">${rowHead()}${order.map((l) => {
+      const ts = sortTasks(S.tasks.filter((t) => t.list_id === l.id && (showDone || t.status !== 'done')), S.ui.sort);
+      return `<div class="group-h"><span class="dotc ${GROUP_CLS[stageIdx(boardOf(l), l.stage) % GROUP_CLS.length]}"></span><a href="#/list/${esc(l.id)}/list">${esc(l.name)}</a><span class="muted cstage">${showBranch ? esc(l.folder) + ' · ' : ''}${esc(stageOf(l)?.name)}</span><span class="count">${ts.length}</span></div>
+        ${ts.map((t) => rowHtml(t, { path: false })).join('')}${addTaskRow(`data-list="${esc(l.id)}"`)}`;
+    }).join('')}</div>`;
+}
+function branchCard(br) {
+  const cl = clientsOf(br), open = S.tasks.filter((t) => t.status !== 'done' && cl.some((l) => l.id === t.list_id)).length;
+  return `<a class="list-card c-${cn(space(br.space_id)?.color)}" href="#/folder/${esc(br.id)}"><span class="lc-k">${icon('branch', 16)}Branch</span><b>${esc(br.name)}</b>
+    <small>${nOf(cl.length, 'client')} · ${nOf(open, 'open task')}</small>
+    <span class="bstages">${br.board.stages.map((st) => { const n = cl.filter((l) => stageOf(l)?.id === st.id).length; return `<span class="bst ${stageCls(br.board, st.id)}">${esc(st.name)} <b>${n}</b></span>`; }).join('')}</span></a>`;
+}
+// The client board itself: its branches, or every client's tasks.
 function screenClients(s, r) {
-  const tab = r.view === 'tasks' ? 'tasks' : 'board';
-  const clients = S.lists.filter((l) => l.space_id === s.id);
-  const stages = s.board.stages;
-  const tasks = S.tasks.filter((t) => t.space_id === s.id);
-  const open = tasks.filter((t) => t.status !== 'done');
-  let body;
-  if (tab === 'board') {
-    body = `<div class="board-wrap"><div class="board" style="grid-template-columns:repeat(${stages.length}, minmax(250px, 1fr));min-width:${stages.length * 264}px">${stages.map((st, i) => {
-      const col = clients.filter((l) => (l.stage || stages[0].id) === st.id || (i === 0 && !stages.some((x) => x.id === l.stage)));
-      return `<section class="col ${stageCls(s, st.id)}" data-stage="${esc(st.id)}" aria-label="${esc(st.name)}">
-        <div class="col-h">${esc(st.name)}<span class="count">${col.length}</span><button type="button" class="ib" data-a="new-client" data-space="${esc(s.id)}" data-stage="${esc(st.id)}" aria-label="Add a client to ${esc(st.name)}" data-tip="Add client" data-tip-left>${icon('plus', 16)}</button></div>
-        ${col.map((l) => clientCard(l, s)).join('')}
-        ${!col.length ? '<div class="dropzone">Drag a client here</div>' : ''}</section>`;
-    }).join('')}</div></div>`;
-  } else {
-    const showDone = S.ui.clientDone;
-    const order = [...clients].sort((a, b) => stageIdx(s, a.stage) - stageIdx(s, b.stage) || a.name.localeCompare(b.name));
-    const groups = order.map((l, i) => ({ key: l.id, name: l.name, cls: GROUP_CLS[stageIdx(s, l.stage) % GROUP_CLS.length], l,
-      tasks: sortTasks(tasks.filter((t) => t.list_id === l.id && (showDone || t.status !== 'done')), S.ui.sort) }));
-    body = `<div class="ctools"><label class="switch"><input type="checkbox" data-ch="client-done" ${showDone ? 'checked' : ''}> Show done tasks</label></div>
-      <div class="rows">${rowHead()}${groups.map((g) => `<div class="group-h"><span class="dotc ${g.cls}"></span><a href="#/list/${esc(g.key)}/list">${esc(g.name)}</a><span class="muted cstage">${esc(stageOf(g.l)?.name)}</span><span class="count">${g.tasks.length}</span></div>
-        ${g.tasks.map((t) => rowHtml(t, { path: false })).join('')}${addTaskRow(`data-list="${esc(g.key)}"`)}`).join('')}</div>`;
-  }
-  if (!clients.length && tab === 'tasks') body = `<p class="empty">No clients yet. Add your first one with New client.</p>`;
+  const tab = r.view === 'tasks' ? 'tasks' : 'branches';
+  const brs = branchesOf(s.id), clients = S.lists.filter((l) => l.space_id === s.id);
+  const open = S.tasks.filter((t) => t.space_id === s.id && t.status !== 'done');
+  const body = tab === 'tasks' ? clientTasksHtml(clients, true)
+    : `<div class="cards">${brs.map(branchCard).join('')}<button type="button" class="list-card add-card" data-a="new-branch" data-space="${esc(s.id)}">${icon('plus', 20)}<b>New branch</b><small>An area of your business with its own pipeline</small></button></div>`;
   const main = `
-    <header class="ph"><div><h1>${esc(s.name)}</h1><p class="sub">${clients.length} client${clients.length === 1 ? '' : 's'} · ${open.length} open task${open.length === 1 ? '' : 's'}</p></div>
+    <header class="ph"><div><h1>${esc(s.name)}</h1><p class="sub">${nOf(brs.length, 'branch').replace('branchs', 'branches')} · ${nOf(clients.length, 'client')} · ${nOf(open.length, 'open task')}</p></div>
       <div class="ph-actions">
-        <div class="seg" role="group" aria-label="Show"><button type="button" data-a="go" data-href="#/space/${esc(s.id)}" aria-pressed="${tab === 'board'}">Board</button><button type="button" data-a="go" data-href="#/space/${esc(s.id)}/tasks" aria-pressed="${tab === 'tasks'}">All client tasks</button></div>
-        <button type="button" class="btn" data-a="board-settings" data-space="${esc(s.id)}">${icon('edit', 16)} Stages &amp; fields</button>
+        <div class="seg" role="group" aria-label="Show"><button type="button" data-a="go" data-href="#/space/${esc(s.id)}" aria-pressed="${tab === 'branches'}">Branches</button><button type="button" data-a="go" data-href="#/space/${esc(s.id)}/tasks" aria-pressed="${tab === 'tasks'}">All client tasks</button></div>
+        <button type="button" class="ib" data-a="space-more" data-id="${esc(s.id)}" aria-label="${esc(s.name)} options" data-tip="Options">${icon('more', 20)}</button>
+        <button type="button" class="btn" data-a="new-branch" data-space="${esc(s.id)}">${icon('branch', 16)} New branch</button>
         <span class="gap"></span><button type="button" class="btn primary" data-a="new-client" data-space="${esc(s.id)}">${icon('plus', 18)} New client</button></div></header>
     ${body}`;
   return { main, panel: detailsPanel() ?? '', title: s.name };
+}
+// One branch: its pipeline, or all its clients' tasks. The page remembers which one you looked at last.
+function screenBranch(br, s, r) {
+  if (r.view === 'tasks' || r.view === 'pipeline') { if (S.ui.brTab !== r.view) { S.ui.brTab = r.view; saveUi(); } }
+  const tab = r.view === 'tasks' || r.view === 'pipeline' ? r.view : S.ui.brTab || 'pipeline';
+  const clients = clientsOf(br);
+  const open = S.tasks.filter((t) => t.status !== 'done' && clients.some((l) => l.id === t.list_id));
+  const main = `
+    <header class="ph"><div><h1>${esc(br.name)}</h1><p class="sub"><a href="#/space/${esc(s.id)}">${esc(s.name)}</a> · ${nOf(clients.length, 'client')} · ${nOf(open.length, 'open task')}</p></div>
+      <div class="ph-actions">
+        <div class="seg" role="group" aria-label="Show"><button type="button" data-a="go" data-href="#/folder/${esc(br.id)}/pipeline" aria-pressed="${tab === 'pipeline'}">Pipeline</button><button type="button" data-a="go" data-href="#/folder/${esc(br.id)}/tasks" aria-pressed="${tab === 'tasks'}">All tasks <span class="count">${open.length}</span></button></div>
+        <button type="button" class="btn" data-a="board-settings" data-branch="${esc(br.id)}">${icon('edit', 16)} Stages &amp; fields</button>
+        ${favBtn('folder', br.id)}<button type="button" class="ib" data-a="folder-more" data-id="${esc(br.id)}" aria-label="${esc(br.name)} options" data-tip="Branch options">${icon('more', 20)}</button>
+        <span class="gap"></span><button type="button" class="btn primary" data-a="new-client" data-space="${esc(s.id)}" data-branch="${esc(br.id)}">${icon('plus', 18)} New client</button></div></header>
+    ${tab === 'tasks' ? clientTasksHtml(clients, false) : pipelineHtml(br)}`;
+  return { main, panel: detailsPanel() ?? '', title: br.name };
 }
 actions.go = (el) => go(el.dataset.href);
 actions['open-client'] = (el, e) => { if (e.target.closest('.kmenu')) return; go('#/list/' + el.dataset.id + '/list'); };
@@ -1617,54 +1687,223 @@ async function saveClient(id, body) {
   const l = list(id);
   try { const { list: n } = await api('PATCH', 'lists/' + id, body); Object.assign(l, n); render(); } catch (e) { fail(e); render(); }
 }
-const pickStage = (anchor, l) => { const sp = space(l.space_id); openMenu(anchor, [{ header: 'Move to' }, ...sp.board.stages.map((st) => ({ label: st.name, value: st.id, checked: (l.stage || sp.board.stages[0].id) === st.id }))], (v) => saveClient(l.id, { stage: v })); };
+const pickStage = (anchor, l) => { const bd = boardOf(l); openMenu(anchor, [{ header: 'Move to' }, ...bd.stages.map((st) => ({ label: st.name, value: st.id, checked: stageOf(l)?.id === st.id }))], (v) => saveClient(l.id, { stage: v })); };
 actions['client-move'] = (el) => pickStage(el, list(el.dataset.id));
 actions['client-stage'] = (el) => pickStage(el, list(S.route.id));
-function newClientDialog(spaceId, stageId) {
-  const sp = space(spaceId);
-  const d = dialog(`<form><h2>New client in ${esc(sp.name)}</h2><label class="field"><span>Name</span><input name="name" required maxlength="80" autofocus placeholder="e.g. Bright Steps Therapy"></label>
-    <label class="field"><span>Stage</span><select name="stage">${sp.board.stages.map((st) => `<option value="${esc(st.id)}" ${st.id === stageId ? 'selected' : ''}>${esc(st.name)}</option>`).join('')}</select></label>
-    <p>You can fill in the package, dates and notes on the client’s page.</p>
+function newClientDialog(spaceId, branchId, stageId) {
+  const sp = space(spaceId), brs = branchesOf(spaceId);
+  if (!brs.length) return newBranch(spaceId);
+  const brNow = folder(branchId) || brs[0];
+  const stageOpts = (br) => br.board.stages.map((st) => `<option value="${esc(st.id)}" ${st.id === stageId ? 'selected' : ''}>${esc(st.name)}</option>`).join('');
+  const d = dialog(`<form><h2>New client</h2><label class="field"><span>Name</span><input name="name" required maxlength="80" autofocus placeholder="e.g. Bright Steps Therapy"></label>
+    <label class="field"><span>Branch</span><select name="branch">${brs.map((b) => `<option value="${esc(b.id)}" ${b.id === brNow.id ? 'selected' : ''}>${esc(b.name)}</option>`).join('')}</select></label>
+    <label class="field"><span>Stage</span><select name="stage">${stageOpts(brNow)}</select></label>
+    <p>You can fill in the details, notes, files and docs on the client’s page.</p>
     <div class="row"><button type="button" class="btn ghost" data-x>Cancel</button><button class="btn primary">Add client</button></div></form>`);
+  $('[data-x]', d).onclick = closeDialog;
+  const f = $('form', d);
+  f.branch.onchange = () => { f.stage.innerHTML = stageOpts(folder(f.branch.value)); };
+  f.onsubmit = async (e) => {
+    e.preventDefault();
+    try {
+      const { list: l } = await api('POST', 'lists', { space: spaceId, branch: f.branch.value, name: f.name.value, stage: f.stage.value });
+      S.lists.push(l); openSpace(spaceId); S.ui.sbOpen['f:' + f.branch.value] = true; saveUi(); closeDialog(); go('#/list/' + l.id + '/list');
+    } catch (err) { fail(err); }
+  };
+  void sp;
+}
+actions['new-client'] = (el) => newClientDialog(el.dataset.space, el.dataset.branch || (S.route.name === 'folder' ? S.route.id : ''), el.dataset.stage || '');
+actions['branch-add'] = (el) => { const b = folder(el.dataset.id); if (b) newClientDialog(b.space_id, b.id, ''); };
+// A new branch starts with the default stages and fields, or a copy of another branch's.
+function newBranch(spaceId) {
+  const brs = branchesOf(spaceId);
+  const d = dialog(`<form><h2>New branch</h2><p>A branch is one area of your business, like Private practice or Business clients, with its own pipeline.</p>
+    <label class="field"><span>Name</span><input name="name" required maxlength="60" autofocus placeholder="e.g. Private practice"></label>
+    <label class="field"><span>Stages and fields</span><select name="copy"><option value="">Start with Lead, Onboarding, Client In Progress, Off Boarding</option>${brs.map((b) => `<option value="${esc(b.id)}">Copy ${esc(b.name)}’s</option>`).join('')}</select></label>
+    <div class="row"><button type="button" class="btn ghost" data-x>Cancel</button><button class="btn primary">Make branch</button></div></form>`);
   $('[data-x]', d).onclick = closeDialog;
   $('form', d).onsubmit = async (e) => {
     e.preventDefault();
     const f = e.target;
-    try { const { list: l } = await api('POST', 'lists', { space: spaceId, name: f.name.value, stage: f.stage.value }); S.lists.push(l); openSpace(spaceId); closeDialog(); go('#/list/' + l.id + '/list'); } catch (err) { fail(err); }
+    try {
+      const { folder: b } = await api('POST', 'folders', { space: spaceId, name: f.name.value, copy_from: f.copy.value });
+      S.folders.push(b); openSpace(spaceId); closeDialog(); toast('Branch “' + b.name + '” added'); go('#/folder/' + b.id + '/pipeline');
+    } catch (err) { fail(err); }
   };
 }
-actions['new-client'] = (el) => newClientDialog(el.dataset.space, el.dataset.stage || '');
-// A client's own fields, editable in place, at the top of its page.
-function recordHtml(l, sp) {
-  const rec = l.record || {};
-  const fs = sp.board.fields;
-  if (!fs.length) return `<section class="crec"><p class="muted" style="margin:0">No client fields yet. <button type="button" class="linkbtn" data-a="board-settings" data-space="${esc(sp.id)}">Add fields</button></p></section>`;
-  return `<section class="crec" aria-label="Client details"><div class="crec-grid">${fs.map((f) => {
-    const v = rec[f.id] ?? '', k = 'rec-' + f.id, lab = `<span class="fl" id="fl-${esc(k)}">${esc(f.name)}</span>`;
-    if (f.type === 'note') return `<label class="crec-note"><span class="fl">${esc(f.name)}</span><textarea class="fin auto" rows="2" placeholder="Add ${esc(f.name.toLowerCase())}" data-ch="rec" data-id="${esc(f.id)}" data-k="${esc(k)}" maxlength="4000">${esc(v)}</textarea></label>`;
-    if (f.type === 'select') return `<div>${lab}<button type="button" class="fbtn" data-a="rec-select" data-id="${esc(f.id)}" aria-labelledby="fl-${esc(k)}" aria-haspopup="menu"><span>${esc(v || 'Pick one')}</span>${icon('chev', 14)}</button></div>`;
-    if (f.type === 'checkbox') return `<div>${lab}<button type="button" class="check sq" role="checkbox" aria-checked="${!!v}" data-a="rec-check" data-id="${esc(f.id)}" aria-labelledby="fl-${esc(k)}"></button></div>`;
-    return `<label><span class="fl">${esc(f.name)}</span><input class="fin" type="${f.type === 'date' ? 'date' : f.type === 'number' ? 'number' : 'text'}" step="any" value="${esc(v)}" placeholder="Add" data-ch="rec" data-id="${esc(f.id)}" data-k="${esc(k)}" maxlength="200"></label>`;
-  }).join('')}</div></section>`;
+actions['new-branch'] = (el) => newBranch(el.dataset.space);
+function branchMenu(el, br) {
+  openMenu(el, [{ label: 'New client in this branch', value: 'client' }, { label: 'Stages & fields', value: 'board' }, { label: 'Rename branch', value: 'rename' },
+    { label: isFav('folder', br.id) ? 'Remove from favorites' : 'Add to favorites', value: 'fav' }, { sep: true }, { label: 'Delete branch', value: 'delete', danger: true }], async (a) => {
+    try {
+      if (a === 'client') newClientDialog(br.space_id, br.id, '');
+      if (a === 'board') boardSettings(br);
+      if (a === 'fav') toggleFav('folder', br.id);
+      if (a === 'rename') {
+        const n = await ask('Rename branch', 'Branch name', br.name);
+        if (!n || n === br.name) return;
+        const { folder: x } = await api('PATCH', 'folders/' + br.id, { name: n });
+        S.lists.forEach((l) => { if (l.space_id === br.space_id && l.folder === br.name) l.folder = x.name; });
+        Object.assign(br, x); render();
+      }
+      if (a === 'delete') {
+        if (clientsOf(br).length) return toast('Move or archive the clients in ' + br.name + ' first.', true);
+        if (!await confirmBox('Delete the branch “' + br.name + '”?', 'Its stages and fields go with it.', 'Delete branch')) return;
+        await api('DELETE', 'folders/' + br.id);
+        if (S.route.name === 'folder' && S.route.id === br.id) location.hash = '#/space/' + br.space_id;
+        await reload();
+      }
+    } catch (e) { fail(e); }
+  });
 }
+
+// ---- a client's page: details (fields), big notes, files and docs, then tasks
+const fileRow = (x, del) => `<li class="filep"><a href="${fileUrl(x.id)}" target="_blank" rel="noopener">${icon('clip', 15)}<span>${esc(x.name)}</span></a><small>${esc(kb(x.size || 0))}</small><button type="button" class="ib" ${del} data-v="${esc(x.id)}" aria-label="Remove ${esc(x.name)}" data-tip="Remove file" data-tip-left>${icon('x', 14)}</button></li>`;
+function recField(f, v) {
+  const k = 'rec-' + f.id, d = `data-id="${esc(f.id)}"`, by = `aria-labelledby="fl-${esc(k)}"`;
+  const lab = `<span class="fl" id="fl-${esc(k)}"><span class="fl-n">${esc(f.name)}</span><button type="button" class="fmore" data-a="rf-menu" ${d} aria-label="${esc(f.name)} field options" data-tip="Field options">${icon('more', 14)}</button></span>`;
+  const inp = (type, extra = '') => `<input class="fin" type="${type}" value="${esc(v ?? '')}" placeholder="Add" data-ch="rec" ${d} data-k="${esc(k)}" ${by} ${extra}>`;
+  v = v ?? (f.type === 'labels' || f.type === 'file' ? [] : '');
+  let c;
+  switch (f.type) {
+    case 'select': c = `<button type="button" class="fbtn" data-a="rec-select" ${d} ${by} aria-haspopup="menu"><span>${esc(v || 'Pick one')}</span>${icon('chev', 14)}</button>`; break;
+    case 'person': c = `<button type="button" class="fbtn" data-a="rec-person" ${d} ${by} aria-haspopup="menu">${avatar(v, 'sm')}<span>${esc(firstName(v) || 'Nobody')}</span>${icon('chev', 14)}</button>`; break;
+    case 'checkbox': c = `<button type="button" class="check sq" role="checkbox" aria-checked="${!!v}" data-a="rec-check" ${d} ${by}></button>`; break;
+    case 'labels': c = `<div class="tagbox">${v.map((x) => `<span class="pill tag">${esc(x)}<button type="button" data-a="rec-unlabel" ${d} data-v="${esc(x)}" aria-label="Remove ${esc(x)}">×</button></span>`).join('')}<button type="button" class="pill tag addl" data-a="rec-labels" ${d} aria-haspopup="menu" aria-label="Add to ${esc(f.name)}">+ Add</button></div>`; break;
+    case 'file': c = `<div class="files"><ul class="cfiles">${v.map((x) => fileRow(x, `data-a="rec-unfile" ${d}`)).join('')}</ul><button type="button" class="fbtn" data-a="rec-upload" ${d}>${icon('plus', 15)}<span>Upload</span></button></div>`; break;
+    case 'paragraph': c = `<textarea class="fin auto" rows="2" placeholder="Add" data-ch="rec" ${d} data-k="${esc(k)}" ${by} maxlength="4000">${esc(v)}</textarea>`; break;
+    case 'url': c = `<span class="fin-w">${inp('url', 'maxlength="500"')}${v ? `<a class="ib" href="${esc(v)}" target="_blank" rel="noopener" aria-label="Open ${esc(v)}" data-tip="Open link" data-tip-left>${icon('expand', 15)}</a>` : ''}</span>`; break;
+    case 'email': c = `<span class="fin-w">${inp('email', 'maxlength="200"')}${v ? `<a class="ib" href="mailto:${esc(v)}" aria-label="Email ${esc(v)}" data-tip="Write an email" data-tip-left>${icon('mail', 15)}</a>` : ''}</span>`; break;
+    case 'location': c = `<span class="fin-w">${inp('text', 'maxlength="200"')}${v ? `<a class="ib" href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(v)}" target="_blank" rel="noopener" aria-label="Show ${esc(v)} on a map" data-tip="Open map" data-tip-left>${icon('mappin', 15)}</a>` : ''}</span>`; break;
+    case 'money': c = `<span class="fin-w money">$${inp('number', 'step="0.01" min="0"')}</span>`; break;
+    case 'number': c = inp('number', 'step="any"'); break;
+    case 'date': c = inp('date'); break;
+    default: c = inp('text', 'maxlength="200"');
+  }
+  return `<div class="crec-f${f.type === 'paragraph' || f.type === 'labels' || f.type === 'file' ? ' wide' : ''}">${lab}${c}</div>`;
+}
+function clientHtml(l, br) {
+  const bd = br.board, rec = l.record || {};
+  const grid = bd.fields.filter((f) => f.type !== 'note'), notes = bd.fields.filter((f) => f.type === 'note');
+  const files = rec._files || [], docs = S.docs.filter((x) => x.list_id === l.id);
+  return `<section class="crec" aria-label="Client details">
+      <div class="cbox-h"><h2 class="sec">Details</h2><span class="gap"></span><button type="button" class="btn ghost small" data-a="rf-add">${icon('plus', 15)} Add field</button><button type="button" class="btn ghost small" data-a="board-settings" data-branch="${esc(br.id)}">${icon('edit', 15)} Stages &amp; fields</button></div>
+      ${grid.length ? `<div class="crec-grid">${grid.map((f) => recField(f, rec[f.id])).join('')}</div>` : '<p class="muted" style="margin:0">No fields yet. Add one to track things like package, price or start date.</p>'}
+      <p class="td-fieldnote">Fields show on every client in ${esc(br.name)}.</p>
+    </section>
+    <div class="cwork">
+      <div class="cnotes">${notes.length ? notes.map((f) => `<section class="cnote" aria-labelledby="fl-rec-${esc(f.id)}">
+          <div class="cbox-h"><h2 class="sec" id="fl-rec-${esc(f.id)}">${esc(f.name)}</h2><span class="gap"></span><button type="button" class="ib" data-a="rf-menu" data-id="${esc(f.id)}" aria-label="${esc(f.name)} field options" data-tip="Field options" data-tip-left>${icon('more', 16)}</button></div>
+          <textarea class="cnote-t" placeholder="Write anything about ${esc(l.name)}: calls, goals, what you agreed, what’s next…" data-ch="rec" data-id="${esc(f.id)}" data-k="rec-${esc(f.id)}" aria-labelledby="fl-rec-${esc(f.id)}" maxlength="20000">${esc(rec[f.id] || '')}</textarea></section>`).join('')
+        : `<section class="cnote empty-note"><h2 class="sec">Notes</h2><p class="muted">This branch has no notes area yet.</p><button type="button" class="btn" data-a="rf-add-notes">${icon('plus', 16)} Add a notes area</button></section>`}</div>
+      <div class="cside">
+        <section class="cbox" aria-labelledby="cfiles-h"><div class="cbox-h"><h2 class="sec" id="cfiles-h">Files</h2><span class="count">${files.length}</span><span class="gap"></span><button type="button" class="btn ghost small" data-a="cfile-upload">${icon('plus', 15)} Upload</button></div>
+          ${files.length ? `<ul class="cfiles">${files.map((x) => fileRow(x, 'data-a="cfile-del"')).join('')}</ul>` : '<p class="muted cbox-none">Contracts, intake forms, invoices… up to 20 MB each.</p>'}</section>
+        <section class="cbox" aria-labelledby="cdocs-h"><div class="cbox-h"><h2 class="sec" id="cdocs-h">Docs</h2><span class="count">${docs.length}</span><span class="gap"></span><button type="button" class="btn ghost small" data-a="new-doc" data-space="${esc(l.space_id)}" data-client="${esc(l.id)}">${icon('plus', 15)} New doc</button></div>
+          ${docs.length ? `<ul class="cdocs">${docs.map((x) => `<li><a href="#/docs/${esc(x.id)}">${icon('doc', 16)}<span>${esc(x.title)}</span></a><small>${esc(ago(x.updated_at))}</small></li>`).join('')}</ul>` : '<p class="muted cbox-none">Session plans, proposals, meeting notes…</p>'}</section>
+      </div>
+    </div>`;
+}
+const recClient = () => list(S.route.id);
+const recField0 = (id) => boardOf(recClient()).fields.find((x) => x.id === id);
 const recSave = (fid, v) => saveClient(S.route.id, { record: { [fid]: v } });
-changes.rec = (el) => { const l = list(S.route.id); if (((l.record || {})[el.dataset.id] ?? '') !== el.value.trim()) recSave(el.dataset.id, el.value.trim()); };
-actions['rec-check'] = (el) => recSave(el.dataset.id, (list(S.route.id).record || {})[el.dataset.id] ? '' : '1');
+changes.rec = (el) => { const l = recClient(); if (((l.record || {})[el.dataset.id] ?? '') !== el.value.trim()) recSave(el.dataset.id, el.value.trim()); };
+actions['rec-check'] = (el) => recSave(el.dataset.id, (recClient().record || {})[el.dataset.id] ? '' : '1');
+actions['rec-person'] = (el) => { const v = (recClient().record || {})[el.dataset.id] || ''; openMenu(el, [...S.people.map((p) => ({ label: p.name, value: p.id, checked: v === p.id, icon: avatar(p.id, 'sm') })), ...(v ? [{ sep: true }, { label: 'Nobody', value: '' }] : [])], (p) => recSave(el.dataset.id, p)); };
 actions['rec-select'] = (el) => {
-  const l = list(S.route.id), sp = space(l.space_id), f = sp.board.fields.find((x) => x.id === el.dataset.id), v = (l.record || {})[f.id] || '';
+  const f = recField0(el.dataset.id), v = (recClient().record || {})[f.id] || '';
   openMenu(el, [...f.options.map((o) => ({ label: o, value: o, checked: v === o })), { sep: true }, { label: 'New option…', value: '@new' }, ...(v ? [{ label: 'Clear', value: '' }] : [])], async (o) => {
-    if (o === '@new') { o = await ask('New option for ' + f.name, 'Option', '', { placeholder: f.name === 'Package type' ? 'e.g. VIP day' : '', okLabel: 'Add' }); if (!o) return; if (!f.options.includes(o)) f.options.push(o); }
+    if (o === '@new') { o = await ask('New option for ' + f.name, 'Option', '', { okLabel: 'Add' }); if (!o) return; }
     recSave(f.id, o);
   });
 };
-// Stages and fields for one client board.
-function boardSettings(sp) {
-  const W = { stages: sp.board.stages.map((x) => ({ ...x })), fields: sp.board.fields.map((f) => ({ ...f, options: [...f.options] })) };
-  const types = [...REC_TYPES, ['note', 'Long text']];
+actions['rec-labels'] = (el) => {
+  const f = recField0(el.dataset.id), v = (recClient().record || {})[f.id] || [];
+  openMenu(el, [...f.options.filter((o) => !v.includes(o)).map((o) => ({ label: o, value: o })), { sep: true }, { label: 'New label…', value: '@new' }], async (o) => {
+    if (o === '@new') { o = await ask('New label for ' + f.name, 'Label', '', { okLabel: 'Add' }); if (!o) return; }
+    recSave(f.id, [...v, o]);
+  });
+};
+actions['rec-unlabel'] = (el) => recSave(el.dataset.id, ((recClient().record || {})[el.dataset.id] || []).filter((x) => x !== el.dataset.v));
+async function dropClientFile(key, fileId) {
+  const files = (recClient().record || {})[key] || [], x = files.find((y) => y.id === fileId);
+  if (!await confirmBox('Remove “' + (x?.name || 'this file') + '”?', 'The file is deleted from Nook.', 'Remove file')) return;
+  recSave(key, files.filter((y) => y.id !== fileId).map((y) => y.id));
+}
+actions['rec-unfile'] = (el) => dropClientFile(el.dataset.id, el.dataset.v);
+actions['cfile-del'] = (el) => dropClientFile('_files', el.dataset.v);
+function uploadClientFiles(field) {
+  const id = S.route.id, inp = document.createElement('input');
+  inp.type = 'file'; inp.multiple = true;
+  inp.onchange = async () => {
+    for (const file of inp.files) {
+      if (file.size > 20 * 1024 * 1024) { toast(file.name + ' is over 20 MB.', true); continue; }
+      const fd = new FormData();
+      fd.append('file', file);
+      toast('Uploading ' + file.name + '…');
+      try { const { list: n } = await api('POST', 'lists/' + id + '/files', fd, field ? { field } : {}); Object.assign(list(id), n); render(); toast('Added ' + file.name); } catch (e) { fail(e); }
+    }
+  };
+  inp.click();
+}
+actions['cfile-upload'] = () => uploadClientFiles('');
+actions['rec-upload'] = (el) => uploadClientFiles(el.dataset.id);
+
+// ---- a branch's stages and fields
+async function saveBoard(br, board) {
+  const { folder: x } = await api('PATCH', 'folders/' + br.id, { board });
+  Object.assign(folder(br.id), x);
+  S.lists = (await api('GET', 'lists')).lists;
+  render();
+}
+const clientBranch = () => branchOf(recClient());
+function recFieldDialog(br, { type = 'text', name = '' } = {}) {
+  const d = dialog(`<form><h2>New client field</h2><p>It shows on every client in ${esc(br.name)}.</p>
+    <label class="field"><span>Name</span><input name="name" required maxlength="40" autofocus value="${esc(name)}" placeholder="e.g. Package"></label>
+    <label class="field"><span>Type</span><select name="type">${REC_TYPES.map(([k, n]) => `<option value="${k}" ${k === type ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select></label>
+    <label class="field" data-opts ${hasOpts(type) ? '' : 'hidden'}><span>Options <small>(one per line; you can add more later)</small></span><textarea name="options" rows="4" placeholder="Basic&#10;Plus&#10;VIP"></textarea></label>
+    <div class="row"><button type="button" class="btn ghost" data-x>Cancel</button><button class="btn primary">Add field</button></div></form>`);
+  const form = $('form', d);
+  $('[data-x]', d).onclick = closeDialog;
+  form.addEventListener('change', (e) => { if (e.target.name === 'type') $('[data-opts]', form).hidden = !hasOpts(e.target.value); });
+  form.onsubmit = async (e) => {
+    e.preventDefault();
+    const n = form.name.value.trim();
+    if (br.board.fields.some((f) => f.name.toLowerCase() === n.toLowerCase())) return toast(br.name + ' already has a field called ' + n + '.', true);
+    const options = form.options.value.split('\n').map((x) => x.trim()).filter(Boolean);
+    try { await saveBoard(br, { stages: br.board.stages, fields: [...br.board.fields, { id: '', name: n, type: form.type.value, options }] }); closeDialog(); toast('Added ' + n); } catch (err) { fail(err); }
+  };
+}
+actions['rf-add'] = () => recFieldDialog(clientBranch());
+actions['rf-add-notes'] = async () => { const br = clientBranch(); try { await saveBoard(br, { stages: br.board.stages, fields: [...br.board.fields, { id: '', name: 'Notes', type: 'note', options: [] }] }); } catch (e) { fail(e); } };
+actions['rf-menu'] = (el) => {
+  const br = clientBranch(), fs = br.board.fields, i = fs.findIndex((x) => x.id === el.dataset.id), f = fs[i];
+  const put = (fields) => saveBoard(br, { stages: br.board.stages, fields }).catch(fail);
+  openMenu(el, [{ header: f.name + ' · ' + (REC_TYPE_NAME[f.type] || f.type) }, { label: 'Rename', value: 'rename' }, ...(hasOpts(f.type) ? [{ label: 'Edit options', value: 'opts' }] : []), { label: 'Change type', value: 'type' },
+    ...(i > 0 ? [{ label: 'Move up', value: 'up' }] : []), ...(i < fs.length - 1 ? [{ label: 'Move down', value: 'down' }] : []), { sep: true }, { label: 'Delete field', value: 'del', danger: true }], async (a) => {
+    if (a === 'rename') { const n = await ask('Rename field', 'Field name', f.name); if (n && n !== f.name) put(fs.map((x) => (x.id === f.id ? { ...x, name: n } : x))); }
+    if (a === 'opts') {
+      const d = dialog(`<form><h2>${esc(f.name)} options</h2><p>One per line. Removing an option clears it on clients that have it.</p><label class="field"><span>Options</span><textarea name="o" rows="8" autofocus>${esc(f.options.join('\n'))}</textarea></label>
+        <div class="row"><button type="button" class="btn ghost" data-x>Cancel</button><button class="btn primary">Save options</button></div></form>`);
+      $('[data-x]', d).onclick = closeDialog;
+      $('form', d).onsubmit = async (e) => { e.preventDefault(); const options = e.target.o.value.split('\n').map((x) => x.trim()).filter(Boolean); closeDialog(); await put(fs.map((x) => (x.id === f.id ? { ...x, options } : x))); toast('Options saved'); };
+    }
+    if (a === 'type') openMenu(el, [{ header: 'Change ' + f.name + ' to' }, ...REC_TYPES.map(([k, n]) => ({ label: n, value: k, checked: f.type === k }))], async (t) => {
+      if (t === f.type) return;
+      if (!await confirmBox('Change ' + f.name + ' to ' + REC_TYPE_NAME[t] + '?', 'Values that don’t fit the new type are cleared on every client in ' + br.name + (f.type === 'file' ? ', and its files are deleted' : '') + '.', 'Change type')) return;
+      put(fs.map((x) => (x.id === f.id ? { ...x, type: t, options: hasOpts(t) ? x.options : [] } : x)));
+    });
+    if (a === 'up' || a === 'down') { const n = [...fs], j = a === 'up' ? i - 1 : i + 1; [n[i], n[j]] = [n[j], n[i]]; put(n); }
+    if (a === 'del' && await confirmBox('Delete the field “' + f.name + '”?', 'It comes off every client in ' + br.name + ', with its values' + (f.type === 'file' ? ' and files' : '') + '.', 'Delete field')) put(fs.filter((x) => x.id !== f.id));
+  });
+};
+// Stages and fields for one branch.
+function boardSettings(br) {
+  const W = { stages: br.board.stages.map((x) => ({ ...x })), fields: br.board.fields.map((f) => ({ ...f, options: [...f.options] })) };
   const d = dialog('<form class="fm"></form>', { wide: true });
   const form = $('form', d);
   const draw = (focus) => {
-    form.innerHTML = `<h2>${esc(sp.name)}: stages &amp; fields</h2><p>Stages are the columns on the board. Fields are what you track for each client.</p>
+    form.innerHTML = `<h2>${esc(br.name)}: stages &amp; fields</h2><p>Stages are the columns of this branch’s pipeline. Fields are what you track for each client in it.</p>
       <h3 class="fm-h">Stages</h3>
       ${W.stages.map((st, i) => `<div class="fm-row fm-stage"><input name="stage" data-i="${i}" value="${esc(st.name)}" maxlength="30" aria-label="Stage ${i + 1} name" placeholder="Stage name">
         <span class="fm-move"><button type="button" class="ib" data-up="${i}" ${i ? '' : 'disabled'} aria-label="Move ${esc(st.name)} left" data-tip="Move earlier">${icon('chev', 16, 2.4)}</button><button type="button" class="ib" data-down="${i}" ${i < W.stages.length - 1 ? '' : 'disabled'} aria-label="Move ${esc(st.name)} right" data-tip="Move later">${icon('chev', 16, 2.4)}</button></span>
@@ -1672,9 +1911,9 @@ function boardSettings(sp) {
       <button type="button" class="btn dashed" data-sadd>${icon('plus', 16)} Add a stage</button>
       <h3 class="fm-h">Client fields</h3>
       ${W.fields.map((f, i) => `<div class="fm-row"><input name="name" value="${esc(f.name)}" placeholder="Field name, e.g. Package type" aria-label="Field name" maxlength="40" data-i="${i}">
-        <select name="type" aria-label="Type of ${esc(f.name || 'field')}" data-i="${i}">${types.map(([k, l]) => `<option value="${k}" ${f.type === k ? 'selected' : ''}>${l}</option>`).join('')}</select>
+        <select name="type" aria-label="Type of ${esc(f.name || 'field')}" data-i="${i}">${REC_TYPES.map(([k, n]) => `<option value="${k}" ${f.type === k ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select>
         <button type="button" class="ib" data-del="${i}" aria-label="Remove ${esc(f.name || 'this field')}" data-tip="Remove field" data-tip-left>${icon('trash', 18)}</button>
-        ${f.type === 'select' ? `<input name="options" class="fm-opts" value="${esc(f.options.join(', '))}" placeholder="Options, separated by commas" aria-label="Options for ${esc(f.name || 'this dropdown')}" data-i="${i}">` : ''}</div>`).join('') || '<p class="muted" style="margin:6px 0">No fields yet.</p>'}
+        ${hasOpts(f.type) ? `<input name="options" class="fm-opts" value="${esc(f.options.join(', '))}" placeholder="Options, separated by commas" aria-label="Options for ${esc(f.name || 'this field')}" data-i="${i}">` : ''}</div>`).join('') || '<p class="muted" style="margin:6px 0">No fields yet.</p>'}
       <button type="button" class="btn dashed" data-add>${icon('plus', 16)} Add a field</button>
       <div class="row"><button type="button" class="btn ghost" data-x>Cancel</button><button class="btn primary">Save</button></div>`;
     $('[data-x]', form).onclick = closeDialog;
@@ -1701,21 +1940,16 @@ function boardSettings(sp) {
   form.onsubmit = async (e) => {
     e.preventDefault();
     const stages = W.stages.filter((x) => x.name.trim()), fields = W.fields.filter((f) => f.name.trim());
-    const goneS = sp.board.stages.filter((x) => !stages.some((y) => y.id === x.id));
-    const goneF = sp.board.fields.filter((x) => !fields.some((y) => y.id === x.id));
-    const moved = S.lists.filter((l) => l.space_id === sp.id && goneS.some((x) => x.id === l.stage)).length;
-    const warn = [moved ? `${moved} client${moved === 1 ? '' : 's'} in a removed stage move to “${stages[0]?.name}”.` : '', goneF.length ? 'Removing a field clears it on every client.' : ''].filter(Boolean).join(' ');
-    if (warn && !await confirmBox('Save these changes?', warn, 'Save')) return boardSettings(sp);
-    try {
-      const { space: n } = await api('PATCH', 'spaces/' + sp.id, { board: { stages, fields } });
-      Object.assign(space(sp.id), n);
-      S.lists = (await api('GET', 'lists')).lists;
-      closeDialog(); render(); toast('Saved');
-    } catch (err) { fail(err); }
+    const goneS = br.board.stages.filter((x) => !stages.some((y) => y.id === x.id));
+    const goneF = br.board.fields.filter((x) => !fields.some((y) => y.id === x.id));
+    const moved = clientsOf(br).filter((l) => goneS.some((x) => x.id === l.stage)).length;
+    const warn = [moved ? `${nOf(moved, 'client')} in a removed stage move to “${stages[0]?.name}”.` : '', goneF.length ? 'Removing a field clears it on every client in this branch.' : ''].filter(Boolean).join(' ');
+    if (warn && !await confirmBox('Save these changes?', warn, 'Save')) return boardSettings(br);
+    try { await saveBoard(br, { stages, fields }); closeDialog(); toast('Saved'); } catch (err) { fail(err); }
   };
   draw();
 }
-actions['board-settings'] = (el) => boardSettings(space(el.dataset.space || S.route.id));
+actions['board-settings'] = (el) => { const br = folder(el.dataset.branch) || (S.route.name === 'folder' ? folder(S.route.id) : clientBranch()); if (br) boardSettings(br); };
 
 // ---------------------------------------------------------------- Task details (side panel or full page)
 function taskTop(t, mode, draft) {
@@ -2040,7 +2274,7 @@ function screenDocs(r, panelOnly) {
       <header class="ph"><div><h1>Docs</h1><p class="sub">Wikis, SOPs and plans, in a folder for each space</p></div>
         <div class="ph-actions">${search}<span class="gap"></span><button type="button" class="btn primary big" data-a="new-doc" data-space="">${icon('plus', 18)} New doc</button></div></header>
       ${S.docSearch ? `<label class="search-in docsearch">${icon('search', 16)}<input type="search" placeholder="Find a doc" aria-label="Find a doc" value="${esc(S.docFilter)}" data-in="docq" data-k="docq"></label><div id="docresults">${docSearchResults()}</div>`
-        : `<div class="docfolders">${docFolders().map((f) => { const n = docsIn(f.id).length; return `<a class="docfolder c-${esc(f.color)}" href="#/docs/f/${esc(f.id)}"><span class="fi">${icon(f.id === 'wiki' ? 'book' : 'folder', 26, 2)}</span><b>${esc(f.name)}</b><small>${n} doc${n === 1 ? '' : 's'}</small></a>`; }).join('')}</div>`}`;
+        : `<div class="docfolders">${docFolders().map((f) => { const n = docsIn(f.id).length; return `<a class="docfolder c-${cn(f.color)}" href="#/docs/f/${esc(f.id)}"><span class="fi">${icon(f.id === 'wiki' ? 'book' : 'folder', 26, 2)}</span><b>${esc(f.name)}</b><small>${n} doc${n === 1 ? '' : 's'}</small></a>`; }).join('')}</div>`}`;
     return { main, panel: null, title: 'Docs' };
   }
   // 2. One folder's docs
@@ -2094,7 +2328,7 @@ actions['doc-search'] = () => { S.docSearch = !S.docSearch; if (!S.docSearch) S.
 actions['new-doc'] = async (el) => {
   const sp = el.dataset.space ?? (curDoc()?.space_id || '');
   try {
-    const { doc: d } = await api('POST', 'docs', { title: 'Untitled', space: sp || '', ...(el.dataset.folder ? { folder_id: el.dataset.folder } : {}), blocks: [{ type: 'text', text: '' }] });
+    const { doc: d } = await api('POST', 'docs', { title: 'Untitled', space: sp || '', ...(el.dataset.folder ? { folder_id: el.dataset.folder } : {}), ...(el.dataset.client ? { list_id: el.dataset.client } : {}), blocks: [{ type: 'text', text: '' }] });
     S.docs.push({ ...d, blocks: undefined });
     S.docFull[d.id] = d;
     S.focusDocTitle = true;
@@ -2588,14 +2822,17 @@ function spaceDialog(sp) {
   const d = dialog(`<form><h2>${sp ? 'Edit space' : 'New space'}</h2>
     <label class="field"><span>Name</span><input name="name" required maxlength="40" value="${esc(sp?.name || '')}" placeholder="e.g. Family & Home" autofocus></label>
     ${sp ? '' : `<fieldset class="field pick"><legend>Type</legend><div class="kinds"><label class="kind"><input type="radio" name="kind" value="tasks" checked><span><b>Tasks</b><small>Folders and lists of tasks</small></span></label><label class="kind"><input type="radio" name="kind" value="clients"><span><b>Client board</b><small>Clients move through stages, each with fields and tasks</small></span></label></div></fieldset>`}
-    <fieldset class="field pick"><legend>Color</legend><div class="swatches">${SPACE_COLORS.map(([c, l], i) => `<label class="swatch c-${c}"><input type="radio" name="color" value="${c}" ${(sp ? sp.color === c : i === 1) ? 'checked' : ''}><span aria-hidden="true"></span><span class="sr">${l}</span></label>`).join('')}</div></fieldset>
+    <fieldset class="field pick"><legend>Color <small>for the space and every icon in it</small></legend><div class="swatches">${SPACE_COLORS.map(([c, l]) => `<label class="swatch c-${c}" data-tip="${l}"><input type="radio" name="color" value="${c}" ${(sp ? sp.color === c : c === 'sage') ? 'checked' : ''}><span aria-hidden="true"></span><span class="sr">${l}</span></label>`).join('')}
+      <label class="swatch custom" data-tip="Custom color"><input type="radio" name="color" value="custom" ${isHex(sp?.color) ? 'checked' : ''}><span aria-hidden="true" style="--c:${isHex(sp?.color) ? sp.color : '#3a7ca5'}"></span><span class="sr">Custom color</span></label>
+      <label class="hexpick"><span>Custom</span><input type="color" name="hex" value="${isHex(sp?.color) ? sp.color : '#3a7ca5'}" aria-label="Pick a custom color"></label></div></fieldset>
     <fieldset class="field pick"><legend>Icon</legend><div class="icons">${SPACE_ICONS.map((n, i) => `<label class="iconpick"><input type="radio" name="icon" value="${n}" ${(sp ? sp.icon === n : i === SPACE_ICONS.length - 1) ? 'checked' : ''}><span>${icon(n, 20, 2)}</span><span class="sr">${n}</span></label>`).join('')}</div></fieldset>
     <div class="row"><button type="button" class="btn ghost" data-x>Cancel</button><button class="btn primary">${sp ? 'Save' : 'Make space'}</button></div></form>`);
   $('[data-x]', d).onclick = closeDialog;
+  $('input[name="hex"]', d).addEventListener('input', (e) => { const r = $('input[value="custom"]', d); r.checked = true; r.nextElementSibling.style.setProperty('--c', e.target.value); });
   $('form', d).onsubmit = async (e) => {
     e.preventDefault();
     const f = e.target;
-    const body = { name: f.name.value, color: f.color.value, icon: f.icon.value, ...(f.kind ? { kind: f.kind.value } : {}) };
+    const body = { name: f.name.value, color: f.color.value === 'custom' ? f.hex.value : f.color.value, icon: f.icon.value, ...(f.kind ? { kind: f.kind.value } : {}) };
     try {
       if (sp) { const { space: n } = await api('PATCH', 'spaces/' + sp.id, body); Object.assign(space(sp.id), n); closeDialog(); render(); }
       else { const { space: n } = await api('POST', 'spaces', body); S.spaces.push(n); openSpace(n.id); closeDialog(); go('#/space/' + n.id); }
@@ -2608,7 +2845,7 @@ async function newFolder(spaceId) {
   if (!name) return;
   try { const { folder } = await api('POST', 'folders', { space: spaceId, name }); S.folders.push(folder); openSpace(spaceId); render(); toast('Folder “' + name + '” added'); } catch (e) { fail(e); }
 }
-actions['space-add'] = (el) => space(el.dataset.id)?.kind === 'clients' ? newClientDialog(el.dataset.id, '') : openMenu(el, [{ label: 'New folder', value: 'folder', icon: icon('folder', 18) }, { label: 'New project', value: 'project', icon: icon('layers', 18) }, { label: 'New list', value: 'list', icon: icon('list', 18) }, { label: 'New doc', value: 'doc', icon: icon('doc', 18) }], (v) => {
+actions['space-add'] = (el) => space(el.dataset.id)?.kind === 'clients' ? openMenu(el, [{ label: 'New branch', value: 'branch', icon: icon('branch', 18) }, { label: 'New client', value: 'client', icon: icon('people', 18) }], (v) => (v === 'branch' ? newBranch(el.dataset.id) : newClientDialog(el.dataset.id, '', ''))) : openMenu(el, [{ label: 'New folder', value: 'folder', icon: icon('folder', 18) }, { label: 'New project', value: 'project', icon: icon('layers', 18) }, { label: 'New list', value: 'list', icon: icon('list', 18) }, { label: 'New doc', value: 'doc', icon: icon('doc', 18) }], (v) => {
   if (v === 'folder') newFolder(el.dataset.id);
   if (v === 'project') newProject(el.dataset.id, '');
   if (v === 'list') newListDialog(el.dataset.id, '');
@@ -2617,6 +2854,7 @@ actions['space-add'] = (el) => space(el.dataset.id)?.kind === 'clients' ? newCli
 actions['folder-add'] = (el) => {
   const f = folder(el.dataset.id);
   if (!f) return;
+  if (space(f.space_id)?.kind === 'clients') return newClientDialog(f.space_id, f.id, '');
   openMenu(el, [{ label: 'New project', value: 'project', icon: icon('layers', 18) }, { label: 'New list', value: 'list', icon: icon('list', 18) }, { label: 'New doc', value: 'doc', icon: icon('doc', 18) }], (v) => {
     if (v === 'project') newProject(f.space_id, f.id);
     if (v === 'list') newListDialog(f.space_id, f.name);
@@ -2671,14 +2909,14 @@ actions['project-more'] = (el) => {
 actions['space-more'] = (el) => {
   const sp = space(el.dataset.id);
   const cl = sp.kind === 'clients';
-  openMenu(el, [{ label: 'Edit name, icon and color', value: 'edit' }, cl ? { label: 'Stages & fields', value: 'board' } : { label: 'New folder', value: 'folder' },
+  openMenu(el, [{ label: 'Edit name, icon and color', value: 'edit' }, cl ? { label: 'New branch', value: 'branch' } : { label: 'New folder', value: 'folder' },
     ...(cl ? [] : [{ label: 'Default view', value: 'dview', hint: VIEW_NAME[sp.default_view || 'list'] }]),
     ...(cl ? [] : [{ label: 'Turn into a client board', value: 'kind', hint: 'Its lists become clients' }]), { sep: true }, { label: 'Delete space', value: 'delete', danger: true }], async (a) => {
     if (a === 'edit') spaceDialog(sp);
-    if (a === 'board') boardSettings(sp);
+    if (a === 'branch') newBranch(sp.id);
     if (a === 'dview') defaultViewMenu(el, 'spaces', sp);
-    if (a === 'kind' && await confirmBox('Turn ' + sp.name + ' into a client board?', 'Each list becomes a client at the first stage (Lead), with its tasks. You can rename stages and fields after.', 'Turn into a client board')) {
-      try { const { space: n } = await api('PATCH', 'spaces/' + sp.id, { kind: 'clients' }); Object.assign(sp, n); S.lists = (await api('GET', 'lists')).lists; go('#/space/' + sp.id); } catch (e) { fail(e); }
+    if (a === 'kind' && await confirmBox('Turn ' + sp.name + ' into a client board?', 'Its folders become branches, and lists outside a folder go into a “Clients” branch. Each list becomes a client at the first stage (Lead), with its tasks. Projects are taken apart; their lists stay.', 'Turn into a client board')) {
+      try { await api('PATCH', 'spaces/' + sp.id, { kind: 'clients' }); await reload(); go('#/space/' + sp.id); } catch (e) { fail(e); }
     }
     if (a === 'folder') newFolder(sp.id);
     if (a === 'delete') {
@@ -2695,6 +2933,7 @@ actions['space-more'] = (el) => {
 };
 actions['folder-more'] = (el) => {
   const f = S.folders.find((x) => x.id === el.dataset.id);
+  if (space(f.space_id)?.kind === 'clients') return branchMenu(el, f);
   openMenu(el, [{ label: 'New project in this folder', value: 'project' }, { label: 'New list in this folder', value: 'list' }, { label: 'New doc in this folder', value: 'doc' }, { sep: true },
     { label: 'Rename folder', value: 'rename' }, { label: 'Default view', value: 'dview', hint: VIEW_NAME[f.default_view || 'list'] }, { label: isFav('folder', f.id) ? 'Remove from favorites' : 'Add to favorites', value: 'fav' }, { sep: true }, { label: 'Delete folder', value: 'delete', danger: true }], async (a) => {
     try {
