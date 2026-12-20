@@ -41,6 +41,16 @@ jobs:
             php -r 'file_put_contents("lab/apps/deadlines/lib/recovery-email.php", "<?php\nreturn " . var_export(trim(getenv("LAB_ADMIN_EMAIL")), true) . ";\n");'
           fi
 
+      # The play lab keeps an offline copy of itself on each device (apps/play-lab/sw.js). Stamp the
+      # worker with a hash of the app's files, so devices fetch the new copy whenever one changes.
+      - name: Stamp play lab offline version
+        continue-on-error: true
+        run: |
+          cd lab/apps/play-lab
+          v=$(cat index.html sync.js manifest.webmanifest vendor/*.* vendor/fonts/* icons/* | sha256sum | cut -c1-12)
+          sed -i "s/^const VERSION = '.*';/const VERSION = '$v';/" sw.js
+          grep -n "^const VERSION" sw.js
+
       - name: Upload lab/ over FTP
         uses: SamKirkland/FTP-Deploy-Action@v4.3.5
         with:

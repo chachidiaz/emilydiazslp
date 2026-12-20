@@ -27,4 +27,7 @@ designing or writing copy.
   have it where the user asked (LP-001, LP-006, LP-007, LP-008); don't add it to the rest unless asked.
 - Redirects and short links are managed in the Links app (`lab/apps/links/`, at `/apps/links/`), stored on the
   server. Don't hand-write redirect rules in `lab/.htaccess`; the app owns the `# BEGIN Lab links` block there.
+- The play lab (`lab/apps/play-lab/`, flag football play designer and sideline play caller) is a personal coaching
+  tool: it keeps its own chalkboard look, not the brand. It runs offline from the iPad Home Screen; `index.html` is the
+  whole app, and the deploy workflow stamps `sw.js` so devices pick up changes. Details: `lab/apps/play-lab/README.md`.
 - This repo is public: anything committed is visible on GitHub even before it is published.

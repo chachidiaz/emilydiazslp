@@ -1,0 +1,2650 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#1C3B30">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Play Lab">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
+<title>Flag football play lab</title>
+<link href="vendor/fonts.css" rel="stylesheet">
+<script src="vendor/jspdf.umd.min.js"></script>
+<script src="sync.js"></script>
+<style>
+:root{
+  /* Layout: the green chalkboard field is the hero. Quiet chalk-dust chrome around it, condensed stadium type for labels and numbers. */
+  --bg:#E9ECE5; --surface:#F7F8F4; --ink:#13211B; --muted:#56655E; --line:#CFD6CC;
+  --board:#1C3B30; --board-deep:#142B23; --chalk:#F3F1E7; --accent:#F2C230;
+  --open:#1E9E57; --tight:#D99A06; --shut:#D4493B;
+  --b-open:#62E391; --b-tight:#FFD257; --b-shut:#FF7B6E;
+  --p-QB:#FF6257; --p-C:#C3CAC6; --p-X:#FF9A3D; --p-Y:#BC98FF; --p-Z:#55DD7B; --p-A:#5CA9FF;
+  --font-display:'Big Shoulders Display','Barlow Condensed','Arial Narrow',sans-serif;
+  --font-body:'Barlow','Helvetica Neue',Arial,sans-serif;
+  color-scheme:light;
+}
+@media (prefers-color-scheme:dark){
+  :root:not([data-theme="light"]){
+    --bg:#0E1512; --surface:#161F1B; --ink:#E8EBE3; --muted:#98A69E; --line:#2B3932;
+    --board:#1C3B30; --board-deep:#142B23;
+    --open:#3CCB7C; --tight:#F0B429; --shut:#F0685A;
+    color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#0E1512; --surface:#161F1B; --ink:#E8EBE3; --muted:#98A69E; --line:#2B3932;
+  --board:#1C3B30; --board-deep:#142B23;
+  --open:#3CCB7C; --tight:#F0B429; --shut:#F0685A;
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font-family:var(--font-body);font-size:15px;line-height:1.45;-webkit-text-size-adjust:100%}
+button,input,select{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+h1,h2,h3{font-family:var(--font-display);font-weight:800;letter-spacing:.02em;text-transform:uppercase;margin:0;text-wrap:balance;line-height:1.05}
+h2{font-size:22px}
+h3{font-size:17px;letter-spacing:.05em}
+.num{font-variant-numeric:tabular-nums}
+
+claude-header,.top{padding-top:calc(10px + env(safe-area-inset-top)) !important;padding-left:calc(16px + env(safe-area-inset-left)) !important;padding-right:calc(16px + env(safe-area-inset-right)) !important}
+body{padding-bottom:env(safe-area-inset-bottom)}
+claude-header,.top{display:flex;align-items:center;gap:14px;flex-wrap:wrap;padding:10px 16px;border-bottom:1px solid var(--line);background:var(--surface);
+  --claude-color:var(--ink);--claude-background:var(--surface);--claude-font-family:var(--font-body)}
+.brand{display:flex;align-items:baseline;gap:8px;margin-right:auto}
+.brand b{font-family:var(--font-display);font-weight:800;font-size:26px;letter-spacing:.03em;text-transform:uppercase;line-height:1}
+.brand span{font-size:12px;font-weight:600;letter-spacing:.12em;text-transform:uppercase;color:var(--muted)}
+.syncpill{display:inline-flex;align-items:center;gap:7px;border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:999px;padding:6px 12px;font:600 13px var(--font-body);cursor:pointer;white-space:nowrap}
+.syncpill::before{content:'';width:8px;height:8px;border-radius:50%;background:var(--muted);flex:none}
+.syncpill[data-s="ok"]::before{background:var(--open)}
+.syncpill[data-s="wait"]::before{background:var(--tight)}
+.syncpill[data-s="off"]::before{background:var(--shut)}
+#appUpdate::before{background:var(--accent)}
+.tabs{display:inline-flex;border:1px solid var(--line);border-radius:999px;padding:3px;background:var(--bg)}
+.tabs button{border:0;background:none;padding:6px 16px;border-radius:999px;font-weight:600;cursor:pointer}
+.tabs button[aria-selected="true"]{background:var(--board);color:var(--chalk)}
+
+.playbar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:12px 16px 0;max-width:1180px;margin:0 auto}
+.playbar label{font-size:11px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:var(--muted)}
+#playName{flex:1 1 180px;min-width:0;max-width:340px;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--surface);font-weight:600}
+.btn{border:1px solid var(--line);background:var(--surface);padding:8px 12px;border-radius:8px;font-weight:600;cursor:pointer;white-space:nowrap}
+.btn:hover{border-color:var(--muted)}
+.btn.primary{background:var(--board);border-color:var(--board);color:var(--chalk)}
+.btn.small{padding:5px 9px;font-size:13px}
+.btn:disabled{opacity:.45;cursor:default}
+#saveNote{font-size:13px;color:var(--muted);flex-basis:100%;min-height:19px}
+
+main{max-width:1180px;margin:0 auto;padding:12px 16px 40px}
+.design{display:grid;grid-template-columns:minmax(0,520px) minmax(300px,1fr);gap:22px;align-items:start}
+.design.wide{grid-template-columns:minmax(0,760px) minmax(300px,1fr)}
+@media (max-width:860px){.design,.design.wide{grid-template-columns:minmax(0,1fr)}}
+.boardcol{display:flex;flex-direction:column;gap:10px;min-width:0}
+.board{background:var(--board);border-radius:10px;overflow:hidden;border:1px solid var(--board-deep);box-shadow:inset 0 0 60px rgba(0,0,0,.28)}
+.board svg{display:block;width:100%;height:auto;touch-action:pan-y pinch-zoom;user-select:none;-webkit-user-select:none}
+.hint{font-size:13px;color:var(--muted);margin:0}
+
+/* board drawing */
+.bd-yl{stroke:var(--chalk);stroke-opacity:.2;stroke-width:1}
+.bd-tick{stroke:var(--chalk);stroke-opacity:.28;stroke-width:1}
+.bd-los{stroke:var(--accent);stroke-opacity:.85;stroke-width:1.6}
+.bd-num{fill:var(--chalk);fill-opacity:.3;font-family:var(--font-display);font-weight:800;font-size:15px}
+.bd-lbl{fill:var(--accent);fill-opacity:.8;font-family:var(--font-body);font-weight:700;font-size:calc(6.5px * var(--ts,1));letter-spacing:.14em}
+.bd-lbl.goal{fill:var(--chalk)}
+.bd-ez{fill:var(--accent);fill-opacity:.13}
+.bd-oob{fill:#000;fill-opacity:.38}
+.bd-ezl{fill:var(--chalk);fill-opacity:.2;font-family:var(--font-display);font-weight:800;font-size:calc(24px * var(--ts,1));letter-spacing:.14em;text-anchor:middle;dominant-baseline:central}
+.bd-goal{stroke:var(--chalk);stroke-opacity:.92;stroke-width:3}
+.bd-end{stroke:var(--chalk);stroke-opacity:.5;stroke-width:1.4}
+.zone{fill:var(--chalk);fill-opacity:.045;stroke:var(--chalk);stroke-opacity:.26;stroke-width:1;stroke-dasharray:4 4}
+.zone.mid{fill:#8FD0FF;fill-opacity:.05;stroke:#8FD0FF;stroke-opacity:.3}
+.zone.deep{fill:var(--accent);fill-opacity:.05;stroke:var(--accent);stroke-opacity:.3}
+.zone-lbl{fill:var(--chalk);fill-opacity:.38;font-family:var(--font-body);font-weight:700;font-size:calc(6.5px * var(--ts,1));letter-spacing:.14em;text-anchor:middle}
+.route{fill:none;stroke-width:calc(2.4px * var(--ts,1));stroke-linecap:round;stroke-linejoin:round}
+.manline{stroke:var(--chalk);stroke-opacity:.45;stroke-width:1;stroke-dasharray:2 3}
+.rushline{stroke:var(--b-shut);stroke-opacity:.7;stroke-width:1.4;stroke-dasharray:5 3}
+.tk{cursor:grab;touch-action:none}
+.tk text{font-family:var(--font-body);font-weight:700;text-anchor:middle;dominant-baseline:central;pointer-events:none}
+.tk.off text{font-size:11px;fill:#12221B}
+.tk.off .fk{fill:var(--board-deep);fill-opacity:.5;stroke-width:2.2;stroke-dasharray:.1 3.9;stroke-linecap:round}
+.tk.off.fake text{fill:var(--chalk)}
+.pdisc.fake{background:transparent!important;border:2px dotted;color:inherit}
+.tk.def text{font-size:8px;fill:var(--chalk)}
+.dbox{fill:var(--board-deep);stroke:var(--chalk);stroke-width:1.4}
+.halo{fill:none;stroke-width:3.2;opacity:0}
+.halo.open{stroke:var(--b-open);opacity:1}
+.halo.tight{stroke:var(--b-tight);opacity:1}
+.halo.shut{stroke:var(--b-shut);opacity:.9}
+.selring{fill:none;stroke:var(--accent);stroke-width:2;stroke-dasharray:3 3}
+.wp{fill:var(--board-deep);stroke-width:2;cursor:grab;touch-action:none}
+.mopath{fill:none;stroke-width:calc(1.5px * var(--ts,1));stroke-linejoin:round;opacity:.9}
+.moghost{fill:var(--board-deep);fill-opacity:.7;stroke-width:1.6;stroke-dasharray:3 2.5}
+.tk.mo text{font-size:8.5px;fill:var(--chalk);opacity:.85}
+.ball{fill:#B5651D;stroke:var(--chalk);stroke-width:1.2}
+.tk.fbm{cursor:grab}
+.mk-line{stroke-width:1.2;stroke-dasharray:3 4;opacity:.75}
+.mk-ring{fill:none;stroke-width:1.6;stroke-dasharray:3 3}
+.rt-tag text{font-family:var(--font-body);font-weight:600;font-size:7.5px;text-anchor:middle;dominant-baseline:central;opacity:.9;paint-order:stroke;stroke:var(--board-deep);stroke-width:2px;stroke-linejoin:round}
+.rt-tag.top1 text{font-weight:700;opacity:1}
+.mk-pill{font-family:var(--font-body);font-weight:700;font-size:8.5px;text-anchor:middle;dominant-baseline:central;fill:#12221B}
+.c-open{stroke:var(--b-open)} .c-tight{stroke:var(--b-tight)} .c-shut{stroke:var(--b-shut)}
+.f-open{fill:var(--b-open)} .f-tight{fill:var(--b-tight)} .f-shut{fill:var(--b-shut)}
+
+.boardbar{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+#playNotes{font:inherit;color:inherit;width:100%;min-height:52px;resize:vertical;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--surface)}
+.boardbar .grow{flex:1 1 0}
+.switch{display:inline-flex;align-items:center;gap:8px;border:1px solid var(--line);background:var(--surface);padding:6px 12px 6px 8px;border-radius:999px;font-weight:600;cursor:pointer}
+.switch i{width:30px;height:18px;border-radius:9px;background:var(--muted);position:relative;transition:background .15s;flex:none}
+.switch i::after{content:"";position:absolute;top:2px;left:2px;width:14px;height:14px;border-radius:50%;background:var(--surface);transition:transform .15s}
+.switch[aria-pressed="true"] i{background:var(--open)}
+.switch[aria-pressed="true"] i::after{transform:translateX(12px)}
+#board3d{display:block;width:100%;touch-action:pan-y;cursor:grab}
+.checkrow{display:flex;gap:10px;align-items:center;flex:1 1 200px;min-width:0;font-weight:600;overflow-wrap:anywhere}
+.checkrow small{font-weight:500;color:var(--muted)}
+#printDlg{width:min(960px,calc(100vw - 32px));max-height:min(92vh,980px)}
+.printgrid{display:grid;grid-template-columns:minmax(240px,320px) minmax(0,1fr);gap:18px;align-items:start}
+.printopts,.printpv{display:flex;flex-direction:column;gap:12px;min-width:0}
+.pv{display:flex;flex-direction:column;gap:14px;align-items:center;max-height:68vh;overflow:auto;padding:14px;border-radius:8px;background:var(--bg);border:1px solid var(--line)}
+.pv figure{margin:0;display:flex;flex-direction:column;gap:6px;width:100%;max-width:520px}
+.pv figcaption{font-size:12px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+.pv canvas{display:block;width:100%;height:auto;background:#fff;box-shadow:0 2px 10px rgba(0,0,0,.25)}
+@media (max-width:700px){.printgrid{grid-template-columns:minmax(0,1fr)}.pv{max-height:none}}
+/* transport */
+.transport{display:flex;align-items:center;gap:10px;background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:8px 10px}
+.transport input[type=range]{flex:1;min-width:0;accent-color:var(--open)}
+#btnPlay{width:92px;text-align:center}
+@media (max-width:520px){.transport{flex-wrap:wrap}.transport input[type=range]{order:5;flex:1 1 100%}#clock{margin-left:auto}}
+#clock{font-family:var(--font-display);font-weight:800;font-size:22px;min-width:58px;text-align:right}
+#view-compare .transport{position:sticky;top:8px;z-index:5;box-shadow:0 6px 18px rgba(0,0,0,.12)}
+
+/* side panel */
+.side{display:flex;flex-direction:column;gap:14px;min-width:0}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:14px;display:flex;flex-direction:column;gap:10px;min-width:0}
+.card > header{display:flex;align-items:baseline;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{border:1px solid var(--line);background:var(--bg);padding:6px 11px;border-radius:999px;font-weight:600;font-size:14px;cursor:pointer}
+.chip:hover{border-color:var(--muted)}
+.chip[aria-pressed="true"]{background:var(--board);border-color:var(--board);color:var(--chalk)}
+.chip .dot{display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--accent);margin-left:6px;vertical-align:middle}
+.note{font-size:13.5px;color:var(--muted);margin:0;max-width:65ch}
+.row{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.row > .lab{font-size:11px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:var(--muted);min-width:64px}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:8px;overflow:hidden}
+.seg button{border:0;background:var(--bg);padding:6px 10px;font-weight:600;font-size:13.5px;cursor:pointer;border-right:1px solid var(--line)}
+.seg button:last-child{border-right:0}
+.seg button[aria-pressed="true"]{background:var(--board);color:var(--chalk)}
+select{padding:6px 8px;border:1px solid var(--line);border-radius:8px;background:var(--bg)}
+.pdisc{display:inline-grid;place-items:center;width:24px;height:24px;border-radius:50%;font-weight:700;font-size:12px;color:#12221B;border:1px solid rgba(19,33,27,.35);flex:none}
+.pdisc.star{width:32px;height:32px;margin:-4px;border:0;border-radius:0;padding-top:2px;clip-path:polygon(50.0% 2.0%,65.9% 30.2%,97.6% 36.5%,75.7% 60.3%,79.4% 92.5%,50.0% 79.0%,20.6% 92.5%,24.3% 60.3%,2.4% 36.5%,34.1% 30.2%)}
+.dsq{display:inline-grid;place-items:center;width:24px;height:24px;border-radius:5px;font-weight:700;font-size:10px;background:var(--board-deep);color:var(--chalk);border:1px solid var(--chalk);flex:none}
+.sel-title{display:flex;align-items:center;gap:8px;font-weight:700}
+.sel-title small{font-weight:500;color:var(--muted)}
+
+/* reads */
+.reads{display:flex;flex-direction:column;gap:2px}
+.read{display:grid;grid-template-columns:24px minmax(0,1fr) auto;gap:4px 10px;align-items:center;padding:7px 6px;border-radius:8px;border:0;background:none;text-align:left;cursor:pointer;width:100%}
+.read:hover{background:var(--bg)}
+.read .what{min-width:0;overflow-wrap:anywhere}
+.read .what b{font-weight:700}
+.read .what span{color:var(--muted);font-size:13px}
+.pill{display:inline-flex;align-items:center;gap:6px;font-weight:700;font-size:13.5px;padding:3px 9px;border-radius:999px;white-space:nowrap;border:1px solid transparent}
+.pill::before{content:"";width:8px;height:8px;border-radius:50%;background:currentColor}
+.pill.open{color:var(--open);border-color:color-mix(in srgb,var(--open) 45%,transparent);background:color-mix(in srgb,var(--open) 12%,transparent)}
+.pill.tight{color:var(--tight);border-color:color-mix(in srgb,var(--tight) 50%,transparent);background:color-mix(in srgb,var(--tight) 13%,transparent)}
+.pill.shut{color:var(--shut);border-color:color-mix(in srgb,var(--shut) 45%,transparent);background:color-mix(in srgb,var(--shut) 11%,transparent)}
+.pill b{color:var(--ink);font-weight:700}
+.strip{grid-column:2 / -1;height:9px;border-radius:5px;position:relative;background:var(--line);overflow:hidden}
+.strip i{position:absolute;top:0;bottom:0;width:2px;background:var(--ink);left:calc(var(--ph,0) * 100%);transform:translateX(-1px)}
+.axis{display:flex;justify-content:space-between;font-size:11px;color:var(--muted);margin-left:34px;padding:0 6px 0 0}
+.legend{display:flex;gap:12px;flex-wrap:wrap;font-size:12.5px;color:var(--muted)}
+.legend span::before{content:"";display:inline-block;width:9px;height:9px;border-radius:2px;margin-right:5px;vertical-align:baseline}
+.legend .lo::before{background:var(--open)} .legend .lt::before{background:var(--tight)} .legend .ls::before{background:var(--shut)}
+.headline{font-size:15px;margin:0}
+.headline b{font-weight:700}
+details{font-size:13.5px;color:var(--muted)}
+details summary{cursor:pointer;font-weight:600;color:var(--ink)}
+details p{margin:8px 0 0;max-width:65ch}
+
+/* compare */
+.cmp-head{display:flex;flex-direction:column;gap:10px;margin-bottom:14px}
+.tablewrap{overflow-x:auto;border:1px solid var(--line);border-radius:10px;background:var(--surface)}
+table.matrix{border-collapse:collapse;width:100%;min-width:520px}
+.matrix th,.matrix td{padding:8px 10px;border-bottom:1px solid var(--line);text-align:left;vertical-align:middle}
+.matrix thead th{font-family:var(--font-display);font-weight:800;letter-spacing:.05em;text-transform:uppercase;font-size:15px;white-space:nowrap}
+.matrix tbody th{font-weight:600;white-space:nowrap}
+.matrix tbody th .rn{display:inline-flex;align-items:center;gap:8px}
+.matrix tr:last-child th,.matrix tr:last-child td{border-bottom:0}
+.cell{display:flex;flex-direction:column;gap:1px;padding:5px 8px;border-radius:7px;border-left:4px solid;min-width:84px}
+.cell b{font-family:var(--font-display);font-weight:800;font-size:21px;line-height:1}
+.cell span{font-size:12px;color:var(--muted);white-space:nowrap}
+.cell.open{border-color:var(--open);background:color-mix(in srgb,var(--open) 14%,transparent)}
+.cell.tight{border-color:var(--tight);background:color-mix(in srgb,var(--tight) 14%,transparent)}
+.cell.shut{border-color:var(--shut);background:color-mix(in srgb,var(--shut) 10%,transparent)}
+.cell.best{outline:2px solid var(--ink);outline-offset:-2px}
+.cmp-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:16px;margin-top:14px}
+.cmp-grid.wide{grid-template-columns:repeat(auto-fill,minmax(min(360px,100%),1fr))}
+.dcard{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:12px;display:flex;flex-direction:column;gap:9px;min-width:0}
+.dcard header{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.dcard .board svg{touch-action:auto}
+.dcard p{margin:0;font-size:14px}
+.mini-strips{display:flex;flex-direction:column;gap:4px}
+.mini-strips div{display:grid;grid-template-columns:18px 1fr;gap:6px;align-items:center;font-size:12px;font-weight:700}
+.mini-strips .strip{grid-column:auto;height:7px}
+
+/* dialogs and play lists */
+dialog{border:1px solid var(--line);border-radius:12px;background:var(--surface);color:var(--ink);padding:0;width:min(640px,calc(100vw - 32px));max-height:min(80vh,640px)}
+dialog::backdrop{background:rgba(10,18,14,.55)}
+.dlg{display:flex;flex-direction:column;gap:14px;padding:18px}
+.dlg header{display:flex;justify-content:space-between;align-items:center}
+.plist{display:flex;flex-direction:column;gap:6px;margin:0;padding:0;list-style:none}
+.plist li{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--bg)}
+.plist li .pn{flex:1 1 140px;min-width:0;overflow-wrap:anywhere;font-weight:600}
+.plist li .pn small{display:block;font-weight:500;color:var(--muted)}
+.plist li .pick{flex:1 1 100%}
+.tagrow{display:flex;align-items:center;gap:8px;flex-basis:100%}
+.tagrow > .lab{font-size:11px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:var(--muted)}
+.tags{display:flex;flex-wrap:wrap;gap:6px;align-items:center;min-width:0}
+.tag{display:inline-flex;align-items:center;gap:2px;padding:2px 9px;border-radius:999px;background:var(--bg);border:1px solid var(--line);font-size:12.5px;font-weight:600;line-height:1.5}
+.tag.rm{padding-right:3px}
+.chip.tagc{padding:3px 10px;font-size:13px}
+.tag button{border:0;background:none;color:var(--muted);font-size:15px;line-height:1;padding:2px 5px;cursor:pointer;border-radius:50%}
+.tag button:hover{color:var(--ink);background:var(--line)}
+.tags input{width:150px;max-width:100%;padding:4px 9px;border:1px dashed var(--line);border-radius:999px;background:transparent;font-size:12.5px}
+.tags input:focus{border-style:solid}
+.plist li .pn .tags{margin-top:4px}
+.plist li .edit{flex:1 1 220px;min-width:0;display:flex;flex-direction:column;gap:8px}
+.plist li .edit input.nm{padding:7px 9px;border:1px solid var(--line);border-radius:8px;background:var(--surface);font-weight:600;width:100%}
+.thumb{flex:none;width:124px}
+.thumb svg{display:block;width:100%;height:auto;border-radius:6px}
+.varbar{display:flex;align-items:center;gap:8px 10px;flex-wrap:wrap;padding:8px 10px;border:1px solid var(--line);border-left:4px solid var(--accent);border-radius:8px;background:var(--surface)}
+.varbar .note{flex:1 1 220px}
+.varbar.on{background:color-mix(in srgb,var(--accent) 16%,var(--surface));border-color:var(--accent)}
+.varbar.on .note{color:var(--ink);font-weight:600}
+.vtag{display:inline-block;margin-left:6px;padding:0 5px;border-radius:4px;background:var(--accent);color:#12221B;font-size:10px;font-weight:700;letter-spacing:.06em;vertical-align:middle}
+.empty{color:var(--muted);font-size:14px;margin:0}
+/* the playbook tab: every play across the full width, with the sequence builder beside them */
+#view-book{display:flex;flex-direction:column;gap:12px}
+#view-book[hidden]{display:none}
+main.full{max-width:none}
+#bookNote:empty{display:none}
+.bookgrid{display:grid;grid-template-columns:minmax(0,1fr) minmax(270px,340px);gap:18px;align-items:start}
+.bookmain{display:flex;flex-direction:column;gap:12px;min-width:0}
+#view-book .plist{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(340px,100%),1fr));gap:10px}
+#view-book .plist li{align-items:flex-start;align-content:flex-start}
+.seqbox{position:sticky;top:12px;max-height:calc(100dvh - 24px);overflow:auto}
+.seqbox select,.seqbox input[type=text],#liveSrc{padding:7px 9px;border:1px solid var(--line);border-radius:8px;background:var(--surface);min-width:0;max-width:100%}
+.seqbox input[type=text]{flex:1 1 120px;font-weight:600}
+.seqlist{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:4px}
+.seqlist li{display:flex;align-items:center;gap:6px;padding:5px 6px 5px 9px;border:1px solid var(--line);border-radius:8px;background:var(--bg)}
+.seqlist .n{font-family:var(--font-display);font-weight:800;font-size:17px;min-width:20px;color:var(--muted)}
+.seqlist .nm{flex:1;min-width:0;overflow-wrap:anywhere;font-weight:600}
+.seqlist .gone{color:var(--muted);font-weight:500;font-style:italic}
+.iconbtn{border:1px solid var(--line);background:var(--surface);border-radius:6px;width:30px;height:30px;cursor:pointer;font-weight:700;line-height:1;flex:none;padding:0}
+.iconbtn:hover{border-color:var(--muted)}
+.iconbtn:disabled{opacity:.35;cursor:default}
+@media (max-width:860px){.bookgrid{grid-template-columns:minmax(0,1fr)}.seqbox{position:static;order:-1;max-height:none}}
+/* calling plays live, grading them, the log */
+#view-live{display:flex;flex-direction:column;gap:14px}
+.live-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(250px,100%),1fr));gap:12px}
+.lcard{display:flex;flex-direction:column;gap:7px;text-align:left;border:1px solid var(--line);background:var(--surface);border-radius:10px;padding:10px;cursor:pointer;min-width:0;position:relative}
+.lcard:hover{border-color:var(--muted)}
+.lcard .thumb,.callbody .thumb{width:100%}
+.lcard .ttl{font-family:var(--font-display);font-weight:800;font-size:20px;letter-spacing:.03em;text-transform:uppercase;line-height:1.05;overflow-wrap:anywhere}
+.lcard .meta{display:flex;flex-wrap:wrap;gap:5px;align-items:center}
+.lcard .rec{font-size:12.5px;color:var(--muted)}
+.lcard .ord{position:absolute;top:6px;left:6px;z-index:1;background:var(--accent);color:#12221B;font-family:var(--font-display);font-weight:800;font-size:16px;border-radius:999px;min-width:26px;height:26px;display:grid;place-items:center;padding:0 6px}
+.lcard.next{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent)}
+.lcard.done{opacity:.6}
+#callDlg{width:min(760px,calc(100vw - 16px));max-height:calc(100dvh - 16px)}
+.callbody{display:flex;flex-direction:column;gap:12px;padding:16px}
+.callbody header{display:flex;justify-content:space-between;align-items:flex-start;gap:10px}
+.callbody h2{font-size:28px;overflow-wrap:anywhere}
+.callbody .cnote{font-weight:600;font-size:16px;margin:0;white-space:pre-line}
+.grades{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.gbtn{border:1px solid var(--gc);background:color-mix(in srgb,var(--gc) 14%,var(--surface));border-radius:10px;padding:12px 6px;cursor:pointer;display:flex;flex-direction:column;gap:2px;align-items:center;justify-content:center;min-height:68px;text-align:center}
+.gbtn:hover{background:color-mix(in srgb,var(--gc) 26%,var(--surface))}
+.gbtn b{font-family:var(--font-display);font-weight:800;font-size:24px;letter-spacing:.05em;text-transform:uppercase;line-height:1}
+.gbtn span{font-size:12.5px;color:var(--muted);line-height:1.25}
+.g-bad{--gc:var(--shut)}.g-okay{--gc:var(--tight)}.g-great{--gc:var(--open)}.g-na{--gc:var(--muted)}.g-td{--gc:var(--accent)}
+.gbtn.g-td{grid-column:1/-1;min-height:74px;background:color-mix(in srgb,var(--gc) 30%,var(--surface))}
+.gbtn.g-td:hover{background:color-mix(in srgb,var(--gc) 48%,var(--surface))}
+.gbtn.g-td b{font-size:30px}
+.chip.who{display:inline-flex;align-items:center;gap:7px;font-weight:700;min-width:54px;justify-content:center}
+.chip.who i{width:14px;height:14px;border-radius:50%;flex:none}
+.callbody h3 .note{font-weight:500;text-transform:none;letter-spacing:0}
+.gpill{display:inline-flex;align-items:center;gap:5px;font-weight:700;font-size:13px;padding:2px 9px;border-radius:999px;border:1px solid color-mix(in srgb,var(--gc) 50%,transparent);background:color-mix(in srgb,var(--gc) 13%,transparent);white-space:nowrap}
+.gpill::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--gc)}
+.loglist{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:5px}
+.loglist li{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:7px 9px;border:1px solid var(--line);border-left:5px solid var(--gc);border-radius:8px;background:var(--bg)}
+.loglist li.day{border:0;background:none;padding:8px 0 0;font-size:11px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:var(--muted)}
+.loglist .what{flex:1 1 150px;min-width:0;overflow-wrap:anywhere}
+.loglist .what b{font-weight:700}
+.loglist .what small{display:block;color:var(--muted)}
+.loglist select{padding:5px 7px;border:1px solid var(--line);border-radius:8px;background:var(--surface);font-weight:600}
+table.tally{border-collapse:collapse;width:100%;font-size:14px}
+table.tally th,table.tally td{padding:5px 8px;border-bottom:1px solid var(--line);text-align:right}
+table.tally th:first-child,table.tally td:first-child{text-align:left;overflow-wrap:anywhere}
+table.tally th{font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:var(--muted)}
+@media (max-width:520px){.grades{grid-template-columns:repeat(2,minmax(0,1fr))}#callDlg{width:100vw;max-width:none;height:100dvh;max-height:none;border:0;border-radius:0;margin:0}}
+[hidden]{display:none !important}
+@media (prefers-reduced-motion:reduce){*{transition:none !important;animation:none !important}}
+</style>
+<!-- Google tag (gtag.js) -->
+<script async src="https://www.googletagmanager.com/gtag/js?id=G-JVTDYG6V1B"></script>
+<script>
+  window.dataLayer = window.dataLayer || [];
+  function gtag(){dataLayer.push(arguments);}
+  gtag('js', new Date());
+  gtag('config', 'G-JVTDYG6V1B');
+</script>
+</head>
+<body>
+<claude-header class="top">
+  <div class="brand"><b>Play Lab</b><span>6 v 6 flag</span></div>
+  <button class="syncpill" id="appUpdate" hidden>New version ready. Reload</button>
+  <button class="syncpill" id="syncPill" hidden></button>
+  <div class="tabs" role="tablist" aria-label="View">
+    <button id="tab-design" role="tab" aria-selected="true">Design</button>
+    <button id="tab-compare" role="tab" aria-selected="false">Compare defenses</button>
+    <button id="tab-book" role="tab" aria-selected="false">Playbook</button>
+    <button id="tab-live" role="tab" aria-selected="false">Call plays</button>
+  </div>
+</claude-header>
+
+<div class="playbar">
+  <label for="playName">Play</label>
+  <input id="playName" type="text" maxlength="60" autocomplete="off" aria-label="Play name">
+  <button class="btn primary" id="btnSave">Save</button>
+  <button class="btn" id="btnNew">New play</button>
+  <button class="btn" id="btnPrint">Print plays</button>
+  <div class="tagrow"><span class="lab">Tags</span><div id="playTags"></div></div>
+  <div id="saveNote" role="status"></div>
+</div>
+
+<main>
+  <section id="view-design" class="design">
+    <div class="boardcol">
+      <div class="boardbar">
+        <button class="switch" id="btnDefToggle" aria-pressed="true"><i></i>Show defense</button>
+        <div class="seg" role="group" aria-label="View"><button id="btn2d" aria-pressed="true">2D</button><button id="btn3d" aria-pressed="false">3D</button></div>
+        <select id="selGoal" aria-label="Situation"><option value="0">Open field</option><option value="15">Goal line: ball on the 15</option><option value="10">Goal line: ball on the 10</option><option value="5">Goal line: ball on the 5</option><option value="3">Goal line: ball on the 3</option></select>
+        <button class="btn" id="btnBall" title="Mark where you want the ball thrown">Place football</button>
+        <button class="btn" id="btnUndo" disabled title="Undo the last change (Ctrl+Z)">Undo</button>
+      </div>
+      <div class="chips" id="camChips" hidden></div>
+      <div class="varbar" id="varBar" hidden></div>
+      <div class="board"><svg id="mainBoard" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Play diagram"></svg><canvas id="board3d" hidden aria-label="3D view of the play"></canvas></div>
+      <div id="transportHome"></div>
+      <p class="hint" id="boardHint"></p>
+      <div class="card" id="cardNotes">
+        <header><h3>Print notes vs <span id="notesDef"></span></h3></header>
+        <textarea id="playNotes" rows="2" maxlength="240" aria-label="Notes printed for this play against the defense on the board" placeholder="What you want your players to read in the huddle against this defense."></textarea>
+        <div class="row"><button class="btn small" id="btnAutoNote">Start from the automatic note</button><span class="note" id="notesHint"></span></div>
+      </div>
+    </div>
+    <div class="side">
+      <div class="card" id="cardDefense">
+        <header><h3>Defense on the board</h3><button class="btn small" id="btnResetDef" hidden>Reset this defense</button></header>
+        <div class="chips" id="defChips"></div>
+        <p class="note" id="defNote"></p>
+        <div class="row" id="varRow" hidden></div>
+        <div id="defEditor" hidden></div>
+      </div>
+      <div class="card" id="cardPlayer"></div>
+      <div class="card" id="cardReads"></div>
+      <div class="card" id="cardSetup">
+        <header><h3>Setup</h3></header>
+        <div class="row"><span class="lab">Formation</span><div class="chips" id="formChips"></div></div>
+        <div class="row"><label class="lab" for="selLevel">Players</label>
+          <select id="selLevel"><option value="youth">Youth, under 12</option><option value="teen">Teens</option><option value="adult">Adults</option></select>
+          <label class="lab" for="selWidth" style="min-width:0">Field width</label>
+          <select id="selWidth"><option value="25">25 yd</option><option value="30">30 yd</option><option value="35">35 yd</option><option value="40">40 yd</option><option value="45">45 yd</option><option value="50">50 yd</option></select>
+        </div>
+        <div class="row"><label style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="chkCenter"> The center can catch passes</label></div>
+        <div class="row"><button class="btn small" id="btnMirror">Mirror the play</button><button class="btn small" id="btnClearRoutes">Clear all routes</button></div>
+        <details><summary>How the grades work</summary>
+          <p>Every player runs at the same speed unless you mark someone fast or slow. Zone defenders do not jump a route at the snap. They back up about a yard and sit. A defender only goes with a receiver once he has watched him in his area for a moment (about half a second for young players, less for teens and adults), and everyone breaks on the ball once it is thrown. Man defenders follow their receiver and lose a step on every cut. A rusher starts 7 yards off the ball and ends the play when he gets home. A player marked Fake handoff is drawn with a dotted outline and no fill. The defense still covers him, but he is never graded as a throw.</p>
+          <p>In a goal line situation the end zone is 10 yards deep. Preset routes are shortened to fit, the defense tightens up toward the goal line, and a catch that reaches the goal line is graded as a touchdown, which counts for more than the yards.</p>
+          <p>Pre-snap motion: zone defenders hold their spots, so against zone a motion works like a formation change the defense had no time to answer. A man defender runs with his receiver and starts the play up to two yards behind him.</p>
+          <p>A variation is a full copy of the play for one defense. Choose Only vs that defense above the board, and from then on everything you change stays with that defense only: routes, pre-snap motion, where players line up, the first option and the football marker. Changes to the base play do not reach a variation either. The yellow bar above the board always says which version you are editing. Compare, Call plays and the print sheet use the variation against its defense.</p>
+          <p>For each moment of the play, the lab asks how much room a receiver would have when the ball arrives, how long the throw is, and whether a defender sits in the throwing lane. That becomes a completion chance. It is a geometry model, so treat it as a way to compare routes and spot soft areas. It cannot know your quarterback's arm or the other team's athletes.</p>
+        </details>
+      </div>
+    </div>
+  </section>
+
+  <section id="view-compare" hidden>
+    <div class="cmp-head">
+      <h2 id="cmpTitle">Against every defense</h2>
+      <p class="headline" id="cmpSummary"></p>
+      <div class="row"><span class="lab">Show</span><div class="chips" id="cmpChips"></div></div>
+      <div class="tablewrap"><table class="matrix" id="matrix"></table></div>
+      <div class="legend"><span class="lo">Open: clean throw</span><span class="lt">Contested: tight window</span><span class="ls">Covered</span><span>Each cell is that receiver's best moment: completion chance, yards, and when to throw.</span></div>
+      <div id="transportAway"></div>
+    </div>
+    <div class="cmp-grid" id="cmpGrid"></div>
+  </section>
+
+  <section id="view-book" hidden aria-label="Playbook">
+    <p class="note" id="bookNote"></p>
+    <div class="bookgrid">
+      <div class="bookmain">
+        <h3>Your plays</h3>
+        <div class="row" id="bookTags" hidden></div>
+        <ul class="plist" id="bookMine"></ul>
+        <h3>Starter plays</h3>
+        <ul class="plist" id="bookSamples"></ul>
+      </div>
+      <aside class="card seqbox" id="seqBox" aria-label="Sequence builder"></aside>
+    </div>
+  </section>
+  <section id="view-live" hidden>
+    <div class="card">
+      <div class="row">
+        <div class="seg" role="group" aria-label="Call plays or see the log" id="liveMode"><button data-m="call" aria-pressed="true">Call plays</button><button data-m="log" aria-pressed="false">Game log</button></div>
+        <span class="note" id="liveNote" role="status"></span>
+        <button class="btn small" id="liveUndo" hidden>Undo that</button>
+      </div>
+      <div id="liveFilters" style="display:flex;flex-direction:column;gap:10px">
+        <div class="row"><span class="lab">Defense</span><div class="chips" id="liveDefs"></div></div>
+        <div class="row"><span class="lab">Tags</span><div class="chips" id="liveTags"></div></div>
+        <div class="row"><span class="lab">Quick filter</span><div class="chips" id="liveQuick"></div><span class="note" id="liveQuickNote"></span></div>
+        <div class="row" id="liveSrcRow"><label class="lab" for="liveSrc">Plays</label><select id="liveSrc"></select></div>
+      </div>
+    </div>
+    <div class="live-grid" id="liveGrid"></div>
+    <div id="liveLog" hidden style="display:flex;flex-direction:column;gap:14px"></div>
+  </section>
+</main>
+
+<div class="transport" id="transport">
+  <button class="btn primary" id="btnPlay">Run play</button>
+  <input type="range" id="scrub" min="0" max="6" step="0.01" value="0" aria-label="Time in the play">
+  <span id="clock" class="num">0.0s</span>
+  <div class="seg" role="group" aria-label="Playback speed">
+    <button data-rate="1" aria-pressed="true">1x</button><button data-rate="0.5" aria-pressed="false">½</button><button data-rate="0.25" aria-pressed="false">¼</button>
+  </div>
+</div>
+
+
+<dialog id="callDlg" aria-labelledby="callTitle"><div class="callbody" id="callBody"></div></dialog>
+
+<dialog id="printDlg" aria-labelledby="printTitle">
+  <div class="dlg">
+    <header><h2 id="printTitle">Print plays</h2><button class="btn small" id="btnPrintClose">Close</button></header>
+    <div class="printgrid">
+      <div class="printopts">
+        <p class="note">Tick the plays you want and check the preview. Then save the PDF and print that file.</p>
+        <ul class="plist" id="printList"></ul>
+        <div class="row"><label class="lab" for="printDef">Sheet</label>
+          <select id="printDef"><option value="vs3">Each play vs all four defenses, with huddle notes</option><option value="none">One diagram per play, no defense</option></select></div>
+        <div class="row"><label class="lab" for="printSize">Size</label>
+          <select id="printSize"><option value="4">Four plays per page</option><option value="3">Three plays per page, sideways, larger</option><option value="2">Two plays per page, larger still</option><option value="1">One play per page, largest</option></select></div>
+        <div class="row"><button class="btn primary" id="btnMakePdf">Save the PDF</button></div>
+        <p class="note" id="printNote" role="status"></p>
+      </div>
+      <div class="printpv">
+        <h3 id="pvTitle">Preview</h3>
+        <div class="pv" id="printPreview"></div>
+      </div>
+    </div>
+  </div>
+</dialog>
+
+<script>
+'use strict';
+/* ---------- constants ---------- */
+const S = 10, YMIN = -9, YMAX = 27, DT = 0.05, TSIM = 7.5, NT = Math.round(TSIM / DT);
+const WIDTHS = [25, 30, 35, 40, 45, 50], GOALS = [0, 15, 10, 5, 3], EZ = 10, TD_BONUS = 10;
+const IDS = ['QB', 'C', 'X', 'Y', 'Z', 'A'];
+const RECS = ['X', 'Y', 'Z', 'A', 'C'];
+const NAMES = { QB: 'Quarterback', C: 'Center', X: 'Receiver X', Y: 'Receiver Y', Z: 'Receiver Z', A: 'Receiver A' };
+const LEVELS = {
+  youth: { spd: 5.2, ball: 13, react: 0.38, recog: 0.6, d0: 10, d1: 22 },
+  teen:  { spd: 6.6, ball: 17, react: 0.32, recog: 0.45, d0: 15, d1: 30 },
+  adult: { spd: 7.4, ball: 20, react: 0.28, recog: 0.3, d0: 20, d1: 38 },
+};
+const DEFENSES = [
+  { id: '42z', name: '4-2 Zone', note: 'Four across underneath, two safeties splitting the deep field. Usually soft in the deep middle and along the sideline behind the corners.' },
+  { id: '33z', name: '3-3 Zone', note: 'Three underneath, three deep. Deep balls are hard. The flats and the gaps between the underneath three are where it gives.' },
+  { id: '231z', name: '2-3-1 Zone', note: 'Two up front split the short field in half. Behind them a middle linebacker sits in the middle and a corner on each side takes the outside third from medium depth to deep. One safety has the deep middle. The seams between the corners and the safety, and the short sideline under each corner, are where it gives.' },
+  { id: '51m', name: '5-1 Man',  note: 'Everyone is covered man to man, the center included, with one safety deep. Win with your best matchup or a crossing route.' },
+];
+const DEF_BY_ID = Object.fromEntries(DEFENSES.map(d => [d.id, d]));
+const ROUTES = [
+  ['Go',       s => [[0, 22]]],
+  ['Slant',    s => [[0, 2], [-7 * s, 9]]],
+  ['Hitch',    s => [[0, 6], [-0.8 * s, 4.8]]],
+  ['Out',      s => [[0, 5], [6 * s, 5]]],
+  ['Deep out', s => [[0, 10], [6 * s, 10]]],
+  ['In',       s => [[0, 8], [-10 * s, 8]]],
+  ['Curl',     s => [[0, 11], [-1.2 * s, 9.2]]],
+  ['Comeback', s => [[0, 13], [2.5 * s, 10.5]]],
+  ['Post',     s => [[0, 9], [-6 * s, 20]]],
+  ['Corner',   s => [[0, 9], [6 * s, 18]]],
+  ['Drag',     s => [[0, 1.5], [-14 * s, 3.5]]],
+  ['Flat',     s => [[3 * s, 1], [8 * s, 2]]],
+  ['Wheel',    s => [[4 * s, 1], [6 * s, 5], [6 * s, 20]]],
+  ['Out & up', s => [[0, 5], [4 * s, 5], [5 * s, 20]]],
+  ['Sit',      s => [[0, 4]]],
+  ['Stay',     s => []],
+];
+const QB_ROUTES = [['Stay', []], ['Roll right', [[6, -1]]], ['Roll left', [[-6, -1]]], ['Step up', [[0, 2]]]];
+const FORMS = {
+  spread: { name: 'Spread',       why: 'spread', pos: { X: [-12, 0], Y: [-6, -1], Z: [12, 0], A: [6, -1] } },
+  tripsR: { name: 'Trips right',  why: 'trips',  pos: { X: [-12, 0], Y: [5, -1], A: [9, -1], Z: [13, 0] } },
+  tripsL: { name: 'Trips left',   why: 'trips',  pos: { Z: [12, 0], Y: [-5, -1], A: [-9, -1], X: [-13, 0] } },
+  bunchR: { name: 'Bunch right',  why: 'bunch',  pos: { X: [-12, 0], Y: [7.5, -1], Z: [9.5, 0], A: [11.5, -1] } },
+  bunchL: { name: 'Bunch left',   why: 'bunch',  pos: { Z: [12, 0], Y: [-7.5, -1], X: [-9.5, 0], A: [-11.5, -1] } },
+  twins:  { name: 'Twins left + back',  why: 'twins', pos: { X: [-12, 0], Y: [-7, -1], Z: [12, 0], A: [3, -5] } },
+  twinsR: { name: 'Twins right + back', why: 'twins', pos: { Z: [12, 0], A: [7, -1], X: [-12, 0], Y: [-3, -5] } },
+  stack:  { name: 'Stacks',       why: 'stack',  pos: { X: [-10, 0], Y: [-10, -2.5], Z: [10, 0], A: [10, -2.5] } },
+  tight:  { name: 'Tight',        why: 'tight',  pos: { X: [-5, 0], Y: [-2.5, -1], Z: [5, 0], A: [2.5, -1] } },
+};
+const FORM_WHY = {
+  spread: 'Four receivers across the whole field. Every zone defender has more grass to cover, and a rusher or a rolled-down safety shows himself early.',
+  trips: 'Three receivers on one side. A 4-2 or 3-3 zone has two short defenders over there, so somebody has to cover two. If they slide a defender over, the single receiver on the other side is one on one.',
+  bunch: 'Three receivers a couple of yards apart. Man defenders cannot crowd them and have to sort out who has whom while the routes cross. Zone defenders see three routes break out of one spot.',
+  twins: 'Two receivers on one side and a back behind the quarterback. The back can release late to either side, so the defense cannot tell where the third route is coming from.',
+  stack: 'One receiver lines up right behind another. Man defenders cannot both play tight, the back receiver gets a free start, and they have to decide who takes whom after the snap.',
+  tight: 'Everyone starts close to the ball. The defense squeezes in with them, the sidelines are left empty for out-breaking routes, and man defenders run into each other on crossers.',
+};
+const MOTION_TELL = 'Motion is also a test. If a defender runs with your player, it is man coverage. If the defense only shifts and points, it is zone. Your quarterback knows before the snap.';
+const SAMPLES = [
+  { name: 'Smash right',    form: 'spread', r: { Z: 'Hitch', A: 'Corner', X: 'Post', Y: 'Drag', C: 'Sit' } },
+  { name: 'Four verticals', form: 'spread', r: { X: 'Go', Y: 'Go', Z: 'Go', A: 'Go', C: 'Sit' } },
+  { name: 'Mesh',           form: 'spread', r: { Y: 'Drag', A: 'Drag', X: 'Corner', Z: 'Post', C: 'Sit' } },
+  { name: 'Trips flood',    form: 'tripsR', r: { Z: 'Go', A: 'Deep out', Y: 'Flat', X: 'Post', C: 'Sit' } },
+];
+
+/* ---------- small helpers ---------- */
+const $ = (s, r = document) => r.querySelector(s);
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const hyp = (dx, dy) => Math.sqrt(dx * dx + dy * dy);
+const dist = (a, b) => hyp(a.x - b.x, a.y - b.y);
+const snap = v => Math.round(v * 2) / 2;
+const clone = o => JSON.parse(JSON.stringify(o));
+const pct = p => Math.round(p * 100) + '%';
+const rate = p => p >= 0.6 ? 'open' : p >= 0.36 ? 'tight' : 'shut';
+const RATE_WORD = { open: 'Open', tight: 'Contested', shut: 'Covered' };
+const newId = () => 'p' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+function h(tag, props, ...kids) {
+  const e = document.createElement(tag);
+  for (const k in (props || {})) {
+    if (k === 'class') e.className = props[k];
+    else if (k === 'text') e.textContent = props[k];
+    else if (k.startsWith('on')) e.addEventListener(k.slice(2), props[k]);
+    else if (props[k] !== false && props[k] != null) e.setAttribute(k, props[k]);
+  }
+  for (const c of kids) if (c != null) e.append(c);
+  return e;
+}
+
+/* ---------- state ---------- */
+const state = {
+  play: null, fieldW: 50, level: 'teen', defId: '42z',
+  compare: DEFENSES.map(d => d.id), defEdits: {}, tab: 'design',
+  cElig: true, defShow: true, view3d: false, varD: null, sel: null, t: 0, playing: false, rate: 1,
+};
+const viewDef = () => (state.defShow ? state.defId : 'none');
+const eligIds = () => RECS.filter(id => id !== 'C' || state.cElig);
+const halfW = () => state.fieldW / 2;
+const goalOf = pl => (pl && GOALS.includes(pl.goal) ? pl.goal : 0);
+const curGoal = () => goalOf(state.play);
+const topY = (g = curGoal()) => (g ? g + EZ + 1.5 : YMAX);          // top edge of the drawn field
+const maxPtY = (g = curGoal()) => (g ? g + EZ - 0.5 : YMAX - 1);    // deepest spot a player can reach
+const depthK = g => (g ? Math.min(1, (g + EZ - 1) / 22) : 1);       // preset routes shrink to fit the end zone
+const tokScale = () => Math.sqrt(halfW() / 15);
+const defKey = (id, g = curGoal()) => (g ? id + '@' + g : id);
+const defKeyOk = k => { const a = String(k).split('@'); return !!DEF_BY_ID[a[0]] && (a.length === 1 || (a.length === 2 && GOALS.includes(+a[1]) && +a[1] > 0)); };
+const clampX = (x, pad = 1, hw = halfW()) => clamp(x, -hw + pad, hw - pad);
+const clampPt = (p, g = curGoal(), hw = halfW()) => ({ x: snap(clampX(p.x, 0.5, hw)), y: snap(clamp(p.y, YMIN + 0.5, maxPtY(g))) });
+const gainText = w => (w.td ? 'a touchdown' : `${Math.round(w.yards)} yd`);
+const gainShort = w => (w.td ? 'TD' : `${Math.round(w.yards)} yd`);
+
+/* Variations: play.vars[defenseId][playerId] = { route, rn, delay, x, y, mo, fake } is that player's own copy against that defense:
+   his route, where he lines up, his pre-snap motion and whether he fakes the handoff. Nothing in it follows the base play and nothing done to it reaches the base play. */
+const VAR_KEYS = { route: 1, rn: 1, delay: 1, x: 1, y: 1, mo: 1, fake: 1 };
+/* First option: play.first is the base play's, play.vfirst[defenseId] is that variation's own ('' means none). */
+const firstOf = (play, d) => (play.vars && play.vars[d] && play.vfirst && play.vfirst[d] !== undefined ? play.vfirst[d] || null : play.first || null);
+const firstDiff = (play, d) => !!(play.vars && play.vars[d] && play.vfirst && play.vfirst[d] !== undefined && (play.vfirst[d] || '') !== (play.first || ''));
+/* The football marker: where the coach wants the ball thrown. play.ball is the base play's, play.vball[defenseId] is that variation's own (null means none). */
+const ballOf = (play, d) => (play.vars && play.vars[d] && play.vball && play.vball[d] !== undefined ? play.vball[d] : play.ball) || null;
+const sameBall = (a, b) => (!a && !b) || (!!a && !!b && a.x === b.x && a.y === b.y);
+const ballDiff = (play, d) => !!(play.vars && play.vars[d] && play.vball && play.vball[d] !== undefined && !sameBall(play.vball[d], play.ball));
+const ballsOf = play => [play.ball, ...Object.values(play.vball || {})].filter(Boolean);
+const ballMark = (x, y, k = 1, ring = true) => `<g transform="translate(${x},${y}) scale(${k})">${ring ? '<circle r="13.5" fill="none" stroke="#F2C230" stroke-width="1.2" stroke-dasharray="3 3"/>' : ''}<g transform="rotate(-32)"><ellipse rx="10" ry="6" fill="#8A4B22" stroke="#F3F1E7" stroke-width="1"/><path d="M-4,0H4M-2.4,-1.8V1.8M0,-1.8V1.8M2.4,-1.8V1.8" fill="none" stroke="#F3F1E7" stroke-width=".9" stroke-linecap="round"/></g></g>`;
+const hasVar = (play, d) => !!(play && play.vars && play.vars[d] && (play.players.some(p => play.vars[d][p.id] && !sameVer(play.vars[d][p.id], p)) || firstDiff(play, d) || ballDiff(play, d)));
+const starPts = (R, r = R * 0.54) => Array.from({ length: 10 }, (_, i) => { const a = -Math.PI / 2 + i * Math.PI / 5, q = i % 2 ? r : R; return [q * Math.cos(a), q * Math.sin(a)]; });
+const starPath = (R, r) => 'M' + starPts(R, r).map(p => p[0].toFixed(2) + ',' + p[1].toFixed(2)).join('L') + 'Z';
+const ovsOf = (play, id) => (play && play.vars ? Object.values(play.vars).map(v => v[id]).filter(Boolean) : []);
+const varActive = () => (state.varD === state.defId ? state.defId : null);   // true with the defense hidden too: hiding it must not send changes to the base play
+function effPlayers(play, defId) {
+  const v = play.vars && play.vars[defId];
+  return v ? play.players.map(p => (v[p.id] ? { ...p, ...v[p.id] } : p)) : play.players;
+}
+const sameRoute = (o, p) => JSON.stringify(o.route) === JSON.stringify(p.route) && (o.delay || 0) === (p.delay || 0);
+const samePos = (o, p) => o.x === undefined || (o.x === p.x && o.y === p.y);
+const sameMo = (o, p) => o.mo === undefined || (!o.mo && !p.mo) || (!!o.mo && !!p.mo && o.mo.x === p.mo.x && o.mo.y === p.mo.y);
+const sameFake = (o, p) => o.fake === undefined || !!o.fake === !!p.fake;
+const sameVer = (o, p) => sameRoute(o, p) && samePos(o, p) && sameMo(o, p) && sameFake(o, p);
+const verCopy = q => ({ route: q.route.map(r => ({ x: r.x, y: r.y })), rn: q.rn, delay: q.delay || 0, x: q.x, y: q.y, mo: q.mo ? { x: q.mo.x, y: q.mo.y } : null, fake: !!q.fake });
+/* A variation holds its own copy of every player, so later changes to the base play do not reach it. */
+function fillVar(play, d) {
+  const v = play.vars[d];
+  for (const q of play.players) {
+    const o = v[q.id];
+    if (!o) { v[q.id] = verCopy(q); continue; }
+    if (o.x === undefined || o.y === undefined) { o.x = q.x; o.y = q.y; }   // variations saved before they kept their own line-up
+    if (o.mo === undefined) o.mo = q.mo ? { x: q.mo.x, y: q.mo.y } : null;
+    if (o.fake === undefined) o.fake = !!q.fake;
+  }
+  play.vfirst = play.vfirst || {};
+  if (play.vfirst[d] === undefined) play.vfirst[d] = play.first || '';
+  play.vball = play.vball || {};
+  if (play.vball[d] === undefined) play.vball[d] = play.ball ? { x: play.ball.x, y: play.ball.y } : null;
+}
+/* What edits are written to: the player himself, or his own copy in the variation against defense d. */
+function handleFor(play, p, d) {
+  if (!d) return p;
+  const ov = () => play.vars && play.vars[d] && play.vars[d][p.id];
+  return new Proxy(p, {
+    get: (t, k) => { const o = ov(); return o && VAR_KEYS[k] && o[k] !== undefined ? o[k] : t[k]; },
+    set: (t, k, v) => {
+      if (!VAR_KEYS[k]) { t[k] = v; return true; }
+      play.vars = play.vars || {}; play.vars[d] = play.vars[d] || {};
+      fillVar(play, d);
+      play.vars[d][t.id][k] = v; return true;
+    },
+  });
+}
+const hp = p => handleFor(state.play, p, varActive());
+const curPlayers = () => { const d = varActive(); return d ? effPlayers(state.play, d) : state.play.players; };   // the version on the board
+function pruneVars(play) {
+  if (!play.vars) { play.vars = {}; play.vfirst = {}; play.vball = {}; return; }
+  for (const d in play.vars) {
+    const v = play.vars[d];
+    for (const id in v) if (!play.players.some(q => q.id === id)) delete v[id];
+    // a variation that matches the base play in everything is no variation
+    if (!Object.keys(v).length || (play.players.every(p => !v[p.id] || sameVer(v[p.id], p)) && !firstDiff(play, d) && !ballDiff(play, d))) { delete play.vars[d]; continue; }
+    fillVar(play, d);
+  }
+  play.vfirst = play.vfirst || {};
+  for (const d in play.vfirst) if (!play.vars[d]) delete play.vfirst[d];
+  play.vball = play.vball || {};
+  for (const d in play.vball) if (!play.vars[d]) delete play.vball[d];
+}
+function varSummary(play, d) {
+  const v = (play.vars && play.vars[d]) || {};
+  const shape = o => JSON.stringify(o.route.map(q => [q.x - o.x, q.y]));   // the route as drawn from wherever he lines up
+  return play.players.filter(p => v[p.id] && !sameVer(v[p.id], p)).map(p => {
+    const o = { ...p, ...v[p.id] }, bits = [];
+    if (shape(o) !== shape(p)) bits.push((o.route.length ? (o.rn || 'Custom') : 'Stay').toLowerCase());
+    else if ((o.delay || 0) !== (p.delay || 0)) bits.push(o.delay ? 'late' : 'on the snap');
+    if (!sameMo(o, p)) bits.push(o.mo ? 'in motion' : 'no motion');
+    else if (!samePos(o, p)) bits.push('lined up differently');
+    if (!sameFake(o, p)) bits.push(o.fake ? 'fakes the handoff' : 'no fake');
+    return `${p.id} ${bits.join(' and ') || 'changed'}`;
+  }).concat(firstDiff(play, d) ? [play.vfirst[d] ? 'first option ' + play.vfirst[d] : 'no first option'] : [])
+    .concat(ballDiff(play, d) ? [play.vball[d] ? (play.ball ? 'football moved' : 'football added') : 'no football'] : []).join(', ');
+}
+function blankPlay(form = 'spread', fw = state.fieldW) {
+  const k = fw / 30, f = FORMS[form].pos;
+  const players = IDS.map(id => {
+    const [x, y] = id === 'QB' ? [0, -5] : id === 'C' ? [0, 0] : f[id];
+    return { id, x: snap(x * (id === 'QB' || id === 'C' ? 1 : k)), y, route: [], delay: 0, spd: 1, rn: 'Stay' };
+  });
+  return { id: newId(), name: 'New play', players, fieldW: fw, goal: 0, vars: {}, first: null, vfirst: {}, ball: null, vball: {}, tags: [], dnotes: {} };
+}
+function sideOf(p) { return p.x > 0.5 ? 1 : p.x < -0.5 ? -1 : 1; }
+function routePts(p, name, side, g = curGoal()) {
+  if (p.id === 'QB') {
+    const r = QB_ROUTES.find(r => r[0] === name) || QB_ROUTES[0];
+    return r[1].map(([dx, dy]) => clampPt({ x: p.x + dx, y: p.y + dy }, g));
+  }
+  const r = ROUTES.find(r => r[0] === name) || ROUTES[ROUTES.length - 1], k = depthK(g);
+  return r[1](side || sideOf(p)).map(([dx, y]) => clampPt({ x: p.x + dx, y: y * k }, g));
+}
+/* Which way a preset route was drawn (1, -1), or 0 when the route was drawn by hand. */
+function presetSide(p, g = curGoal()) {
+  if (p.id === 'QB' || !p.route.length) return 0;
+  const key = JSON.stringify(p.route);
+  return [1, -1].find(s => JSON.stringify(routePts(p, p.rn, s, g)) === key) || 0;
+}
+/* Moves a player in the version that p belongs to (the base play, or a variation through its handle). A preset route is redrawn from the new spot, a hand-drawn one slides along. */
+function movePlayer(p, nx, ny, g = curGoal()) {
+  const ps = presetSide(p, g), natural = ps === sideOf(p);
+  const dx = nx - p.x, dy = ny - p.y;
+  p.x = nx; p.y = ny;
+  p.route = ps ? routePts(p, p.rn, natural ? sideOf(p) : -sideOf(p), g) : p.route.map(q => clampPt({ x: q.x + dx, y: p.id === 'QB' ? q.y + dy : q.y }, g));
+}
+/* Refits a play to another field width: the formation spreads or tightens, route shapes stay. */
+function rewiden(play, from, to) {
+  if (from && from !== to) {
+    const hw = to / 2, g = goalOf(play);
+    for (const p of play.players) {
+      const bx0 = p.x;
+      for (const hd of [p, ...ovsOf(play, p.id)]) {
+        const own = hd === p || hd.x !== undefined, x0 = own ? hd.x : bx0, nx = snap(clampX(x0 * to / from, 1, hw)), dx = nx - x0;
+        if (own) hd.x = nx;
+        hd.route = hd.route.map(q => clampPt({ x: q.x + dx, y: q.y }, g, hw));
+        if (hd.mo) hd.mo.x = snap(clampX(hd.mo.x * to / from, 1, hw));
+      }
+    }
+  }
+  if (from && from !== to) for (const b of ballsOf(play)) b.x = snap(clampX(b.x * to / from, 0.5, to / 2));
+  play.fieldW = to; return play;
+}
+function scaleDefEdits(k) {
+  if (k === 1) return;
+  for (const key in state.defEdits) for (const d of state.defEdits[key]) d.x = snap(clampX(d.x * k, 0.5));
+}
+function applyRoute(p, name, side) { p.route = routePts(p, name, side); p.rn = name; }
+function samplePlay(s) {
+  const pl = blankPlay(s.form);
+  pl.name = s.name;
+  for (const p of pl.players) if (s.r[p.id]) applyRoute(p, s.r[p.id]);
+  const c = pl.players.find(p => p.id === 'C');
+  if (c.route.length) c.delay = 0.5;
+  return pl;
+}
+const cleanNotes = v => (typeof v === 'string' ? v.replace(/\r/g, '').replace(/[ \t]+/g, ' ').replace(/\n{2,}/g, '\n').slice(0, 240) : '');
+/* Notes belong to one defense each. A play saved with the old single note gets that note under every defense. */
+function cleanDNotes(o, old) {
+  const out = {};
+  for (const d of DEFENSES) { const v = cleanNotes(o && typeof o === 'object' ? o[d.id] : old); if (v.trim()) out[d.id] = v; }
+  return out;
+}
+const noteFor = (play, defId) => ((play.dnotes || {})[defId] || '').trim();
+/* Tags: up to 8 short labels, no repeats. */
+const TAG_OPTS = ['Pass', 'Run', 'Goal Line', '5 yards', '10 yards', 'Deep ball'];
+function cleanTags(a) {
+  const out = [];
+  for (const t of Array.isArray(a) ? a : []) {
+    let v = String(t == null ? '' : t).replace(/[,\s]+/g, ' ').trim().slice(0, 24);
+    v = TAG_OPTS.find(o => o.toLowerCase() === v.toLowerCase()) || v;
+    if (v && !out.some(x => x.toLowerCase() === v.toLowerCase())) out.push(v);
+    if (out.length >= 8) break;
+  }
+  return out;
+}
+function cleanPlay(o) {
+  if (!o || typeof o !== 'object' || !Array.isArray(o.players)) return null;
+  const fw = WIDTHS.includes(o.fieldW) ? o.fieldW : 30, hw = fw / 2, g = goalOf(o);
+  const base = blankPlay('spread', fw);
+  const num = (v, d) => (typeof v === 'number' && isFinite(v) ? v : d);
+  const pts = r => (Array.isArray(r) ? r : []).slice(0, 12).filter(q => q && isFinite(q.x) && isFinite(q.y)).map(q => clampPt({ x: +q.x, y: +q.y }, g, hw));
+  const moOf = (id, m) => (id !== 'QB' && id !== 'C' && m && isFinite(m.x) && isFinite(m.y) ? { x: snap(clampX(+m.x, 1, hw)), y: snap(clamp(+m.y, YMIN + 1, 0)) } : null);
+  const players = IDS.map(id => {
+    const src = o.players.find(p => p && (p.id === id || (id === 'A' && p.id === 'H'))), b = base.players.find(p => p.id === id);
+    if (!src) return b;
+    return {
+      id, x: clampX(num(src.x, b.x), 1, hw), y: clamp(num(src.y, b.y), YMIN + 1, 0),
+      route: pts(src.route),
+      delay: clamp(num(src.delay, 0), 0, 3), spd: clamp(num(src.spd, 1), 0.8, 1.2),
+      rn: typeof src.rn === 'string' ? src.rn.slice(0, 20) : 'Custom',
+      mo: moOf(id, src.mo),
+      fake: id !== 'QB' && src.fake === true,
+    };
+  });
+  const vars = {};
+  if (o.vars && typeof o.vars === 'object') for (const d of DEFENSES) {
+    const v = o.vars[d.id]; if (!v || typeof v !== 'object') continue;
+    for (const b of players) {
+      const id = b.id, w = v[id] || (id === 'A' ? v.H : null);
+      // a variation saved before it kept its own line-up and motion takes them from the base play, which is what it showed then
+      if (w && Array.isArray(w.route)) (vars[d.id] = vars[d.id] || {})[id] = { route: pts(w.route), rn: typeof w.rn === 'string' ? w.rn.slice(0, 20) : 'Custom', delay: clamp(num(w.delay, 0), 0, 3),
+        x: clampX(num(w.x, b.x), 1, hw), y: clamp(num(w.y, b.y), YMIN + 1, 0), mo: w.mo === undefined ? (b.mo ? { x: b.mo.x, y: b.mo.y } : null) : moOf(id, w.mo), fake: id !== 'QB' && (w.fake === undefined ? !!b.fake : w.fake === true) };
+    }
+  }
+  for (const d in vars) for (const q of players) if (!vars[d][q.id]) vars[d][q.id] = verCopy(q);
+  const first = RECS.includes(o.first) ? o.first : null, vfirst = {};
+  for (const d in vars) { const v = o.vfirst && typeof o.vfirst === 'object' ? o.vfirst[d] : undefined; vfirst[d] = RECS.includes(v) ? v : v === '' ? '' : first || ''; }
+  const ptOf = b => (b && typeof b === 'object' && isFinite(b.x) && isFinite(b.y) ? clampPt({ x: +b.x, y: +b.y }, g, hw) : null);
+  const ball = ptOf(o.ball), vball = {};
+  for (const d in vars) { const v = o.vball && typeof o.vball === 'object' ? o.vball[d] : undefined; vball[d] = v === undefined ? (ball ? { ...ball } : null) : ptOf(v); }
+  return { id: typeof o.id === 'string' && /^[\w.~:@+-]{1,60}$/.test(o.id) ? o.id : newId(), name: String(o.name || 'Untitled play').slice(0, 60), players, updated: +o.updated || 0, fieldW: fw, goal: g, vars, first, vfirst, ball, vball, tags: cleanTags(o.tags), dnotes: cleanDNotes(o.dnotes, o.notes) };
+}
+
+/* ---------- defense ---------- */
+function presetDefs(id, hw, g = 0) {
+  const k = hw / 15;
+  // near the goal line the short defenders cannot back up past it and the deep ones sit in the middle of the end zone
+  const depth = (y, asg) => (!g || asg === 'rush' ? y : asg === 'deep' ? Math.min(y, g + EZ / 2) : asg === 'mid' ? Math.min(y, g + 3) : Math.min(y, Math.max(2.5, g)));
+  const D = (x, y, asg) => ({ x: x * k, y: depth(y, asg), asg, man: null, moved: false });
+  switch (id) {
+    case '42z': return [D(-11, 5, 'under'), D(-4, 5, 'under'), D(4, 5, 'under'), D(11, 5, 'under'), D(-7, 12, 'deep'), D(7, 12, 'deep')];
+    case '33z': return [D(-9, 5, 'under'), D(0, 5, 'under'), D(9, 5, 'under'), D(-10, 12, 'deep'), D(0, 13, 'deep'), D(10, 12, 'deep')];
+    case '231z': return [D(-7, 4, 'under'), D(7, 4, 'under'), D(-10.5, 8, 'mid'), D(0, 7.5, 'mid'), D(10.5, 8, 'mid'), D(0, 14, 'deep')];
+    case '51m': return [D(-11, 4.5, 'man'), D(-5, 4.5, 'man'), D(0, 4.5, 'man'), D(5, 4.5, 'man'), D(11, 4.5, 'man'), D(0, 13, 'deep')];
+  }
+  return [];
+}
+const getDefs = (id, g = curGoal()) => state.defEdits[defKey(id, g)] || presetDefs(id, halfW(), g);
+function defLabel(d) { return d.asg === 'rush' ? 'R' : d.asg === 'deep' ? 'S' : d.asg === 'man' ? 'M' : d.front ? 'F' : (Math.abs(d.x) > halfW() * 0.5 ? 'CB' : 'LB'); }
+
+/* Works out who each man defender takes and where everyone lines up. */
+function resolveDefense(defs, players, g = 0) {
+  const manY = g ? Math.min(4.5, Math.max(2.5, g)) : 4.5;
+  const elig = players.filter(p => p.id !== 'QB' && (p.id !== 'C' || state.cElig));
+  const layered = defs.some(d => d.asg === 'mid');
+  const out = defs.map(d => ({ ...d, tgt: null, front: layered && d.asg === 'under' }));
+  const mans = out.map((d, i) => i).filter(i => out[i].asg === 'man');
+  const taken = new Set();
+  for (const i of mans) { const m = out[i].man; if (m && elig.some(p => p.id === m) && !taken.has(m)) { out[i].tgt = m; taken.add(m); } }
+  const auto = mans.filter(i => !out[i].tgt).sort((a, b) => out[a].x - out[b].x);
+  const pool = elig.filter(p => !taken.has(p.id));
+  const lineX = p => (p.mo ? p.mo.x : p.x);   // man defenders match up on where the offense first lined up
+  while (pool.length > auto.length && pool.length) {
+    let k = pool.findIndex(p => p.id === 'C');
+    if (k < 0) { k = 0; pool.forEach((p, j) => { if (Math.abs(lineX(p)) < Math.abs(lineX(pool[k]))) k = j; }); }
+    pool.splice(k, 1);
+  }
+  pool.sort((a, b) => lineX(a) - lineX(b));
+  auto.forEach((i, n) => { const p = pool[Math.min(n, pool.length - 1)]; out[i].tgt = p ? p.id : null; });
+  const spots = [];
+  for (const i of mans) {
+    const d = out[i]; if (d.moved || !d.tgt) continue;
+    const p = players.find(q => q.id === d.tgt);
+    d.x = clampX(p.x + (p.x > 0.5 ? -0.6 : p.x < -0.5 ? 0.6 : 0)); d.y = manY;
+    // a defender chasing a man in motion gets to the snap a step or two behind him
+    if (p.mo && Math.abs(p.x - p.mo.x) > 1) d.x = clampX(p.x - Math.sign(p.x - p.mo.x) * Math.min(2.2, Math.abs(p.x - p.mo.x) * 0.35));
+    while (spots.some(s => Math.abs(s.x - d.x) < 1.8 && Math.abs(s.y - d.y) < 1.2)) d.y += 1.6;
+    spots.push({ x: d.x, y: d.y });
+  }
+  out.forEach(d => { d.ax = d.x; d.ay = d.y; });
+  return out;
+}
+function zonesOf(rd, hw) {
+  const pick = k => rd.map((d, i) => i).filter(i => rd[i].asg === k).sort((a, b) => rd[a].x - rd[b].x);
+  const under = pick('under'), mid = pick('mid'), deep = pick('deep');
+  const ys = l => l.map(i => rd[i].y), TOP = YMAX + 10;
+  const between = (lo, hi) => (lo.length && hi.length ? Math.max(Math.max(...ys(lo)) + 1.5, (Math.max(...ys(lo)) + Math.min(...ys(hi))) / 2 + 1) : null);
+  const zones = {};
+  const lay = (list, y0, y1, kind, name, xa = -hw, xb = hw) => list.forEach((i, n) => {
+    const x0 = n === 0 ? xa : (rd[list[n - 1]].x + rd[i].x) / 2;
+    const x1 = n === list.length - 1 ? xb : (rd[i].x + rd[list[n + 1]].x) / 2;
+    zones[i] = { x0, x1, y0, y1, kind, name: name(n === 0 || n === list.length - 1, list.length) };
+  });
+  const deepName = (e, n) => (n === 1 ? 'DEEP' : n === 2 ? 'DEEP HALF' : 'DEEP THIRD');
+  if (!mid.length) {
+    const split = between(under, deep);
+    lay(under, -4, split != null ? split : TOP, 'under', (e, n) => (n > 2 && e ? 'FLAT' : 'HOOK'));
+    lay(deep, split != null ? split - 1.5 : -4, TOP, 'deep', deepName);
+    return zones;
+  }
+  // three layers: the outside middle defenders carry their thirds deep when there is at most one safety behind them
+  const s1 = between(under, mid), s2 = between(mid, deep), carry = mid.length >= 2 && deep.length <= 1;
+  lay(under, -4, s1 != null ? s1 : TOP, 'under', (e, n) => (n === 2 ? 'SHORT HALF' : n > 2 && e ? 'FLAT' : 'SHORT'));
+  lay(mid, s1 != null ? s1 - 1.5 : -4, s2 != null ? s2 : TOP, 'mid', (e, n) => (n > 1 && e ? 'OUTSIDE THIRD' : 'MIDDLE'));
+  let xa = -hw, xb = hw;
+  if (carry) {
+    const l = zones[mid[0]], r = zones[mid[mid.length - 1]];
+    l.y1 = r.y1 = TOP; l.open = r.open = true; l.name = r.name = 'OUTSIDE THIRD';
+    if (mid.length > 2) { xa = l.x1; xb = r.x0; }
+  }
+  lay(deep, s2 != null ? s2 - 1.5 : -4, TOP, 'deep', (e, n) => (carry && mid.length > 2 && n === 1 ? 'DEEP MIDDLE' : deepName(e, n)), xa, xb);
+  return zones;
+}
+
+/* ---------- simulation ---------- */
+function prep(p, L) {
+  const pts = [{ x: p.x, y: p.y }, ...p.route], segs = [];
+  let total = 0;
+  for (let i = 0; i < pts.length - 1; i++) { const d = dist(pts[i], pts[i + 1]); segs.push(d); total += d; }
+  return { id: p.id, pts, segs, total, v: L.spd * (p.spd || 1) * (p.id === 'QB' ? 0.8 : 1), delay: p.delay || 0 };
+}
+function posAt(pp, t) {
+  let d = Math.max(0, t - pp.delay) * pp.v;
+  if (d <= 0 || !pp.segs.length) return pp.pts[0];
+  if (d >= pp.total) return pp.pts[pp.pts.length - 1];
+  for (let i = 0; i < pp.segs.length; i++) {
+    if (d <= pp.segs[i]) { const u = pp.segs[i] ? d / pp.segs[i] : 0, a = pp.pts[i], b = pp.pts[i + 1]; return { x: a.x + (b.x - a.x) * u, y: a.y + (b.y - a.y) * u }; }
+    d -= pp.segs[i];
+  }
+  return pp.pts[pp.pts.length - 1];
+}
+const SIT = 1, NOTICE = 4, AHEAD = 6;   // yards a zone defender backs up at the snap, how close a receiver has to come before a short defender notices him, and how far in front of him a deeper defender starts watching
+function simulate(play, defId, base, vd) {
+  const L = LEVELS[state.level], hw = halfW(), G = goalOf(play), yCap = G ? G + EZ : YMAX + 6;
+  const src = base ? null : vd || (defId === 'none' ? null : defId);   // whose routes run: a variation swaps in its own, also while the defense is hidden
+  const players = src ? effPlayers(play, src) : play.players;
+  const pps = players.map(p => prep(p, L));
+  const qb = pps.find(p => p.id === 'QB'), recs = pps.filter(p => p.id !== 'QB');
+  const rd = defId === 'none' ? [] : resolveDefense(getDefs(defId, G), players, G);
+  const zones = zonesOf(rd, hw);
+  const cur = rd.map(d => ({ x: d.x, y: d.y }));
+  const seen = rd.map(() => recs.map(() => 0));   // how long each zone defender has watched each receiver in his area
+  const frames = [];
+  let pressure = null;
+  for (let k = 0; k <= NT; k++) {
+    const t = k * DT;
+    frames.push(cur.map(p => ({ x: p.x, y: p.y })));
+    // what the defense believes: where each receiver was a beat ago, projected forward
+    const bel = recs.map(r => {
+      const s = posAt(r, t - L.react), sp = posAt(r, t - L.react - 0.1);
+      const vx = (s.x - sp.x) / 0.1, vy = (s.y - sp.y) / 0.1;
+      return { x: clamp(s.x + vx * L.react, -hw, hw), y: s.y + vy * L.react, vx, vy, v: r.v };
+    });
+    rd.forEach((d, i) => {
+      const me = cur[i]; let tx = d.ax, ty = d.ay, v = L.spd * 0.6;
+      if (d.asg === 'rush') {
+        const q = posAt(qb, t); tx = q.x; ty = q.y; v = L.spd * 0.9;
+        if (pressure == null && dist(me, q) <= 1.5) pressure = t;
+      } else if (d.asg === 'man') {
+        const ri = recs.findIndex(r => r.id === d.tgt);
+        if (ri >= 0) {
+          const e = bel[ri], vertical = e.vy > 0.5 * e.v;
+          if (vertical && me.y > e.y + 1.5) { tx = e.x; ty = Math.max(me.y, e.y + 3.5); v = L.spd * 0.75; }
+          else { tx = e.x; ty = e.y + (vertical ? 0.6 : 0); v = L.spd * 0.97; }
+        }
+      } else {
+        // Young zone defenders do not jump a route at the snap: they back up about a yard and sit there.
+        // A defender only goes with a receiver he has watched in his area for a moment.
+        const z = zones[i], sn = seen[i], short = d.asg === 'under';
+        tx = d.ax; ty = Math.min(d.ay + SIT, yCap); v = L.spd * 0.45;
+        const inZ = [];
+        bel.forEach((e, j) => {
+          const inside = e.x >= z.x0 - 1 && e.x <= z.x1 + 1 && e.y >= z.y0 && e.y <= z.y1;
+          // a receiver lined up in front of a defender is not in his area yet: he has to come near a short defender, or up to a deeper one's level
+          sn[j] = inside && (sn[j] > 0 || (short ? dist(me, e) <= NOTICE : e.y >= d.ay - AHEAD)) ? sn[j] + DT : 0;
+          if (sn[j] >= L.recog) inZ.push(j);
+        });
+        if (d.asg === 'under' || (d.asg === 'mid' && !z.open)) {
+          if (inZ.length) {
+            let best = inZ[0], bs = Infinity;
+            for (const j of inZ) { const sc = dist(me, bel[j]) - 0.25 * bel[j].y; if (sc < bs) { bs = sc; best = j; } }
+            tx = 0.8 * bel[best].x + 0.2 * d.ax; ty = 0.8 * bel[best].y + 0.2 * d.ay; v = L.spd * 0.9;
+          }
+        } else {
+          if (inZ.length) {
+            inZ.sort((a, b) => bel[b].y - bel[a].y);
+            const a = bel[inZ[0]]; let cx = a.x;
+            if (inZ.length > 1 && bel[inZ[1]].y > a.y - 5) cx = (a.x + bel[inZ[1]].x) / 2;
+            tx = 0.8 * cx + 0.2 * d.ax; ty = Math.max(a.y + (a.vy > 0.3 * a.v ? 2.5 : 1), z.y0 + 1); v = L.spd * 0.95;
+          }
+        }
+      }
+      const dd = hyp(tx - me.x, ty - me.y), step = Math.min(v * DT, dd);
+      if (dd > 1e-6) { me.x += (tx - me.x) / dd * step; me.y += (ty - me.y) / dd * step; }
+      me.x = clamp(me.x, -hw, hw); me.y = clamp(me.y, YMIN, yCap);
+    });
+  }
+  const tEnd = pressure != null ? Math.min(5.5, pressure + 0.35) : 5.5;
+  const F = t => frames[clamp(Math.round(t / DT), 0, NT)];
+  const sig = x => 1 / (1 + Math.exp(-x));
+  const TMIN = 0.9;
+  const elig = eligIds(), fakes = new Set(players.filter(p => p.fake).map(p => p.id));
+  const reads = {};
+  let best = null;
+  for (const r of recs) {
+    if (!elig.includes(r.id) || fakes.has(r.id)) continue;   // a player faking the handoff is a decoy, not a throw
+    const series = new Array(NT + 1).fill(null);
+    let bw = null;
+    for (let k = Math.round(TMIN / DT); k * DT <= tEnd + 1e-9; k++) {
+      const t = k * DT, q = posAt(qb, t);
+      let fl = 0.5, c = posAt(r, t + fl);
+      for (let i = 0; i < 5; i++) { c = posAt(r, t + fl); fl = Math.max(0.15, dist(q, c) / L.ball); }
+      const tCatch = t + fl; c = posAt(r, tCatch);
+      const air = dist(q, c);
+      let sep = Infinity, lane = 1;
+      const f0 = F(t), f2 = F(tCatch);
+      for (let i = 0; i < rd.length; i++) {
+        // zone defenders watch the quarterback and break on the throw; man defenders watch their receiver and react late
+        const rb = rd[i].asg === 'man' ? 0.65 : 0.4, fb = F(t + rb);
+        const s1 = dist(fb[i], c) - L.spd * 0.85 * Math.max(0, fl - rb), s2 = dist(f2[i], c);
+        sep = Math.min(sep, s1, s2);
+        const ax = c.x - q.x, ay = c.y - q.y, len2 = ax * ax + ay * ay;
+        if (len2 > 1) {
+          const u = ((f0[i].x - q.x) * ax + (f0[i].y - q.y) * ay) / len2;
+          if (u > 0.12 && u < 0.8) {
+            const off = hyp(f0[i].x - (q.x + u * ax), f0[i].y - (q.y + u * ay));
+            const reach = 1.2 + L.spd * 0.5 * Math.max(0, u * fl - 0.2);
+            if (off < reach) lane = Math.min(lane, air >= 12 && (1 - u) * air > 5 ? 0.85 : 0.55);
+          }
+        }
+      }
+      const distF = clamp(1 - Math.max(0, air - L.d0) / L.d1, 0.2, 1);
+      const p = clamp(0.93 * (sep === Infinity ? 1 : sig((sep - 1.2) / 1.1)) * distF * lane, 0.02, 0.95);
+      const run = c.y + (sep === Infinity ? 0 : clamp((sep - 1.5) * 0.8, 0, 4));
+      const td = G > 0 && run >= G - 0.25, yards = G ? Math.min(run, G) : run;
+      const w = { t, tCatch, c, q, sep, p, air, yards, td, score: 0, rid: r.id };
+      w.score = p * p * (4 + clamp(yards, -2, 30) + (td ? TD_BONUS : 0));
+      series[k] = p;
+      if (!bw || w.score > bw.score) bw = w;
+    }
+    reads[r.id] = { best: bw, series };
+    if (bw && (!best || bw.score > best.score)) best = bw;
+  }
+  const dur = clamp(Math.max(tEnd, best ? best.tCatch + 0.6 : 0), 2, 6.5);
+  return { defId, players, pps, rd, zones, frames, pressure, tEnd, reads, best, dur, goal: G, first: src ? firstOf(play, src) : play.first || null, ball: (src ? ballOf(play, src) : play.ball) || null };
+}
+let sims = {};
+let simVer = 0;
+const invalidate = () => { sims = {}; simVer++; };
+const simFor = (id, base, vd) => { const k = id + (base ? ':base' : vd ? ':' + vd : ''); return sims[k] || (sims[k] = simulate(state.play, id, base, vd)); };
+const boardSim = () => simFor(viewDef(), !varActive(), varActive());   // the designer shows the base play unless a variation is being edited
+
+/* ---------- board drawing ---------- */
+const bx = x => (x + halfW()) * S, by = y => (topY() - y) * S;
+const f1 = n => (Math.round(n * 10) / 10).toFixed(1);
+function zigPts(x0, y0, x1, y1, amp, step) {
+  const len = hyp(x1 - x0, y1 - y0), pts = [[x0, y0]];
+  if (len < 1) return pts;
+  const n = Math.max(3, Math.round(len / step)), ux = (x1 - x0) / len, uy = (y1 - y0) / len;
+  for (let i = 1; i < n; i++) { const t = i / n * len, o = (i % 2 ? 1 : -1) * amp; pts.push([x0 + ux * t - uy * o, y0 + uy * t + ux * o]); }
+  pts.push([x1, y1]); return pts;
+}
+function buildScene(svg, sim, o) {
+  const hw = halfW(), G = curGoal(), top = topY(), W = 2 * hw * S, H = (top - YMIN) * S, ts = tokScale(), lim = G || top;
+  svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
+  svg.style.aspectRatio = `${W} / ${H}`;
+  svg.style.setProperty('--ts', ts.toFixed(3));
+  const play = state.play, players = sim.players || play.players;
+  let s = '';
+  if (G) {
+    s += `<rect class="bd-ez" x="0" y="${by(G + EZ)}" width="${W}" height="${EZ * S}"/><rect class="bd-oob" x="0" y="0" width="${W}" height="${by(G + EZ)}"/>`;
+    s += `<text class="bd-ezl" x="${W / 2}" y="${by(G + EZ / 2)}">END ZONE</text>`;
+  }
+  for (let y = Math.ceil(YMIN / 5) * 5; y < lim; y += 5) {
+    if (y === 0) continue;
+    s += `<line class="bd-yl" x1="0" x2="${W}" y1="${by(y)}" y2="${by(y)}"/>`;
+    if (y > 0) s += `<text class="bd-num" x="7" y="${by(y) - 4}">${y}</text><text class="bd-num" x="${W - 7}" y="${by(y) - 4}" text-anchor="end">${y}</text>`;
+  }
+  for (let y = YMIN + 1; y < lim; y++) if (y % 5) s += `<line class="bd-tick" x1="0" x2="5" y1="${by(y)}" y2="${by(y)}"/><line class="bd-tick" x1="${W - 5}" x2="${W}" y1="${by(y)}" y2="${by(y)}"/>`;
+  s += `<line class="bd-los" x1="0" x2="${W}" y1="${by(0)}" y2="${by(0)}"/><text class="bd-lbl" x="${W / 2 + 16 * ts}" y="${by(0) + 3 + 7 * ts}">LINE OF SCRIMMAGE</text>`;
+  if (G) s += `<line class="bd-goal" x1="0" x2="${W}" y1="${by(G)}" y2="${by(G)}"/><line class="bd-end" x1="0" x2="${W}" y1="${by(G + EZ)}" y2="${by(G + EZ)}"/><text class="bd-lbl goal" x="8" y="${by(G) - 5}">GOAL LINE</text>`;
+  // zones
+  sim.rd.forEach((d, i) => {
+    const z = sim.zones[i]; if (!z) return;
+    const y0 = Math.max(z.y0, z.kind === 'under' ? 0.3 : z.y0), y1 = Math.min(z.y1, G ? G + EZ : YMAX);
+    s += `<rect class="zone ${z.kind}" x="${bx(z.x0) + 3}" y="${by(y1) + 3}" width="${Math.max(0, (z.x1 - z.x0) * S - 6)}" height="${Math.max(0, (y1 - y0) * S - 6)}" rx="8"/>`;
+    s += `<text class="zone-lbl" x="${bx((z.x0 + z.x1) / 2)}" y="${by(y1) + 5 + 9 * ts}">${z.name}</text>`;
+  });
+  // pre-snap motion: a zigzag from where he lines up to where he is at the snap
+  for (const p of players) {
+    if (!p.mo) continue;
+    s += `<path class="mopath" stroke="var(--p-${p.id})" d="M${zigPts(bx(p.mo.x), by(p.mo.y), bx(p.x), by(p.y), 3.2 * ts, 9 * ts).map(q => q[0].toFixed(1) + ',' + q[1].toFixed(1)).join(' L')}"/>`;
+  }
+  // routes
+  for (const p of players) {
+    if (!p.route.length) continue;
+    const pts = [p, ...p.route], col = `var(--p-${p.id})`;
+    s += `<polyline class="route" stroke="${col}" points="${pts.map(q => bx(q.x) + ',' + by(q.y)).join(' ')}"${p.delay ? ' stroke-dasharray="7 5"' : ''}/>`;
+    const a = pts[pts.length - 2], e = pts[pts.length - 1], ang = Math.atan2(by(e.y) - by(a.y), bx(e.x) - bx(a.x)) * 180 / Math.PI;
+    s += `<path d="M0,0 L-9,-4.5 L-9,4.5 Z" fill="${col}" transform="translate(${bx(e.x)},${by(e.y)}) rotate(${ang}) scale(${ts})"/>`;
+  }
+  // defenders: links, then tokens
+  sim.rd.forEach((d, i) => {
+    if (d.asg === 'man' && d.tgt) s += `<line class="manline" data-man="${i}"/>`;
+    if (d.asg === 'rush') s += `<line class="rushline" data-rush="${i}"/>`;
+  });
+  sim.rd.forEach((d, i) => {
+    s += `<g class="tk def" data-hit="def" data-idx="${i}"><circle r="18" fill="transparent"/><rect class="dbox" x="-9.5" y="-9.5" width="19" height="19" rx="4"/><text>${defLabel(d)}</text>`;
+    if (o.design && state.sel && state.sel.kind === 'def' && state.sel.idx === i) s += `<rect class="selring" x="-14" y="-14" width="28" height="28" rx="6"/>`;
+    s += `</g>`;
+  });
+  for (const p of players) {
+    if (p.mo) s += `<g class="tk mo"${o.design ? ` data-hit="snap" data-id="${p.id}"` : ''} transform="translate(${bx(p.x)},${by(p.y)}) scale(${ts})"><circle r="16" fill="transparent"/><circle class="moghost" r="9.5" stroke="var(--p-${p.id})"/><text>${p.id}</text></g>`;
+  }
+  // offense
+  for (const p of players) {
+    s += `<g class="tk off${p.fake ? ' fake' : ''}" data-hit="off" data-id="${p.id}"><circle r="20" fill="transparent"/><circle class="halo" r="16.5"/>${p.fake ? `<circle class="fk" r="11" stroke="var(--p-${p.id})"/>` : sim.first === p.id ? `<path class="star" d="${starPath(17.5, 9.5)}" fill="var(--p-${p.id})" stroke="var(--p-${p.id})" stroke-width="1.4" stroke-linejoin="round"/>` : `<circle r="11" fill="var(--p-${p.id})"/>`}<text${sim.first === p.id ? ' y="1"' : ''}>${p.id === 'QB' ? 'Q' : p.id}</text>`;
+    if (o.design && state.sel && state.sel.kind === 'off' && state.sel.id === p.id) s += `<circle class="selring" r="21"/>`;
+    s += `</g>`;
+  }
+  // waypoint handles for the selected player
+  if (o.design && state.sel && state.sel.kind === 'off') {
+    const p = players.find(q => q.id === state.sel.id);
+    p.route.forEach((q, i) => { s += `<g class="tk" data-hit="wp" data-idx="${i}" transform="translate(${bx(q.x)},${by(q.y)}) scale(${ts})"><circle r="16" fill="transparent"/><circle class="wp" r="5.5" stroke="var(--p-${p.id})"/></g>`; });
+  }
+  // the football: where the coach wants the ball thrown. Drawn over the route handles so it can always be picked up
+  if (sim.ball) s += `<g class="tk fbm"${o.design ? ' data-hit="ball"' : ''} transform="translate(${bx(sim.ball.x)},${by(sim.ball.y)}) scale(${ts})"><circle r="17" fill="transparent"/>${ballMark(0, 0)}</g>`;
+  // best read marker, drawn above the players
+  const b = sim.rd.length ? sim.best : null;
+  if (b) {
+    const r = rate(b.p);
+    s += `<g pointer-events="none"><line class="mk-line c-${r}" x1="${bx(b.q.x)}" y1="${by(b.q.y)}" x2="${bx(b.c.x)}" y2="${by(b.c.y)}"/><circle class="mk-ring c-${r}" cx="${bx(b.c.x)}" cy="${by(b.c.y)}" r="${15 * ts}"/>`;
+    s += `</g>`;
+  }
+  // the chance of a completion, written at the end of every route
+  if (sim.rd.length) {
+    const tags = [];
+    for (const p of players) {
+      const w = sim.reads[p.id] && sim.reads[p.id].best;
+      if (!p.route.length || !w) continue;
+      const pts = [p, ...p.route], a = pts[pts.length - 2], e = pts[pts.length - 1];
+      const dx = bx(e.x) - bx(a.x), dy = by(e.y) - by(a.y), dl = Math.hypot(dx, dy) || 1, ux = dx / dl, uy = dy / dl;
+      const label = pct(w.p) + (w.td ? ' TD' : ''), top1 = b && b.rid === p.id, pw = label.length * 4.3 + 2;
+      const off = (5 + pw / 2 * Math.abs(ux) + 5 * Math.abs(uy)) * ts;
+      tags.push({ id: p.id, label, pw, top1, r: rate(w.p), x: clamp(bx(e.x) + ux * off, pw * ts / 2 + 3, W - pw * ts / 2 - 3), y: clamp(by(e.y) + uy * off, 6 * ts, H - 6 * ts) });
+    }
+    // keep two labels from landing on top of each other
+    tags.sort((m, n) => m.y - n.y);
+    for (let i = 1; i < tags.length; i++) for (let j = 0; j < i; j++) {
+      const m = tags[j], n = tags[i];
+      if (Math.abs(m.x - n.x) < (m.pw + n.pw) / 2 * ts && Math.abs(m.y - n.y) < 9 * ts) n.y = Math.min(H - 6 * ts, m.y + 9 * ts);
+    }
+    s += `<g pointer-events="none">`;
+    for (const t of tags) s += `<g class="rt-tag${t.top1 ? ' top1' : ''}" data-tag="${t.id}" transform="translate(${t.x.toFixed(1)},${t.y.toFixed(1)}) scale(${ts})"><text fill="var(--p-${t.id})" x="0" y="0">${t.label}</text></g>`;
+    s += `</g>`;
+  }
+  s += `<circle class="ball" r="${4 * ts}" visibility="hidden"/>`;
+  svg.innerHTML = s;
+  const scene = {
+    svg, sim, ts,
+    off: players.map(p => { const g = svg.querySelector(`.tk.off[data-id="${p.id}"]`); return { id: p.id, g, halo: g.querySelector('.halo'), pp: sim.pps.find(q => q.id === p.id), mo: p.mo || null }; }),
+    def: sim.rd.map((d, i) => ({ g: svg.querySelector(`.tk.def[data-idx="${i}"]`), man: svg.querySelector(`[data-man="${i}"]`), rush: svg.querySelector(`[data-rush="${i}"]`), tgt: d.tgt })),
+    ball: svg.querySelector('.ball'),
+  };
+  setSceneTime(scene, o.t || 0);
+  return scene;
+}
+function setSceneTime(scene, t) {
+  const sim = scene.sim, tt = Math.min(t, sim.dur);
+  const k = clamp(tt / DT, 0, NT), k0 = Math.floor(k), k1 = Math.min(NT, k0 + 1), u = k - k0;
+  const pos = {};
+  for (const o of scene.off) {
+    const p = posAt(o.pp, tt); pos[o.id] = p;
+    const at = o.mo && tt <= 0 ? o.mo : p;   // before the snap a man in motion is shown where he lines up
+    o.g.setAttribute('transform', `translate(${bx(at.x)},${by(at.y)}) scale(${scene.ts})`);
+    const r = sim.reads[o.id], v = r && sim.rd.length && tt > 0 ? r.series[Math.round(k)] : null;
+    o.halo.setAttribute('class', 'halo' + (v == null ? '' : ' ' + rate(v)));
+  }
+  scene.def.forEach((d, i) => {
+    const a = sim.frames[k0][i], b = sim.frames[k1][i], x = a.x + (b.x - a.x) * u, y = a.y + (b.y - a.y) * u;
+    d.g.setAttribute('transform', `translate(${bx(x)},${by(y)}) scale(${scene.ts})`);
+    const to = d.man ? pos[d.tgt] : d.rush ? pos.QB : null, ln = d.man || d.rush;
+    if (ln && to) { ln.setAttribute('x1', bx(x)); ln.setAttribute('y1', by(y)); ln.setAttribute('x2', bx(to.x)); ln.setAttribute('y2', by(to.y)); }
+  });
+  const b = sim.rd.length ? sim.best : null;
+  if (b && tt >= b.t && tt > 0) {
+    const w = clamp((tt - b.t) / (b.tCatch - b.t), 0, 1), end = w >= 1 ? pos[b.rid] : b.c;
+    scene.ball.setAttribute('cx', bx(b.q.x + (end.x - b.q.x) * w)); scene.ball.setAttribute('cy', by(b.q.y + (end.y - b.q.y) * w) - (w >= 1 ? 13 * scene.ts : 0));
+    scene.ball.setAttribute('visibility', 'visible');
+  } else scene.ball.setAttribute('visibility', 'hidden');
+}
+
+/* ---------- strips ---------- */
+function stripBg(series, dur) {
+  const cols = { open: 'var(--open)', tight: 'var(--tight)', shut: 'var(--shut)', none: 'transparent' };
+  const n = Math.round(dur / DT), stops = [];
+  let last = null, start = 0;
+  for (let k = 0; k <= n; k++) {
+    const v = series[k], c = v == null ? 'none' : rate(v);
+    if (c !== last) { if (last != null) stops.push(`${cols[last]} ${(start / n * 100).toFixed(1)}% ${(k / n * 100).toFixed(1)}%`); last = c; start = k; }
+  }
+  stops.push(`${cols[last]} ${(start / n * 100).toFixed(1)}% 100%`);
+  return `linear-gradient(to right, ${stops.join(', ')})`;
+}
+function makeStrip(sim, rid) {
+  const d = h('div', { class: 'strip', title: 'Green when this receiver is open, yellow when contested, red when covered' }, h('i'));
+  d.style.backgroundImage = stripBg(sim.reads[rid].series, sim.dur);
+  d.dataset.dur = sim.dur;
+  return d;
+}
+function updatePlayheads() {
+  document.querySelectorAll('.strip').forEach(e => e.style.setProperty('--ph', clamp(state.t / (+e.dataset.dur || 1), 0, 1)));
+}
+
+/* ---------- design view ---------- */
+const mainSvg = $('#mainBoard');
+let mainScene = null, cmpScenes = [];
+function routeName(p) { return p.route.length ? (p.rn || 'Custom') : 'Stay'; }
+function describe(w, sim) {
+  const p = sim.players.find(q => q.id === w.rid);
+  return `${w.rid} on the ${routeName(p).toLowerCase()}`;
+}
+function pickDef(id) { const keep = state.varD === id && state.defId === id; state.defId = id; state.defShow = true; state.varD = keep || hasVar(state.play, id) ? id : null; }
+function setVar(d) { state.varD = d; state.sel = null; stop(); setTime(0, true); renderDesign(); saveWork(); }
+function renderVarBar() {
+  const d = state.defId, name = DEF_BY_ID[d].name, has = hasVar(state.play, d), on = !!varActive(), sum = varSummary(state.play, d);
+  const join = a => (a.length < 2 ? a.join('') : a.slice(0, -1).join(', ') + ' and ' + a[a.length - 1]);
+  const own = DEFENSES.filter(x => hasVar(state.play, x.id)).map(x => x.name);
+  $('#varRow').hidden = true;
+  const box = $('#varBar'); box.textContent = ''; box.hidden = false; box.classList.toggle('on', on);
+  const text = on ? `Everything you change now stays with ${name} only: routes, motion, fakes, where players line up, the first option and the football. ${sum ? `Different from the base play: ${sum}.` : 'Nothing is different yet.'}`
+    : has ? `This is the base play. Against ${name} your players run their own variation (${sum}), which changes here do not touch.`
+    : own.length ? `Changes here apply against every defense except ${join(own)}, which ${own.length > 1 ? 'have their' : 'has its'} own variation.`
+    : `Changes here apply against every defense. Choose Only vs ${name} to change the play against this defense alone.`;
+  box.append(h('div', { class: 'seg', role: 'group', 'aria-label': 'Which version you are changing' },
+      h('button', { 'aria-pressed': String(!on), onclick: () => setVar(null) }, 'Base play'),
+      h('button', { 'aria-pressed': String(on), onclick: () => setVar(d) }, 'Only vs ' + name)),
+    h('span', { class: 'note', text }),
+    ...(has ? [h('button', { class: 'btn small', onclick: () => { delete state.play.vars[d]; state.varD = null; changedPlay(); note(`Variation against ${name} removed.`); } }, 'Remove variation')] : []));
+}
+function renderDefChips() {
+  const box = $('#defChips'); box.textContent = '';
+  const mk = (id, name) => box.append(h('button', { class: 'chip', 'aria-pressed': String(state.defId === id), onclick: () => { pickDef(id); state.sel = null; setTime(0, true); renderDesign(); saveWork(); } }, name, state.defEdits[defKey(id)] ? h('span', { class: 'dot', title: 'You changed this defense' }) : null, hasVar(state.play, id) ? h('span', { class: 'vtag', title: 'This play has a variation against this defense', text: 'VAR' }) : null));
+  DEFENSES.forEach(d => mk(d.id, d.name));
+  $('#defNote').textContent = (state.defShow ? '' : 'Hidden while you design. Turn on Show defense to bring it back. ') + DEF_BY_ID[state.defId].note + (state.defShow ? ' Drag a defender to match how your opponents line up, or tap one to change his job.' : '');
+  $('#btnResetDef').hidden = !state.defEdits[defKey(state.defId)];
+  $('#selGoal').value = String(curGoal());
+  $('#view-design').classList.toggle('wide', state.fieldW >= 40);
+  $('#btnDefToggle').setAttribute('aria-pressed', String(state.defShow));
+}
+function renderDefEditor() {
+  const box = $('#defEditor'), sel = state.sel;
+  if (!sel || sel.kind !== 'def' || !state.defShow) { box.hidden = true; box.textContent = ''; return; }
+  const defs = getDefs(state.defId), d = defs[sel.idx];
+  if (!d) { box.hidden = true; return; }
+  box.hidden = false; box.textContent = '';
+  const setAsg = a => { const e = editDefs(); e[sel.idx].asg = a; if (a === 'rush') e[sel.idx].y = Math.max(e[sel.idx].y, 7); changedDefense(); };
+  const seg = h('div', { class: 'seg', role: 'group', 'aria-label': 'Assignment' });
+  [['under', 'Short zone'], ['mid', 'Middle zone'], ['deep', 'Deep zone'], ['man', 'Man'], ['rush', 'Rush']].forEach(([a, n]) => seg.append(h('button', { 'aria-pressed': String(d.asg === a), onclick: () => setAsg(a) }, n)));
+  const row = h('div', { class: 'row' }, h('span', { class: 'dsq', text: defLabel({ ...d, front: d.asg === 'under' && defs.some(x => x.asg === 'mid') }) }), seg);
+  if (d.asg === 'man') {
+    const s = h('select', { id: 'selMan', 'aria-label': 'Who he covers', onchange: e => { const ed = editDefs(); ed[sel.idx].man = e.target.value || null; changedDefense(); } });
+    s.append(h('option', { value: '' }, 'Covers: nearest free receiver'));
+    eligIds().forEach(id => s.append(h('option', { value: id }, 'Covers ' + id)));
+    s.value = d.man || '';
+    row.append(s);
+  }
+  box.append(row);
+}
+function editDefs() {
+  const key = defKey(state.defId);
+  if (!state.defEdits[key]) {
+    const sim = boardSim();
+    state.defEdits[key] = sim.rd.map(d => ({ x: d.ax, y: d.ay, asg: d.asg, man: d.man, moved: d.moved }));
+  }
+  return state.defEdits[key];
+}
+function changedDefense() { defTouched = true; invalidate(); setTime(0); renderDesign(); saveWork(); saveDefsCloud(); }
+function renderPlayerCard() {
+  const box = $('#cardPlayer'); box.textContent = '';
+  const sel = state.sel;
+  box.hidden = !sel || sel.kind !== 'off';
+  if (box.hidden) return;
+  const p = hp(state.play.players.find(q => q.id === sel.id)), vd = varActive();
+  const fo = vd ? firstOf(state.play, vd) : state.play.first || null, isFo = fo === p.id;
+  const disc = h('span', { class: 'pdisc' + (isFo ? ' star' : p.fake ? ' fake' : ''), text: p.id === 'QB' ? 'Q' : p.id }); disc.style.background = `var(--p-${p.id})`; if (p.fake) disc.style.borderColor = `var(--p-${p.id})`;
+  box.append(h('header', null,
+    h('div', { class: 'sel-title' }, disc, h('span', null, NAMES[p.id] + ' ', h('small', { text: routeName(p) + (vd ? ' · variation vs ' + DEF_BY_ID[vd].name : '') }))),
+    h('button', { class: 'btn small', onclick: () => { state.sel = null; renderDesign(); } }, 'Done')));
+  const chips = h('div', { class: 'chips' });
+  (p.id === 'QB' ? QB_ROUTES : ROUTES).forEach(r => chips.append(h('button', { class: 'chip', 'aria-pressed': String(routeName(p) === r[0]), onclick: () => { applyRoute(p, r[0]); changedPlay(); } }, r[0])));
+  box.append(chips);
+  box.append(h('div', { class: 'row' },
+    h('button', { class: 'btn small', disabled: !p.route.length, onclick: () => { p.route = p.route.map(q => clampPt({ x: 2 * p.x - q.x, y: q.y })); changedPlay(); } }, 'Flip side'),
+    h('button', { class: 'btn small', disabled: !p.route.length, onclick: () => { p.route = p.route.slice(0, -1); p.rn = p.route.length ? 'Custom' : 'Stay'; changedPlay(); } }, 'Undo last point'),
+    h('button', { class: 'btn small', disabled: !p.route.length, onclick: () => { p.route = []; p.rn = 'Stay'; changedPlay(); } }, 'Clear route')));
+  const stepper = h('div', { class: 'seg', role: 'group', 'aria-label': 'Start delay' },
+    h('button', { 'aria-label': 'Less delay', onclick: () => { p.delay = Math.max(0, Math.round((p.delay - 0.25) * 100) / 100); changedPlay(); } }, '−'),
+    h('button', { disabled: true, class: 'num' }, p.delay ? f1(p.delay) + 's late' : 'On the snap'),
+    h('button', { 'aria-label': 'More delay', onclick: () => { p.delay = Math.min(3, p.delay + 0.25); changedPlay(); } }, '+'));
+  const spd = h('div', { class: 'seg', role: 'group', 'aria-label': 'Speed' });
+  [[0.9, 'Slow'], [1, 'Average'], [1.1, 'Fast']].forEach(([v, n]) => spd.append(h('button', { 'aria-pressed': String(Math.abs((p.spd || 1) - v) < 0.01), onclick: () => { p.spd = v; changedPlay(); } }, n)));
+  box.append(h('div', { class: 'row' }, h('span', { class: 'lab', text: 'Starts' }), stepper), h('div', { class: 'row' }, h('span', { class: 'lab', text: 'Speed' }), spd));
+  if (p.id !== 'QB' && p.id !== 'C') box.append(h('div', { class: 'row' }, h('span', { class: 'lab', text: 'Motion' }),
+    p.mo ? h('button', { class: 'btn small', onclick: () => { p.mo = null; changedPlay(); } }, 'Remove motion') : h('button', { class: 'btn small', onclick: () => addMotion(p) }, 'Add pre-snap motion'),
+    p.mo ? h('span', { class: 'note', text: 'The solid circle is where he lines up. The dashed circle is where he is at the snap, and his route starts there. Drag either one.' }) : null));
+  if (p.id !== 'QB') {
+    const own = vd ? [] : DEFENSES.filter(x => hasVar(state.play, x.id)).map(x => x.name);
+    box.append(h('div', { class: 'row' }, h('button', { class: 'switch', id: 'btnFirst', 'aria-pressed': String(isFo), onclick: () => setFirst(isFo ? null : p.id) }, h('i'), 'First option'),
+      h('span', { class: 'note', text: (vd ? `Against ${DEF_BY_ID[vd].name} only. ` : '')
+        + (isFo ? `The quarterback looks to ${p.id} first. He is drawn as a star.` : fo ? `${fo} is the first option now. Turn this on to make it ${p.id}.` : 'Draws him as a star, so everyone knows where the quarterback looks first.')
+        + (own.length ? ` Your variation${own.length > 1 ? 's' : ''} vs ${own.join(', ')} keep${own.length > 1 ? '' : 's'} ${own.length > 1 ? 'their' : 'its'} own first option.` : '') })));
+  }
+  if (p.id !== 'QB') box.append(h('div', { class: 'row' }, h('button', { class: 'switch', id: 'btnFake', 'aria-pressed': String(!!p.fake), onclick: () => setFake(p, !p.fake) }, h('i'), 'Fake handoff'),
+    h('span', { class: 'note', text: (vd ? `Against ${DEF_BY_ID[vd].name} only. ` : '') + (p.fake ? `${p.id} fakes taking the handoff. He is drawn with a dotted outline and no fill, and he is not graded as a throw.` : 'Shows him as the fake: a dotted outline with no fill. Draw his route for where he carries the fake.') })));
+  box.append(h('p', { class: 'note', text: 'Tap the board to add a point to this route. Drag a point to bend it.' }));
+}
+/* Turns the fake handoff on or off for one player, in the version being edited. The fake cannot also be the first option. */
+function setFake(p, on) {
+  const d = varActive(), fo = d ? firstOf(state.play, d) : state.play.first || null;
+  p.fake = on;
+  if (on && fo === p.id) { setFirst(null); return; }
+  changedPlay();
+}
+/* Sets or clears the first option, for the base play or for the variation being edited. */
+function setFirst(id) {
+  const play = state.play, d = varActive();
+  if (id) { const q = hp(play.players.find(x => x.id === id)); if (q && q.fake) q.fake = false; }   // the first option gets the ball, so he is not the fake
+  if (d) { play.vars = play.vars || {}; play.vars[d] = play.vars[d] || {}; fillVar(play, d); play.vfirst[d] = id || ''; }
+  else play.first = id || null;
+  changedPlay();
+}
+/* Puts the football marker down, moves it or takes it off, in the version being edited. */
+function writeBall(pt) {
+  const play = state.play, d = varActive();
+  if (d) { play.vars = play.vars || {}; play.vars[d] = play.vars[d] || {}; fillVar(play, d); play.vball[d] = pt; }
+  else play.ball = pt;
+}
+function toggleBall() {
+  const sim = boardSim();
+  if (sim.ball) { writeBall(null); changedPlay(); note('Football taken off.'); return; }
+  const fo = sim.first && sim.players.find(p => p.id === sim.first), end = fo && fo.route.length ? fo.route[fo.route.length - 1] : null;
+  writeBall(clampPt(end || (sim.best ? sim.best.c : null) || { x: 0, y: 8 })); changedPlay();
+  note('Football placed' + (end ? ` at the end of ${fo.id}'s route` : '') + '. Drag it to where you want the ball thrown.');
+}
+function spotFree(id, x, y) { return curPlayers().every(q => q.id === id || hyp(q.x - x, q.y - y) >= 2.4); }
+function addMotion(p) {
+  const others = state.play.players.map(hp).filter(q => q.mo && q.id !== p.id);   // in the version being edited
+  others.forEach(q => { q.mo = null; });
+  const from = { x: p.x, y: p.y }, s = sideOf(p), step = Math.max(4, snap(halfW() * 0.3));
+  const tries = [s * Math.max(2.5, Math.abs(p.x) - step), s * Math.min(halfW() - 2, Math.abs(p.x) + step), -s * step];
+  const nx = tries.find(x => Math.abs(x - p.x) >= 3 && spotFree(p.id, x, p.y));
+  if (nx == null) { note('No room to move him. Drag him to a new spot first.'); return; }
+  movePlayer(p, snap(nx), p.y, curGoal()); p.mo = from; changedPlay();
+  note(others.length ? `Only one player can be moving at the snap, so ${others.map(q => q.id).join(', ')} no longer goes in motion.` : 'Motion added. Drag the player to where he should be at the snap.');
+}
+function renderReads() {
+  const box = $('#cardReads'); box.textContent = '';
+  if (!state.defShow) { box.append(h('header', null, h('h3', { text: 'Reads' }), h('button', { class: 'btn small', onclick: () => setTab('compare') }, 'Compare all defenses')), h('p', { class: 'note', text: 'The defense is hidden. Turn on Show defense to grade each route against ' + DEF_BY_ID[state.defId].name + '.' })); return; }
+  const sim = boardSim(), def = DEF_BY_ID[state.defId], vv = (varActive() && state.play.vars && state.play.vars[state.defId]) || {};
+  box.append(h('header', null, h('h3', { text: 'Reads vs ' + def.name + (varActive() ? ' · variation' : hasVar(state.play, state.defId) ? ' · base play' : '') }), h('button', { class: 'btn small', onclick: () => setTab('compare') }, 'Compare all defenses')));
+  const b = sim.best, head = h('p', { class: 'headline' });
+  if (b) head.append('Best read: ', h('b', { text: describe(b, sim) }), `, ${pct(b.p)} for ${gainText(b)}, thrown at ${f1(b.t)}s.`);
+  if (sim.pressure != null) head.append(` The rusher gets home at ${f1(sim.pressure)}s.`);
+  box.append(head);
+  const list = h('div', { class: 'reads' });
+  Object.values(sim.reads).filter(r => r.best).sort((a, c) => c.best.score - a.best.score).forEach(r => {
+    const w = r.best, p = sim.players.find(q => q.id === w.rid), rt = rate(w.p);
+    const disc = h('span', { class: 'pdisc' + (sim.first === p.id ? ' star' : ''), text: p.id, title: sim.first === p.id ? 'First option' : '' }); disc.style.background = `var(--p-${p.id})`;
+    list.append(h('button', { class: 'read', title: 'Jump to this throw', onclick: () => { stop(); setTime(w.t); } },
+      disc,
+      h('span', { class: 'what' }, h('b', { text: routeName(p) }), vv[p.id] ? h('span', { class: 'vtag', text: 'VAR' }) : null, h('span', { text: ` · ${gainShort(w)} · throw at ${f1(w.t)}s` })),
+      h('span', { class: 'pill ' + rt }, RATE_WORD[rt] + ' ', h('b', { class: 'num', text: pct(w.p) })),
+      makeStrip(sim, w.rid)));
+  });
+  box.append(list);
+  const axis = h('div', { class: 'axis num' });
+  for (let i = 0; i <= 4; i++) axis.append(h('span', { text: f1(sim.dur * i / 4) + 's' }));
+  box.append(axis, h('div', { class: 'legend' }, h('span', { class: 'lo', text: 'Open' }), h('span', { class: 'lt', text: 'Contested' }), h('span', { class: 'ls', text: 'Covered' }), h('span', { text: 'Each bar is the whole play, left to right.' })));
+  updatePlayheads();
+}
+function renderSetup() {
+  const box = $('#formChips'); box.textContent = '';
+  for (const k in FORMS) box.append(h('button', { class: 'chip', onclick: () => applyFormation(k) }, FORMS[k].name));
+  $('#selLevel').value = state.level; $('#selWidth').value = String(state.fieldW); $('#chkCenter').checked = state.cElig;
+}
+function formInto(play, key, d = null) {
+  const k = halfW() / 15, f = FORMS[key].pos;
+  for (const b of play.players) { const p = handleFor(play, b, d); p.mo = null; if (f[p.id]) movePlayer(p, snap(f[p.id][0] * k), f[p.id][1], goalOf(play)); }
+}
+function applyFormation(key) {
+  formInto(state.play, key, varActive());
+  changedPlay();
+}
+function drawMain() {
+  const sim = boardSim(), vd = varActive();
+  mainScene = buildScene(mainSvg, sim, { design: true, t: state.t });
+  $('#btnBall').textContent = sim.ball ? 'Remove football' : 'Place football';
+  if (state.view3d && V3.renderer) { build3D(sim); set3DTime(state.t); }
+  const sel = state.sel;
+  $('#boardHint').textContent = state.view3d ? 'Drag sideways to spin the camera. Switch to 2D to move players and draw routes.'
+    : (vd ? `Editing the variation against ${DEF_BY_ID[vd].name}. ` : '') + (sel && sel.kind === 'off' ? 'Tap the field to add to ' + sel.id + '\'s route.' : 'Tap a player to draw a route. Drag anyone, defenders included, to move them.');
+}
+function renderDesign() { renderDefChips(); renderNotes(); renderVarBar(); drawMain(); renderDefEditor(); renderPlayerCard(); renderReads(); }
+function changedPlay() { pruneVars(state.play); invalidate(); setTime(0, true); renderDesign(); saveWork(); }
+
+/* ---------- compare view ---------- */
+function renderCompare() {
+  const chips = $('#cmpChips'); chips.textContent = '';
+  DEFENSES.forEach(d => chips.append(h('button', { class: 'chip', 'aria-pressed': String(state.compare.includes(d.id)), onclick: () => {
+    state.compare = state.compare.includes(d.id) ? state.compare.filter(x => x !== d.id) : DEFENSES.map(x => x.id).filter(x => x === d.id || state.compare.includes(x));
+    if (!state.compare.length) state.compare = [d.id];
+    renderCompare(); saveWork();
+  } }, d.name)));
+  const shown = DEFENSES.filter(d => state.compare.includes(d.id)), ss = shown.map(d => simFor(d.id));
+  $('#cmpTitle').textContent = (state.play.name || 'This play') + ' against every defense' + (curGoal() ? ', ball on the ' + curGoal() : '');
+  $('#cmpGrid').classList.toggle('wide', state.fieldW >= 40);
+  // summary
+  const sum = $('#cmpSummary'); sum.textContent = '';
+  const ranked = shown.map((d, i) => ({ d, b: ss[i].best, sim: ss[i] })).filter(o => o.b).sort((a, b) => b.b.score - a.b.score);
+  if (ranked.length > 1) {
+    const top = ranked[0], low = ranked[ranked.length - 1];
+    sum.append('Strongest against ', h('b', { text: top.d.name }), ` (${describe(top.b, top.sim)}, ${pct(top.b.p)} for ${gainText(top.b)}). Toughest matchup is `, h('b', { text: low.d.name }), `, where the best look is ${describe(low.b, low.sim)} at ${pct(low.b.p)}.`);
+  } else if (ranked.length) sum.append('Best read: ', h('b', { text: describe(ranked[0].b, ranked[0].sim) }), `, ${pct(ranked[0].b.p)}.`);
+  // matrix
+  const tb = $('#matrix'); tb.textContent = '';
+  const hr = h('tr', null, h('th', { scope: 'col', text: 'Route' }));
+  shown.forEach(d => hr.append(h('th', { scope: 'col' }, d.name, hasVar(state.play, d.id) ? h('span', { class: 'vtag', text: 'VAR' }) : null)));
+  tb.append(h('thead', null, hr));
+  const body = h('tbody');
+  eligIds().forEach(id => {
+    const p = state.play.players.find(q => q.id === id);
+    const disc = h('span', { class: 'pdisc', text: id }); disc.style.background = `var(--p-${id})`;
+    const tr = h('tr', null, h('th', { scope: 'row' }, h('span', { class: 'rn' }, disc, routeName(p))));
+    ss.forEach(sim => {
+      const w = sim.reads[id] && sim.reads[id].best;
+      if (!w) { tr.append(h('td', { text: (sim.players.find(q => q.id === id) || {}).fake ? 'Fake handoff' : 'No throw' })); return; }
+      const rt = rate(w.p);
+      tr.append(h('td', null, h('div', { class: `cell ${rt}${sim.best && sim.best.rid === id ? ' best' : ''}`, title: RATE_WORD[rt] + (sim.best && sim.best.rid === id ? ', best read against this defense' : '') },
+        h('b', { class: 'num', text: pct(w.p) }), h('span', { class: 'num', text: `${gainShort(w)} · ${f1(w.t)}s` }),
+        state.play.vars && state.play.vars[sim.defId] && state.play.vars[sim.defId][id] ? h('span', { text: 'runs ' + routeName(sim.players.find(q => q.id === id)).toLowerCase() }) : null)));
+    });
+    body.append(tr);
+  });
+  tb.append(body);
+  // cards
+  const grid = $('#cmpGrid'); grid.textContent = ''; cmpScenes = [];
+  shown.forEach((d, i) => {
+    const sim = ss[i], b = sim.best, rt = b ? rate(b.p) : 'shut';
+    const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    svg.setAttribute('role', 'img'); svg.setAttribute('aria-label', state.play.name + ' against ' + d.name);
+    const line = h('p');
+    if (hasVar(state.play, d.id)) line.append(h('span', { class: 'vtag', text: 'VAR' }), ` ${varSummary(state.play, d.id)}. `);
+    if (b) line.append('Best read: ', h('b', { text: describe(b, sim) }), `, ${pct(b.p)} for ${gainText(b)} at ${f1(b.t)}s.`);
+    if (sim.pressure != null) line.append(` Rusher home at ${f1(sim.pressure)}s.`);
+    const strips = h('div', { class: 'mini-strips' });
+    eligIds().filter(id => sim.reads[id]).forEach(id => strips.append(h('div', null, h('span', { text: id }), makeStrip(sim, id))));   // a player faking the handoff has no read
+    grid.append(h('div', { class: 'dcard' },
+      h('header', null, h('h3', { text: d.name }), h('span', { class: 'pill ' + rt }, RATE_WORD[rt] + ' ', h('b', { class: 'num', text: b ? pct(b.p) : '' }))),
+      h('div', { class: 'board' }, svg), line, strips,
+      h('button', { class: 'btn small', onclick: () => { pickDef(d.id); setTab('design'); } }, 'Open in the designer')));
+    cmpScenes.push(buildScene(svg, sim, { design: false, t: state.t }));
+  });
+  updatePlayheads();
+}
+
+/* ---------- playback ---------- */
+function totalDur() {
+  if (state.tab === 'design') return boardSim().dur;
+  return Math.max(2, ...state.compare.map(id => simFor(id).dur));
+}
+function setTime(t, quiet) {
+  state.t = t;
+  const T = totalDur(), sc = $('#scrub');
+  sc.max = T.toFixed(2); sc.value = Math.min(t, T);
+  $('#clock').textContent = f1(Math.min(t, T)) + 's';
+  if (!quiet) { if (state.tab === 'design') { if (mainScene) setSceneTime(mainScene, t); if (state.view3d && V3.parts) set3DTime(t); } else cmpScenes.forEach(s => setSceneTime(s, t)); }
+  updatePlayheads();
+}
+let rafId = 0, lastTs = 0;
+function tick(ts) {
+  if (!state.playing) return;
+  const dt = Math.min(0.05, (ts - lastTs) / 1000); lastTs = ts;
+  const T = totalDur(), t = state.t + dt * state.rate;
+  if (t >= T) { setTime(T); stop(); return; }
+  setTime(t); rafId = requestAnimationFrame(tick);
+}
+function start() {
+  if (state.t >= totalDur() - 0.01) setTime(0);
+  state.playing = true; $('#btnPlay').textContent = 'Pause'; lastTs = performance.now(); rafId = requestAnimationFrame(tick);
+}
+function stop() { state.playing = false; cancelAnimationFrame(rafId); $('#btnPlay').textContent = state.t > 0.01 && state.t < totalDur() - 0.01 ? 'Resume' : 'Run play'; }
+$('#btnPlay').addEventListener('click', () => state.playing ? stop() : start());
+$('#scrub').addEventListener('input', e => { stop(); setTime(+e.target.value); stop(); });
+document.querySelectorAll('.transport [data-rate]').forEach(b => b.addEventListener('click', () => {
+  state.rate = +b.dataset.rate;
+  document.querySelectorAll('.transport [data-rate]').forEach(x => x.setAttribute('aria-pressed', String(x === b)));
+}));
+addEventListener('keydown', e => { if (e.code === 'Space' && !/INPUT|SELECT|TEXTAREA|BUTTON/.test(document.activeElement.tagName)) { e.preventDefault(); state.playing ? stop() : start(); } });
+
+/* ---------- tabs ---------- */
+function setTab(tab) {
+  stop(); state.tab = tab;
+  for (const t of ['design', 'compare', 'book', 'live']) { $('#view-' + t).hidden = tab !== t; $('#tab-' + t).setAttribute('aria-selected', String(tab === t)); }
+  $('.playbar').hidden = tab === 'live' || tab === 'book';
+  $('main').classList.toggle('full', tab === 'book');
+  if (tab === 'design' || tab === 'compare') $(tab === 'design' ? '#transportHome' : '#transportAway').append($('#transport'));
+  state.t = 0;
+  if (tab === 'design') renderDesign(); else if (tab === 'compare') renderCompare(); else if (tab === 'book') { bookEdit = null; renderBook(); } else renderLive();
+  setTime(0); stop(); saveWork();
+}
+$('#tab-design').addEventListener('click', () => setTab('design'));
+$('#tab-compare').addEventListener('click', () => setTab('compare'));
+$('#tab-book').addEventListener('click', () => setTab('book'));
+$('#tab-live').addEventListener('click', () => setTab('live'));
+
+/* ---------- board interaction ---------- */
+let drag = null;
+function toYards(e) {
+  const r = mainSvg.getBoundingClientRect(), hw = halfW();
+  return { x: (e.clientX - r.left) / r.width * 2 * hw - hw, y: topY() - (e.clientY - r.top) / r.height * (topY() - YMIN) };
+}
+mainSvg.addEventListener('pointerdown', e => {
+  if (e.button > 0) return;
+  const g = e.target.closest('[data-hit]'), pt = toYards(e);
+  drag = { kind: g ? g.dataset.hit : null, id: g ? g.dataset.id : null, idx: g ? +g.dataset.idx : -1, cx: e.clientX, cy: e.clientY, last: pt, moved: false, pid: e.pointerId };
+  if (drag.kind) { try { mainSvg.setPointerCapture(e.pointerId); } catch (_) {} }
+  if (state.playing || state.t > 0) { stop(); setTime(0); stop(); }
+  if ((drag.kind === 'off' || drag.kind === 'snap') && !(state.sel && state.sel.kind === 'off' && state.sel.id === drag.id)) { state.sel = { kind: 'off', id: drag.id }; renderDesign(); }
+  if (drag.kind === 'def' && !(state.sel && state.sel.kind === 'def' && state.sel.idx === drag.idx)) { state.sel = { kind: 'def', idx: drag.idx }; renderDesign(); }
+});
+mainSvg.addEventListener('pointermove', e => {
+  if (!drag || !drag.kind || e.pointerId !== drag.pid) return;
+  if (!drag.moved && hyp(e.clientX - drag.cx, e.clientY - drag.cy) < 5) return;
+  drag.moved = true;
+  const pt = toYards(e);
+  const dp = drag.kind === 'off' || drag.kind === 'snap' ? hp(state.play.players.find(q => q.id === drag.id)) : null;
+  if (dp && (drag.kind === 'snap' || !dp.mo)) {
+    const p = dp;
+    const nx = snap(clampX(pt.x)), ny = p.id === 'C' ? 0 : snap(clamp(pt.y, YMIN + 1, p.id === 'QB' ? -1 : 0));
+    const dx = nx - p.x, dy = ny - p.y; if (!dx && !dy) return;
+    p.x = nx; p.y = ny;
+    p.route = p.route.map(q => clampPt({ x: q.x + dx, y: p.id === 'QB' ? q.y + dy : q.y }));
+  } else if (dp) {
+    const p = dp, m = { x: snap(clampX(pt.x)), y: snap(clamp(pt.y, YMIN + 1, 0)) };
+    if (!p.mo || (p.mo.x === m.x && p.mo.y === m.y)) return;
+    p.mo = m;
+  } else if (drag.kind === 'ball') {
+    const q = clampPt(pt), b = boardSim().ball;
+    if (b && b.x === q.x && b.y === q.y) return;
+    writeBall(q);
+  } else if (drag.kind === 'wp') {
+    const p = hp(state.play.players.find(q => q.id === state.sel.id)), q = clampPt(pt), r = p.route;
+    if (!r[drag.idx] || (r[drag.idx].x === q.x && r[drag.idx].y === q.y)) return;
+    const nr = r.slice(); nr[drag.idx] = q; p.route = nr; p.rn = 'Custom';
+  } else if (drag.kind === 'def') {
+    const ed = editDefs(), d = ed[drag.idx];
+    d.x = snap(clampX(pt.x, 0.5)); d.y = snap(clamp(pt.y, 0.5, maxPtY())); d.moved = true; defTouched = true;
+  }
+  invalidate(); drawMain(); queueSide();
+});
+function endDrag(e, cancelled) {
+  if (!drag || (e && e.pointerId !== drag.pid)) return;
+  const d = drag; drag = null;
+  if (cancelled) return;
+  if (d.moved) { pruneVars(state.play); renderDesign(); saveWork(); if (d.kind === 'def') saveDefsCloud(); return; }
+  if (!d.kind && state.sel && state.sel.kind === 'off') {
+    const p = hp(state.play.players.find(q => q.id === state.sel.id));
+    if (p.route.length < 12) { p.route = [...p.route, clampPt(d.last)]; p.rn = 'Custom'; changedPlay(); }
+  } else if (!d.kind && state.sel) { state.sel = null; renderDesign(); }
+}
+mainSvg.addEventListener('pointerup', e => endDrag(e, false));
+mainSvg.addEventListener('pointercancel', e => endDrag(e, true));
+let sideQueued = false;
+function queueSide() { if (sideQueued) return; sideQueued = true; requestAnimationFrame(() => { sideQueued = false; renderReads(); }); }
+
+/* ---------- controls ---------- */
+$('#btnDefToggle').addEventListener('click', () => {
+  state.defShow = !state.defShow;
+  if (state.sel && state.sel.kind === 'def') state.sel = null;
+  stop(); setTime(0, true); renderDesign(); stop(); saveWork();
+});
+$('#playName').addEventListener('input', e => { state.play.name = e.target.value.slice(0, 60); saveWork(); });
+$('#btnResetDef').addEventListener('click', () => { delete state.defEdits[defKey(state.defId)]; state.sel = null; changedDefense(); });
+$('#selLevel').addEventListener('change', e => { state.level = e.target.value; changedPlay(); });
+$('#selWidth').addEventListener('change', e => {
+  const from = state.fieldW, to = +e.target.value;
+  if (!WIDTHS.includes(to) || to === from) return;
+  state.fieldW = to; rewiden(state.play, from, to); scaleDefEdits(to / from);
+  changedPlay(); saveDefsCloud();
+});
+/* Switches between open field and a goal line situation. Preset routes are refitted, hand-drawn ones are trimmed. */
+function setGoal(g) {
+  const pl = state.play, old = goalOf(pl);
+  if (!GOALS.includes(g) || g === old) return;
+  for (const p of pl.players) for (const hd of [p, ...ovsOf(pl, p.id)]) {
+    const m = hd === p ? p : { ...p, ...hd }, ps = presetSide(m, old);
+    hd.route = ps ? routePts(m, hd.rn, ps, g) : hd.route.map(q => clampPt(q, g));
+  }
+  for (const b of ballsOf(pl)) b.y = clampPt(b, g).y;
+  pl.goal = g; state.sel = null; changedPlay();
+  note(g ? `Ball on the ${g}. The end zone is 10 yards deep, and preset routes were shortened to fit.` : 'Back to the open field.');
+}
+$('#selGoal').addEventListener('change', e => setGoal(+e.target.value));
+$('#chkCenter').addEventListener('change', e => { state.cElig = e.target.checked; changedPlay(); });
+$('#btnBall').addEventListener('click', toggleBall);
+$('#btnMirror').addEventListener('click', () => {   // flips every version of the play
+  for (const p of state.play.players) for (const hd of [p, ...ovsOf(state.play, p.id)]) { if (hd.x !== undefined) hd.x = -hd.x || 0; hd.route = hd.route.map(q => ({ x: -q.x || 0, y: q.y })); if (hd.mo) hd.mo.x = -hd.mo.x || 0; }
+  for (const b of ballsOf(state.play)) b.x = -b.x || 0;
+  changedPlay();
+});
+$('#btnClearRoutes').addEventListener('click', () => {   // clears the version on the board only
+  const d = varActive(), keep = DEFENSES.filter(x => x.id !== d && hasVar(state.play, x.id)).map(x => x.name);
+  for (const b of state.play.players) { const p = hp(b); p.route = []; p.rn = 'Stay'; p.delay = 0; }
+  changedPlay();
+  note(d ? `Routes cleared against ${DEF_BY_ID[d].name} only.` : keep.length ? `Routes cleared in the base play. Your variation${keep.length > 1 ? 's' : ''} vs ${keep.join(', ')} still ${keep.length > 1 ? 'have their' : 'has its'} own routes.` : 'Routes cleared.');
+});
+$('#btnNew').addEventListener('click', () => { const pl = blankPlay(); pl.goal = curGoal(); loadPlay(pl); note('Blank play ready. Tap a player to draw a route.'); });
+function loadPlay(pl) {
+  rewiden(pl, pl.fieldW || state.fieldW, state.fieldW);
+  pl.vars = pl.vars || {};
+  stop(); state.play = pl; state.sel = null; state.varD = hasVar(pl, state.defId) ? state.defId : null; $('#playName').value = pl.name; renderTags(); invalidate(); state.t = 0;
+  if (state.tab === 'live' || state.tab === 'book') setTab('design'); else if (state.tab === 'design') renderDesign(); else renderCompare();
+  setTime(0); saveWork();
+}
+
+/* ---------- saving ---------- */
+let db = null, cloudState = 'pending', cloudPlays = [], defTouched = false, noteTimer = 0;
+const LS_WORK = 'ffpl.work', LS_PLAYS = 'ffpl.plays';
+const lsGet = k => { try { return JSON.parse(localStorage.getItem(k)); } catch (_) { return null; } };
+const lsSet = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch (_) { return false; } };
+const workState = () => ({ v: 2, dv: 2, play: state.play, fieldW: state.fieldW, level: state.level, defId: state.defId, compare: state.compare, defEdits: state.defEdits, tab: state.tab, varD: state.varD, cElig: state.cElig, defShow: state.defShow });
+let workTimer = 0;
+function saveWork() { commit(); clearTimeout(workTimer); workTimer = setTimeout(() => lsSet(LS_WORK, workState()), 300); }
+/* Undo: every saved change to the play or the defense leaves the earlier version on a stack. Typing the name does not. */
+const hist = [];
+let lastSnap = null;
+const snapNow = () => { const pl = state.play; return { key: JSON.stringify([pl.id, pl.players, goalOf(pl), state.fieldW, state.defEdits, pl.vars || {}, pl.first || '', pl.vfirst || {}, pl.ball || null, pl.vball || {}]), play: clone(pl), defEdits: clone(state.defEdits), fieldW: state.fieldW }; };
+function histSync() { lastSnap = snapNow(); }
+function commit() {
+  if (!state.play) return;
+  const now = snapNow();
+  if (lastSnap && now.key !== lastSnap.key) { hist.push(lastSnap); if (hist.length > 80) hist.shift(); }
+  lastSnap = now;
+  $('#btnUndo').disabled = !hist.length;
+}
+function undo() {
+  commit();                                   // pick up a change that has not been saved yet
+  const prev = hist.pop(); if (!prev) return;
+  stop();
+  const defsChanged = JSON.stringify(prev.defEdits) !== JSON.stringify(state.defEdits);
+  const keepTags = state.play.id === prev.play.id ? state.play.tags : null, keepNotes = keepTags ? state.play.dnotes : null;
+  state.play = clone(prev.play); state.defEdits = clone(prev.defEdits); state.fieldW = prev.fieldW; state.sel = null;
+  if (keepTags) { state.play.tags = keepTags; state.play.dnotes = keepNotes || {}; }
+  if (state.varD && !hasVar(state.play, state.varD) && hasVar(state.play, state.defId)) state.varD = state.defId;
+  lastSnap = prev;
+  $('#playName').value = state.play.name; renderTags();
+  invalidate(); state.t = 0; renderSetup();
+  if (state.tab === 'design') renderDesign(); else renderCompare();
+  setTime(0); saveWork(); if (defsChanged) saveDefsCloud();
+  note(hist.length ? 'Undone.' : 'Undone. That is as far back as it goes.');
+}
+$('#btnUndo').addEventListener('click', undo);
+addEventListener('keydown', e => { if ((e.ctrlKey || e.metaKey) && !e.shiftKey && e.key.toLowerCase() === 'z' && !/INPUT|TEXTAREA/.test(document.activeElement.tagName)) { e.preventDefault(); undo(); } });
+/* The six tag choices as on/off chips. A tag from before the choices were fixed stays on the play until it is switched off.
+   get() returns the tags, set(list) stores them. */
+function tagEditor(get, set) {
+  const box = h('div', { class: 'tags', role: 'group', 'aria-label': 'Tags' });
+  const same = (a, b) => a.toLowerCase() === b.toLowerCase();
+  const draw = focus => {
+    box.textContent = '';
+    const tags = get();
+    [...TAG_OPTS, ...tags.filter(t => !TAG_OPTS.some(o => same(o, t)))].forEach(t => {
+      const on = tags.some(x => same(x, t));
+      const b = h('button', { type: 'button', class: 'chip tagc', 'aria-pressed': String(on), onclick: () => { set(on ? get().filter(x => !same(x, t)) : cleanTags([...get(), t])); draw(t); } }, t);
+      box.append(b);
+      if (focus === t) b.focus();
+    });
+  };
+  draw(null);
+  return box;
+}
+function renderNotes() {
+  const id = state.defId, name = DEF_BY_ID[id].name, v = (state.play.dnotes || {})[id] || '';
+  if ($('#playNotes').value !== v) $('#playNotes').value = v;
+  $('#notesDef').textContent = name;
+  const others = DEFENSES.filter(d => d.id !== id && noteFor(state.play, d.id)).map(d => d.name);
+  $('#notesHint').textContent = (v.trim()
+    ? `Prints under the ${name} diagram only.`
+    : `No note against ${name} yet, so the sheet prints the automatic one.`)
+    + (others.length ? ` Other notes written: ${others.join(', ')}.` : '') + ' Pick another defense above to write its note.';
+}
+function renderTags() {
+  renderNotes();
+  $('#playTags').replaceChildren(tagEditor(() => state.play.tags || [], v => { state.play.tags = v; saveWork(); }));
+}
+function note(msg) { const n = $('#saveNote'); n.textContent = msg; clearTimeout(noteTimer); noteTimer = setTimeout(() => { n.textContent = ''; }, 6000); }
+const localPlays = () => (lsGet(LS_PLAYS) || []).map(cleanPlay).filter(Boolean);
+function saveLocal(p) { const all = localPlays().filter(q => q.id !== p.id); all.push(p); return lsSet(LS_PLAYS, all); }
+const chains = {};
+function chain(key, fn) { const p = (chains[key] || Promise.resolve()).catch(() => {}).then(fn); chains[key] = p; return p; }
+const docBody = (p, fw = state.fieldW, updated = Date.now()) => ({ name: p.name, tags: cleanTags(p.tags), dnotes: cleanDNotes(p.dnotes), players: clone(p.players), vars: clone(p.vars || {}), first: p.first || null, vfirst: clone(p.vfirst || {}), ball: p.ball || null, vball: clone(p.vball || {}), fieldW: fw, goal: goalOf(p), updated });
+async function savePlay() {
+  const p = clone(state.play); p.updated = Date.now(); p.fieldW = state.fieldW;
+  const vs = DEFENSES.filter(d => hasVar(p, d.id)).map(d => `vs ${d.name} (${varSummary(p, d.id)})`), tail = vs.length ? ` Variation${vs.length > 1 ? 's' : ''}: ${vs.join('; ')}.` : '';
+  if (!p.name.trim()) { p.name = state.play.name = 'Untitled play'; $('#playName').value = p.name; }
+  if (db && cloudState !== 'local') {
+    try { await chain('plays/' + p.id, () => db.doc('plays/' + p.id).set(docBody(p))); note('Saved to your playbook.' + tail); return; }
+    catch (e) { /* fall through to this device */ }
+  }
+  note(saveLocal(p) ? 'Saved on this device. It will not show up on your other devices.' + tail : 'Could not save. This browser is blocking storage.');
+  renderBook();
+}
+$('#btnSave').addEventListener('click', savePlay);
+$('#playNotes').addEventListener('input', e => {
+  const v = cleanNotes(e.target.value), dn = state.play.dnotes = state.play.dnotes || {};
+  if (v) dn[state.defId] = v; else delete dn[state.defId];
+  renderNotes(); saveWork();
+});
+$('#btnAutoNote').addEventListener('click', () => {
+  (state.play.dnotes = state.play.dnotes || {})[state.defId] = cleanNotes(huddleFor(state.play, state.defId, topTwo(state.play, state.defId)));
+  renderNotes(); saveWork(); $('#playNotes').focus();
+});
+let defsTimer = 0;
+function saveDefsCloud() {
+  if (!db) return;
+  clearTimeout(defsTimer);
+  defsTimer = setTimeout(() => chain('settings/defenses', () => db.doc('settings/defenses').set({ edits: clone(state.defEdits), fieldW: state.fieldW, updated: Date.now() })).catch(() => {}), 1200);
+}
+function allSaved() {
+  const map = new Map();
+  for (const p of localPlays()) map.set(p.id, { ...p, where: 'device' });
+  for (const p of cloudPlays) map.set(p.id, { ...p, where: 'cloud' });
+  return [...map.values()].sort((a, b) => (b.updated || 0) - (a.updated || 0));
+}
+/* Renames a saved play or changes its tags without opening it. */
+async function saveMeta(p, name, tags) {
+  const q = { ...cleanPlay(p), name: (name.trim() || 'Untitled play').slice(0, 60), tags: cleanTags(tags), updated: p.updated || Date.now() };
+  if (state.play.id === p.id) { state.play.name = q.name; state.play.tags = q.tags.slice(); $('#playName').value = q.name; renderTags(); saveWork(); }
+  bookEdit = null;
+  if (p.where === 'cloud' && db) {
+    try { await chain('plays/' + p.id, () => db.doc('plays/' + p.id).set(docBody(q, q.fieldW, q.updated))); }
+    catch (e) { note('Could not save that change. Try again.'); }
+  } else saveLocal(q);
+  renderBook();
+}
+let bookEdit = null, bookTag = null;
+async function removePlay(p) {
+  lsSet(LS_PLAYS, localPlays().filter(q => q.id !== p.id));
+  if (p.where === 'cloud' && db) { try { await chain('plays/' + p.id, () => db.doc('plays/' + p.id).delete()); } catch (e) { note('Could not delete that play. Try again.'); } }
+  renderBook();
+}
+/* A small picture of a play for the playbook list. */
+function thumb(play, o = {}) {
+  const fw = play.fieldW || state.fieldW, hw = fw / 2, g = goalOf(play), big = !!o.big, top = g ? g + EZ : 22, bot = big ? -8.5 : -7, k = 4, W = fw * k, H = (top - bot) * k, tr = o.call ? 5.4 : big ? 9.5 : 7;
+  const call = !!o.call, rw = call ? 0.8 : big ? 1.6 : 3.2, ah = call ? 0.55 : big ? 0.75 : 1, ow = call ? 0.35 : big ? 0.6 : 1;   // route width, arrowhead scale, outline width: thin on the Call plays diagrams so the routes read cleanly
+  const X = x => ((x + hw) * k).toFixed(1), Y = y => ((top - clamp(y, bot, top)) * k).toFixed(1);
+  let s = `<rect width="${W}" height="${H}" rx="8" fill="#1C3B30"/>`;
+  if (g) s += `<rect width="${W}" height="${EZ * k}" fill="#F2C230" fill-opacity=".2"/><line x1="0" x2="${W}" y1="${Y(g)}" y2="${Y(g)}" stroke="#F3F1E7" stroke-width="${big ? 1 : 2}"/>`;
+  if (big) for (let v = 5; v < (g || top); v += 5) s += `<line x1="0" x2="${W}" y1="${Y(v)}" y2="${Y(v)}" stroke="#F3F1E7" stroke-opacity=".12" stroke-width=".6"/>`;
+  s += `<line x1="0" x2="${W}" y1="${Y(0)}" y2="${Y(0)}" stroke="#F2C230" stroke-opacity=".8" stroke-width="${big ? 0.8 : 1.5}"/>`;
+  // the defense is only a faint reminder of where they line up: the offense is the picture
+  for (const d of (o.defs || [])) s += `<g class="tdef" opacity=".24" transform="translate(${X(d.x)},${Y(d.y)})"><rect x="-7.5" y="-7.5" width="15" height="15" rx="3" fill="none" stroke="#F3F1E7" stroke-width=".7"/><text text-anchor="middle" dominant-baseline="central" font-size="${defLabel(d).length > 1 ? 7 : 8.5}" font-weight="600" fill="#F3F1E7">${defLabel(d)}</text></g>`;
+  for (const p of play.players) {
+    if (p.mo) s += `<path d="M${zigPts(+X(p.mo.x), +Y(p.mo.y), +X(p.x), +Y(p.y), call ? 1.5 : 2, call ? 4.5 : 5.5).map(q => q[0].toFixed(1) + ',' + q[1].toFixed(1)).join(' L')}" fill="none" stroke="var(--p-${p.id})" stroke-width="${call ? 0.7 : big ? 1.2 : 2}" stroke-linejoin="round" stroke-linecap="round"/>`;
+    if (!p.route.length) continue;
+    const pts = [p, ...p.route], e = pts[pts.length - 1], a = pts[pts.length - 2];
+    s += `<polyline points="${pts.map(q => X(q.x) + ',' + Y(q.y)).join(' ')}" fill="none" stroke="var(--p-${p.id})" stroke-width="${rw}" stroke-linecap="round" stroke-linejoin="round"/>`;
+    s += `<path d="M0,0 L-10,-5.5 L-10,5.5 Z" fill="var(--p-${p.id})" transform="translate(${X(e.x)},${Y(e.y)}) rotate(${(Math.atan2(Y(e.y) - Y(a.y), X(e.x) - X(a.x)) * 180 / Math.PI).toFixed(1)}) scale(${ah})"/>`;
+  }
+  for (const p of play.players) {
+    if (p.mo) s += `<circle cx="${X(p.x)}" cy="${Y(p.y)}" r="${call ? 3.6 : 6.5}" fill="#1C3B30" stroke="var(--p-${p.id})" stroke-width="${call ? 0.7 : big ? 1.2 : 2}" stroke-dasharray="${call ? '2 2' : '3 3'}"/>`;
+    const at = p.mo || p;
+    s += play.first === p.id ? `<path d="${call ? starPath(9, 4.9) : big ? starPath(15.5, 8.4) : starPath(12.5, 6.5)}" transform="translate(${X(at.x)},${Y(at.y)})" fill="var(--p-${p.id})" stroke="#12221B" stroke-width="${ow}" stroke-linejoin="round"/>`
+      : p.fake ? `<circle cx="${X(at.x)}" cy="${Y(at.y)}" r="${tr}" fill="#1C3B30" stroke="var(--p-${p.id})" stroke-width="${call ? 1 : big ? 1.5 : 1.7}" stroke-dasharray=".1 ${call ? 2.3 : 3.1}" stroke-linecap="round"/>`
+      : `<circle cx="${X(at.x)}" cy="${Y(at.y)}" r="${tr}" fill="var(--p-${p.id})" stroke="#12221B" stroke-width="${ow}"/>`;
+    if (big) s += `<text x="${X(at.x)}" y="${(+Y(at.y) + (play.first === p.id ? (call ? 0.6 : 1) : 0)).toFixed(1)}" text-anchor="middle" dominant-baseline="central" font-size="${call ? 6.6 : 11}" font-weight="700" fill="${p.fake ? `var(--p-${p.id})` : '#12221B'}">${p.id === 'QB' ? 'Q' : p.id}</text>`;
+  }
+  if (play.ball) s += ballMark(X(play.ball.x), Y(play.ball.y), call ? 0.5 : big ? 0.62 : 0.55, big);
+  const box = h('span', { class: 'thumb' });
+  box.innerHTML = `<svg viewBox="0 0 ${W} ${H}" role="img">${s}</svg>`;
+  box.firstChild.setAttribute('aria-label', 'Diagram of ' + play.name);
+  return box;
+}
+const LS_HIDE = 'ffpl.hide';
+const hiddenStarters = () => { const a = lsGet(LS_HIDE); return Array.isArray(a) ? a : []; };
+/* Opens a play in the designer, set up to change it against one defense. */
+function startVariation(pl, d) {
+  loadPlay(pl); pickDef(d); state.varD = d;
+  setTab('design');
+  note(`Variation against ${DEF_BY_ID[d].name}. Change a route or two, then press Save. The rest of the play stays the same.`);
+}
+function renderBook() {
+  const mine = $('#bookMine'); mine.textContent = '';
+  const saved = allSaved();
+  $('#bookNote').textContent = cloudState === 'ready' ? (window.playSync ? 'Saved plays are kept on this device, so they work with no service, and on your server, so they follow you to every device you connect.' : 'Saved plays follow you to any device where you open this page.')
+    : cloudState === 'pending' || cloudState === 'loading' ? 'Looking for your saved plays.'
+    : cloudState === 'slow' ? 'Your playbook is slow to answer. Plays saved on this device are listed.'
+    : 'Plays are saved on this device.';
+  if (!saved.length) mine.append(h('li', null, h('p', { class: 'empty', text: 'Nothing saved yet. Name your play and press Save.' })));
+  // filter by tag
+  const counts = new Map();
+  for (const p of saved) for (const t of p.tags || []) { const k = t.toLowerCase(); counts.set(k, { t: (counts.get(k) || { t }).t, n: (counts.get(k) || { n: 0 }).n + 1 }); }
+  if (bookTag && !counts.has(bookTag)) bookTag = null;
+  const tagBar = $('#bookTags'); tagBar.textContent = ''; tagBar.hidden = !counts.size;
+  if (counts.size) {
+    tagBar.append(h('span', { class: 'lab', text: 'Show' }), h('button', { class: 'chip', 'aria-pressed': String(!bookTag), onclick: () => { bookTag = null; renderBook(); } }, 'All'));
+    [...counts.entries()].sort((a, b) => a[1].t.localeCompare(b[1].t)).forEach(([k, v]) => tagBar.append(h('button', { class: 'chip', 'aria-pressed': String(bookTag === k), onclick: () => { bookTag = bookTag === k ? null : k; renderBook(); } }, `${v.t} (${v.n})`)));
+  }
+  const varButton = (li, make) => h('button', { class: 'btn small', onclick: () => {
+    const old = li.querySelector('.pick'); if (old) { old.remove(); return; }
+    const row = h('div', { class: 'pick row' }, h('span', { class: 'lab', text: 'Against' }));
+    DEFENSES.forEach(d => row.append(h('button', { class: 'chip', onclick: () => startVariation(make(), d.id) }, d.name)));
+    li.append(row);
+  } }, 'Create variation');
+  saved.filter(p => !bookTag || (p.tags || []).some(t => t.toLowerCase() === bookTag) || (bookEdit && bookEdit.id === p.id)).forEach(p => {
+    const li = h('li'), vs = DEFENSES.filter(d => hasVar(p, d.id)).map(d => d.name);
+    if (bookEdit && bookEdit.id === p.id) {
+      const nm = h('input', { class: 'nm', type: 'text', maxlength: '60', value: bookEdit.name, 'aria-label': 'Play name', autocomplete: 'off', oninput: e => { bookEdit.name = e.target.value; },
+        onkeydown: e => { if (e.key === 'Enter') { e.preventDefault(); saveMeta(p, bookEdit.name, bookEdit.tags); } } });
+      li.append(thumb(p), h('div', { class: 'edit' }, nm, tagEditor(() => bookEdit.tags, v => { bookEdit.tags = v; })),
+        h('button', { class: 'btn small primary', onclick: () => saveMeta(p, bookEdit.name, bookEdit.tags) }, 'Save'),
+        h('button', { class: 'btn small', onclick: () => { bookEdit = null; renderBook(); } }, 'Cancel'));
+      mine.append(li);
+      return;
+    }
+    const del = h('button', { class: 'btn small', onclick: () => { if (del.dataset.sure) removePlay(p); else { del.dataset.sure = '1'; del.textContent = 'Really delete?'; setTimeout(() => { delete del.dataset.sure; del.textContent = 'Delete'; }, 3000); } } }, 'Delete');
+    li.append(thumb(p),
+      h('span', { class: 'pn' }, p.name, h('small', { text: [p.updated ? new Date(p.updated).toLocaleDateString() : '', goalOf(p) ? 'ball on the ' + goalOf(p) : '', vs.length ? `variation${vs.length > 1 ? 's' : ''} vs ${vs.join(', ')}` : '', p.where === 'device' && cloudState === 'ready' ? 'this device only' : ''].filter(Boolean).join(' · ') }),
+        (p.tags || []).length ? h('div', { class: 'tags' }, ...p.tags.map(t => h('span', { class: 'tag', text: t }))) : null),
+      h('button', { class: 'btn small primary', onclick: () => { loadPlay(cleanPlay(p)); } }, 'Open'),
+      h('button', { class: 'btn small', onclick: () => { const c = cleanPlay(p); c.id = newId(); c.name = (c.name + ' copy').slice(0, 60); loadPlay(c); note('Opened a copy. Press Save to keep it.'); } }, 'Copy'),
+      h('button', { class: 'btn small', onclick: () => { bookEdit = { id: p.id, name: p.name, tags: (p.tags || []).slice() }; renderBook(); const f = $('#bookMine input.nm'); if (f) { f.focus(); f.select(); } } }, 'Edit'),
+      varButton(li, () => cleanPlay(p)),
+      h('button', { class: 'btn small', onclick: () => addToSeq(p) }, 'Add to sequence'), del);
+    mine.append(li);
+  });
+  const smp = $('#bookSamples'); smp.textContent = '';
+  const hide = hiddenStarters(), shown = SAMPLES.filter(x => !hide.includes(x.name));
+  shown.forEach(x => {
+    const li = h('li'), pl = samplePlay(x);
+    li.append(thumb(pl), h('span', { class: 'pn', text: x.name }),
+      h('button', { class: 'btn small', onclick: () => { loadPlay(samplePlay(x)); } }, 'Open'),
+      varButton(li, () => samplePlay(x)),
+      h('button', { class: 'btn small', onclick: () => { lsSet(LS_HIDE, [...hide, x.name]); renderBook(); } }, 'Delete'));
+    smp.append(li);
+  });
+  if (hide.length) smp.append(h('li', null, h('span', { class: 'pn', text: shown.length ? `${hide.length} starter play${hide.length > 1 ? 's' : ''} deleted.` : 'You deleted the starter plays.' }),
+    h('button', { class: 'btn small', onclick: () => { lsSet(LS_HIDE, []); renderBook(); } }, 'Bring them back')));
+  renderSeq();
+}
+
+async function initCloud() {
+  let d = null;
+  try { d = window.playSync ? window.playSync.db : await (window.claude && window.claude.use ? window.claude.use('db') : null); } catch (_) {}
+  if (!d) { cloudState = 'local'; renderBook(); return; }
+  db = d; cloudState = 'loading';
+  const slow = setTimeout(() => { if (cloudState === 'loading') { cloudState = 'slow'; renderBook(); } }, 10000);
+  db.collection('plays').onSnapshot(snap => {
+    cloudPlays = snap.docs.map(s => { const raw = s.data() || {}, p = cleanPlay({ ...raw, id: s.id }); return p; }).filter(Boolean);
+    if (!snap.metadata.fromCache) {
+      clearTimeout(slow);
+      if (cloudState !== 'ready') { cloudState = 'ready'; moveLocalToCloud(); }
+    }
+    renderBook();
+  }, () => { clearTimeout(slow); cloudState = 'local'; db = null; renderBook(); });
+  const again = () => { renderSeq(); if (state.tab === 'live') renderLive(); };
+  seqStore.watch(again); callStore.watch(again);
+  try {
+    /* Your saved defense line-ups. On your own server they can arrive later, with the first sync, so listen for them too. */
+    const s = await db.doc('settings/defenses').get();
+    takeDefDoc(s.exists && !s.metadata.fromCache ? s.data() : null);
+    if (window.playSync) db.collection('settings').onSnapshot(snap => { const d = snap.docs.find(x => x.id === 'defenses'); if (d) takeDefDoc(d.data()); }, () => {});
+  } catch (_) {}
+}
+let defDocSeen = 0;
+function takeDefDoc(data) {
+  try {
+    if (data && data.edits && typeof data.edits === 'object' && !defTouched && (+data.updated || 1) !== defDocSeen) {
+      defDocSeen = +data.updated || 1;
+      const ok = {};
+      const kx = state.fieldW / (WIDTHS.includes(data.fieldW) ? data.fieldW : 30);
+      for (const k in data.edits) if (defKeyOk(k) && Array.isArray(data.edits[k]) && data.edits[k].length === 6) ok[k] = data.edits[k].map(e => ({ x: clampX((+e.x || 0) * kx, 0.5), y: clamp(+e.y || 5, 0.5, YMAX - 1), asg: ['under', 'mid', 'deep', 'man', 'rush'].includes(e.asg) ? e.asg : 'under', man: e.man === 'H' ? 'A' : RECS.includes(e.man) ? e.man : null, moved: !!e.moved }));
+      state.defEdits = ok; invalidate(); histSync();
+      if (state.tab === 'design') renderDesign(); else if (state.tab === 'compare') renderCompare(); else if (state.tab === 'live') renderLive();
+    }
+  } catch (_) {}
+}
+async function moveLocalToCloud() {
+  for (const p of localPlays()) {
+    if (cloudPlays.some(q => q.id === p.id)) continue;
+    try { await chain('plays/' + p.id, () => db.doc('plays/' + p.id).set(docBody(p, p.fieldW, p.updated || Date.now()))); lsSet(LS_PLAYS, localPlays().filter(q => q.id !== p.id)); }
+    catch (_) { return; }
+  }
+}
+
+/* ---------- sequences, calling plays live, grading them ---------- */
+const LS_SEQS = 'ffpl.seqs', LS_CALLS = 'ffpl.calls', LS_LIVE = 'ffpl.live';
+/* A small list kept in the playbook's database, or on this device when there is none. One document per item. */
+function makeStore(coll, lsKey, clean) {
+  const st = {
+    cloud: [],
+    local: () => (lsGet(lsKey) || []).map(clean).filter(Boolean),
+    all() { const m = new Map(); for (const x of st.local()) m.set(x.id, x); for (const x of st.cloud) m.set(x.id, x); return [...m.values()]; },
+    async put(x) {
+      if (db && cloudState !== 'local') {
+        const before = st.cloud, { id, ...body } = x;
+        st.cloud = [...st.cloud.filter(q => q.id !== id), x];
+        try { await chain(coll + '/' + id, () => db.doc(coll + '/' + id).set(body)); return true; }
+        catch (_) { st.cloud = before; }
+      }
+      return lsSet(lsKey, [...st.local().filter(q => q.id !== x.id), x]);
+    },
+    async del(id) {
+      lsSet(lsKey, st.local().filter(q => q.id !== id));
+      if (db && st.cloud.some(q => q.id === id)) {
+        st.cloud = st.cloud.filter(q => q.id !== id);
+        try { await chain(coll + '/' + id, () => db.doc(coll + '/' + id).delete()); } catch (_) {}
+      }
+    },
+    watch(onChange) {
+      db.collection(coll).onSnapshot(snap => {
+        st.cloud = snap.docs.map(d => clean({ ...(d.data() || {}), id: d.id })).filter(Boolean);
+        if (!snap.metadata.fromCache) st.sync();
+        onChange();
+      }, () => {});
+    },
+    /* what was saved on this device before the playbook answered moves into it */
+    async sync() {
+      for (const x of st.local()) {
+        if (st.cloud.some(q => q.id === x.id)) { lsSet(lsKey, st.local().filter(q => q.id !== x.id)); continue; }
+        const { id, ...body } = x;
+        try { await chain(coll + '/' + id, () => db.doc(coll + '/' + id).set(body)); lsSet(lsKey, st.local().filter(q => q.id !== id)); } catch (_) { return; }
+      }
+    },
+  };
+  return st;
+}
+const idOk = v => typeof v === 'string' && /^[\w.~:@+-]{1,60}$/.test(v);
+const cleanSeq = o => (o && typeof o === 'object' && idOk(o.id) ? { id: o.id, name: String(o.name || 'Sequence').slice(0, 40), plays: (Array.isArray(o.plays) ? o.plays : []).filter(idOk).slice(0, 80), updated: +o.updated || 0 } : null);
+const GRADES = [['bad', 'Bad', 'Negative or no gain'], ['okay', 'Okay', 'Minor gain'], ['great', 'Great', 'Accomplished the task'], ['td', 'Touchdown!', 'Scored'], ['na', 'N/A', 'Dropped pass and the like']];
+const GRADE_PTS = { bad: 0, okay: 1, great: 2, td: 3 };   // how a call counts toward the best plays of the day; N/A does not count
+const GRADE_WORD = Object.fromEntries(GRADES.map(g => [g[0], g[1]]));
+const cleanCall = o => (o && typeof o === 'object' && idOk(o.id) ? { id: o.id, t: +o.t || 0, playId: idOk(o.playId) ? o.playId : '', name: String(o.name || 'Play').slice(0, 60), def: DEF_BY_ID[o.def] ? o.def : '', grade: GRADE_WORD[o.grade] ? o.grade : 'na', tags: cleanTags(o.tags), rec: RECS.includes(o.rec) ? o.rec : '' } : null);
+const seqStore = makeStore('sequences', LS_SEQS, cleanSeq), callStore = makeStore('calls', LS_CALLS, cleanCall);
+const ui = Object.assign({ seq: null, def: null, tags: [], src: 'all', mode: 'call', logAll: false, best: false }, (() => { const o = lsGet(LS_LIVE); return o && typeof o === 'object' ? { seq: idOk(o.seq) ? o.seq : null, def: DEF_BY_ID[o.def] ? o.def : null, tags: cleanTags(o.tags), src: idOk(o.src) ? o.src : 'all', logAll: o.logAll === true, best: o.best === true } : {}; })());
+const saveUi = () => lsSet(LS_LIVE, { seq: ui.seq, def: ui.def, tags: ui.tags, src: ui.src, logAll: ui.logAll, best: ui.best });
+const seqsByName = () => seqStore.all().sort((a, b) => a.name.localeCompare(b.name) || a.id.localeCompare(b.id));
+
+/* The sequence builder in the playbook: plays in the order you mean to call them. */
+let seqMsg = '';
+function renderSeq(focus) {
+  const box = $('#seqBox'); if (!box) return;
+  const seqs = seqsByName(), cur = seqs.find(q => q.id === ui.seq) || seqs[0] || null, byId = new Map(allSaved().map(p => [p.id, p]));
+  ui.seq = cur ? cur.id : null;
+  box.textContent = '';
+  const make = async () => { const q = { id: newId(), name: 'Sequence ' + (seqs.length + 1), plays: [], updated: Date.now() }; ui.seq = q.id; saveUi(); seqMsg = ''; await seqStore.put(q); renderSeq('#seqName'); };
+  box.append(h('header', null, h('h3', { text: 'Sequence builder' }), h('button', { class: 'btn small', id: 'btnSeqNew', onclick: make }, 'New sequence')));
+  if (!cur) { box.append(h('p', { class: 'note', text: 'Line up plays in the order you want to call them. Press Add to sequence on any of your saved plays to start.' })); return; }
+  const save = async (patch, f) => { await seqStore.put({ ...cur, ...patch, updated: Date.now() }); renderSeq(f); if (state.tab === 'live') renderLive(); };
+  if (seqs.length > 1) box.append(h('div', { class: 'row' }, h('label', { class: 'lab', for: 'seqPick', text: 'Open' }),
+    h('select', { id: 'seqPick', onchange: e => { ui.seq = e.target.value; saveUi(); seqMsg = ''; renderSeq('#seqPick'); } }, ...seqs.map(q => { const op = h('option', { value: q.id }, `${q.name} (${q.plays.length})`); if (q.id === cur.id) op.selected = true; return op; }))));
+  box.append(h('div', { class: 'row' }, h('label', { class: 'lab', for: 'seqName', text: 'Name' }),
+    h('input', { type: 'text', id: 'seqName', maxlength: '40', value: cur.name, autocomplete: 'off', onchange: e => save({ name: e.target.value.trim().slice(0, 40) || 'Sequence' }, '#seqName') })));
+  if (!cur.plays.length) box.append(h('p', { class: 'note', text: 'Nothing in it yet. Press Add to sequence on a play. A play can go in more than once.' }));
+  const list = h('ol', { class: 'seqlist' });
+  const move = (i, j) => { const a = cur.plays.slice(); a.splice(j, 0, a.splice(i, 1)[0]); seqMsg = ''; save({ plays: a }, `[data-seq="${j < i ? 'up' : 'dn'}${j}"]`); };
+  cur.plays.forEach((id, i) => {
+    const p = byId.get(id), nm = p ? p.name : 'Deleted play';
+    list.append(h('li', null, h('span', { class: 'n num', text: String(i + 1) }), h('span', { class: 'nm' + (p ? '' : ' gone'), text: nm }),
+      h('button', { class: 'iconbtn', 'data-seq': 'up' + i, disabled: i === 0, 'aria-label': `Move ${nm} up`, title: 'Earlier', onclick: () => move(i, i - 1) }, '\u2191'),
+      h('button', { class: 'iconbtn', 'data-seq': 'dn' + i, disabled: i === cur.plays.length - 1, 'aria-label': `Move ${nm} down`, title: 'Later', onclick: () => move(i, i + 1) }, '\u2193'),
+      h('button', { class: 'iconbtn', 'aria-label': `Take ${nm} out of the sequence`, title: 'Take out', onclick: () => { seqMsg = ''; save({ plays: cur.plays.filter((_, k) => k !== i) }); } }, '\u00d7')));
+  });
+  box.append(list);
+  const del = h('button', { class: 'btn small', onclick: async () => { if (!del.dataset.sure) { del.dataset.sure = '1'; del.textContent = 'Really delete?'; setTimeout(() => { delete del.dataset.sure; del.textContent = 'Delete sequence'; }, 3000); return; } if (ui.src === cur.id) ui.src = 'all'; ui.seq = null; saveUi(); seqMsg = ''; await seqStore.del(cur.id); renderSeq(); if (state.tab === 'live') renderLive(); } }, 'Delete sequence');
+  box.append(h('div', { class: 'row' }, h('span', { class: 'note', role: 'status', text: seqMsg || (cur.plays.length ? 'Call plays shows this order when you choose this sequence there.' : '') }), del));
+  if (focus) { const f = box.querySelector(focus); if (f && !f.disabled) f.focus(); else if (f) { const g = box.querySelector(focus.replace(/"(up|dn)/, (m, w) => '"' + (w === 'up' ? 'dn' : 'up'))); if (g && !g.disabled) g.focus(); } }
+}
+async function addToSeq(p) {
+  let cur = seqsByName().find(q => q.id === ui.seq) || seqsByName()[0];
+  if (!cur) { cur = { id: newId(), name: 'Sequence 1', plays: [], updated: Date.now() }; ui.seq = cur.id; saveUi(); }
+  if (cur.plays.length >= 80) { seqMsg = 'A sequence holds 80 plays at most.'; renderSeq(); return; }
+  const plays = [...cur.plays, p.id];
+  seqMsg = `Added ${p.name} as number ${plays.length}.`;
+  await seqStore.put({ ...cur, plays, updated: Date.now() });
+  renderSeq();
+}
+
+/* How one saved play looks against one defense: its routes there, its first option, the throw to count on. */
+let outCache = new Map(), outVer = -1;
+function outlook(p, defId) {
+  if (outVer !== simVer) { outCache = new Map(); outVer = simVer; }
+  const key = [p.id, p.updated, defId, state.fieldW, state.level].join('|');
+  if (outCache.has(key)) return outCache.get(key);
+  const c = cleanPlay(p), play = rewiden(c, c.fieldW, state.fieldW), sim = simulate(play, defId);
+  const two = Object.values(sim.reads).map(r => r.best).filter(Boolean).sort((a, b) => b.p - a.p).slice(0, 2);
+  const w = (sim.first && sim.reads[sim.first] && sim.reads[sim.first].best) || sim.best || null;
+  const o = { play, sim, two, w, view: { ...play, fieldW: state.fieldW, players: sim.players, first: sim.first, ball: sim.ball } };
+  outCache.set(key, o); return o;
+}
+const dayOf = t => { const d = new Date(t); return d.getFullYear() * 10000 + (d.getMonth() + 1) * 100 + d.getDate(); };
+const callsSorted = () => callStore.all().sort((a, b) => b.t - a.t);
+function tallyText(list) { return GRADES.map(g => [g, list.filter(c => c.grade === g[0]).length]).filter(x => x[1]).map(([g, n]) => `${n} ${g[1].toLowerCase()}`).join(', '); }
+let lastCall = null;
+function liveSay(msg, undoId) { $('#liveNote').textContent = msg; lastCall = undoId || null; $('#liveUndo').hidden = !lastCall; }
+function renderLive() {
+  const call = ui.mode !== 'log';
+  $('#liveMode').querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', String((b.dataset.m === 'log') !== call)));
+  $('#liveFilters').hidden = !call; $('#liveGrid').hidden = !call; $('#liveLog').hidden = call;
+  const calls = callsSorted(), today = dayOf(Date.now()), todays = calls.filter(c => dayOf(c.t) === today);
+  $('#liveMode').querySelector('[data-m="log"]').textContent = todays.length ? `Game log (${todays.length})` : 'Game log';
+  if (!call) { renderLog(calls, todays); return; }
+  const saved = allSaved(), seqs = seqsByName();
+  if (ui.src !== 'all' && !seqs.some(q => q.id === ui.src)) ui.src = 'all';
+  const defs = $('#liveDefs'); defs.textContent = '';
+  DEFENSES.forEach(d => defs.append(h('button', { class: 'chip', 'aria-pressed': String(ui.def === d.id), onclick: () => { ui.def = d.id; saveUi(); liveSay(''); renderLive(); } }, d.name)));
+  const tg = $('#liveTags'); tg.textContent = '';
+  const extra = [...new Map(saved.flatMap(p => p.tags || []).filter(t => !TAG_OPTS.includes(t)).map(t => [t.toLowerCase(), t])).values()];
+  ui.tags = ui.tags.filter(t => TAG_OPTS.includes(t) || extra.includes(t));
+  tg.append(h('button', { class: 'chip', 'aria-pressed': String(!ui.tags.length), onclick: () => { ui.tags = []; saveUi(); renderLive(); } }, 'All'));
+  [...TAG_OPTS, ...extra].forEach(t => tg.append(h('button', { class: 'chip', 'aria-pressed': String(ui.tags.includes(t)), onclick: () => { ui.tags = ui.tags.includes(t) ? ui.tags.filter(x => x !== t) : [...ui.tags, t]; saveUi(); renderLive(); } }, t)));
+  const qk = $('#liveQuick'); qk.textContent = '';
+  qk.append(h('button', { class: 'chip', id: 'chipBest', 'aria-pressed': String(!!ui.best), onclick: () => { ui.best = !ui.best; saveUi(); renderLive(); } }, 'Best plays today'));
+  $('#liveQuickNote').textContent = ui.best ? 'Plays graded today, best average first. Touchdown counts most, then Great, Okay, Bad. N/A is left out.' : '';
+  const src = $('#liveSrc'); src.textContent = '';
+  $('#liveSrcRow').hidden = !seqs.length || ui.best;
+  src.append(h('option', { value: 'all' }, 'All saved plays, best chance first'), ...seqs.map(q => h('option', { value: q.id }, `Sequence: ${q.name} (${q.plays.length})`)));
+  src.value = ui.src;
+  const grid = $('#liveGrid'); grid.textContent = '';
+  const say = t => grid.append(h('p', { class: 'empty', text: t }));
+  if (!saved.length) { say('Save a play in the designer first. Your saved plays show up here.'); return; }
+  if (!ui.def) { say('Choose the defense you are calling against.'); return; }
+  const seq = ui.best ? null : seqs.find(q => q.id === ui.src), byId = new Map(saved.map(p => [p.id, p]));
+  let items = seq ? seq.plays.map((id, i) => ({ p: byId.get(id), n: i + 1 })).filter(x => x.p) : saved.map(p => ({ p }));
+  if (ui.tags.length) items = items.filter(x => ui.tags.every(t => (x.p.tags || []).includes(t)));
+  if (!items.length) { say(ui.tags.length ? `No ${seq ? 'play in this sequence' : 'saved play'} is tagged ${ui.tags.join(' and ')}.` : 'This sequence is empty. Add plays to it on the Playbook tab.'); return; }
+  if (ui.best) {   // today's graded calls decide the order
+    const score = p => { const r = todays.filter(c => c.playId === p.id && GRADE_PTS[c.grade] !== undefined); return r.length ? { n: r.length, avg: r.reduce((a, c) => a + GRADE_PTS[c.grade], 0) / r.length } : null; };
+    items = items.map(x => ({ ...x, sc: score(x.p) })).filter(x => x.sc);
+    if (!items.length) { say(ui.tags.length ? `No play tagged ${ui.tags.join(' and ')} has been graded today.` : 'No play has been graded today yet. Grade a call and your best ones show up here.'); return; }
+    items.sort((a, b) => b.sc.avg - a.sc.avg || b.sc.n - a.sc.n);
+    items.forEach((x, i) => { x.n = i + 1; });
+  }
+  items.forEach(x => { x.o = outlook(x.p, ui.def); });
+  if (!seq && !ui.best) items.sort((a, b) => (b.o.w ? b.o.w.p : 0) - (a.o.w ? a.o.w.p : 0));
+  // in a sequence, each spot is done once it has been called today; the first one not yet called is next
+  const left = new Map();
+  todays.forEach(c => left.set(c.playId, (left.get(c.playId) || 0) + 1));
+  let nextSet = false;
+  items.forEach(x => {
+    const { p, o } = x, w = o.w, mine = todays.filter(c => c.playId === p.id);
+    let done = false;
+    if (seq) { const n = left.get(p.id) || 0; if (n > 0) { done = true; left.set(p.id, n - 1); } }
+    const isNext = seq && !done && !nextSet; if (isNext) nextSet = true;
+    const card = h('button', { class: 'lcard' + (isNext ? ' next' : '') + (done ? ' done' : ''), 'data-play': p.id, onclick: () => openCall(p) },
+      x.n ? h('span', { class: 'ord num', text: isNext ? `${x.n} · next` : String(x.n) }) : null,
+      thumb(o.view, { big: true }),
+      h('span', { class: 'ttl', text: p.name }),
+      h('span', { class: 'meta' },
+        w ? h('span', { class: 'pill ' + rate(w.p) }, `${o.sim.first === w.rid ? 'First option ' : ''}${w.rid} ${routeName(o.sim.players.find(q => q.id === w.rid)).toLowerCase()} `, h('b', { class: 'num', text: pct(w.p) })) : h('span', { class: 'pill shut' }, 'No open throw'),
+        ...(p.tags || []).map(t => h('span', { class: 'tag', text: t }))),
+      mine.length ? h('span', { class: 'rec', text: `Today: ${tallyText(mine)}` }) : null);
+    grid.append(card);
+  });
+}
+/* The called play, large, with the four grades under it. */
+function openCall(p) {
+  const o = outlook(p, ui.def), d = DEF_BY_ID[ui.def], body = $('#callBody'), dlg = $('#callDlg');
+  body.textContent = '';
+  const reads = o.two.map((w, j) => `${j + 1}. ${sayRead(w, o.play, ui.def)} ${pct(w.p)}`).join('   ');
+  body.append(h('header', null, h('div', null, h('h2', { id: 'callTitle', text: p.name }), h('span', { class: 'note', text: 'Called against ' + d.name })), h('button', { class: 'btn small', onclick: () => dlg.close() }, 'Not called')),
+    thumb(o.view, { big: true, call: true, defs: o.sim.rd }),
+    h('p', { class: 'cnote', text: noteFor(o.play, ui.def) || huddleFor(o.play, ui.def, o.two) }),
+    reads ? h('p', { class: 'note num', text: reads }) : null,
+    h('h3', null, 'Who caught it? ', h('span', { class: 'note', text: 'Optional' })));
+  let rec = '';
+  const who = h('div', { class: 'chips', role: 'group', 'aria-label': 'Who caught the ball' });
+  const drawWho = () => {
+    who.textContent = '';
+    RECS.forEach(id => { const dot = h('i'); dot.style.background = `var(--p-${id})`; who.append(h('button', { class: 'chip who', 'data-rec': id, 'aria-pressed': String(rec === id), onclick: () => { rec = rec === id ? '' : id; drawWho(); } }, dot, id)); });
+  };
+  drawWho();
+  body.append(who, h('h3', { text: 'How did it go?' }));
+  const row = h('div', { class: 'grades' });
+  [...GRADES].sort((a, b) => (b[0] === 'td') - (a[0] === 'td')).forEach(([id, word, what]) => row.append(h('button', { class: 'gbtn g-' + id, 'data-grade': id, onclick: async () => {
+    const c = { id: newId(), t: Date.now(), playId: p.id, name: p.name, def: ui.def, grade: id, tags: (p.tags || []).slice(), rec };
+    dlg.close();
+    await callStore.put(c);
+    liveSay(`Logged ${p.name} against ${d.name}: ${word}${rec ? ', caught by ' + rec : ''}.`, c.id);
+    renderLive();
+  } }, h('b', { text: word }), h('span', { text: what }))));
+  body.append(row);
+  if (dlg.showModal) dlg.showModal(); else dlg.setAttribute('open', '');
+}
+function renderLog(calls, todays) {
+  const box = $('#liveLog'); box.textContent = '';
+  const list = ui.logAll ? calls : todays;
+  const seg = h('div', { class: 'seg', role: 'group', 'aria-label': 'Which calls to show' },
+    h('button', { 'aria-pressed': String(!ui.logAll), onclick: () => { ui.logAll = false; saveUi(); renderLive(); } }, `Today (${todays.length})`),
+    h('button', { 'aria-pressed': String(ui.logAll), onclick: () => { ui.logAll = true; saveUi(); renderLive(); } }, `All games (${calls.length})`));
+  const head = h('div', { class: 'card' }, h('header', null, h('h3', { text: 'Game log' }), seg));
+  box.append(head);
+  if (window.playSync) { head.append(h('p', { class: 'note', id: 'logSync' })); renderSync(); }
+  if (!list.length) { head.append(h('p', { class: 'empty', text: ui.logAll ? 'No plays graded yet. Call a play, then grade it.' : 'No plays graded today. Call a play, then grade it.' })); return; }
+  const pills = h('div', { class: 'row' });
+  GRADES.forEach(([id, word]) => pills.append(h('span', { class: 'gpill g-' + id }, word + ' ', h('b', { class: 'num', text: String(list.filter(c => c.grade === id).length) }))));
+  head.append(pills);
+  const caught = RECS.map(id => [id, list.filter(c => c.rec === id).length]).filter(x => x[1]).sort((a, b) => b[1] - a[1]);
+  if (caught.length) head.append(h('p', { class: 'note num', id: 'logCaught', text: 'Catches: ' + caught.map(([id, n]) => `${id} ${n}`).join(' · ') }));
+  const per = new Map();
+  list.forEach(c => { const k = c.playId || c.name; const r = per.get(k) || Object.assign({ name: c.name, n: 0 }, Object.fromEntries(GRADES.map(g => [g[0], 0]))); r.n++; r[c.grade]++; per.set(k, r); });
+  const tb = h('table', { class: 'tally num' }, h('thead', null, h('tr', null, h('th', { text: 'Play' }), h('th', { text: 'Calls' }), ...GRADES.map(g => h('th', { text: g[1] })))));
+  const tbody = h('tbody');
+  [...per.values()].sort((a, b) => b.n - a.n || a.name.localeCompare(b.name)).forEach(r => tbody.append(h('tr', null, h('td', { text: r.name }), h('td', { text: String(r.n) }), ...GRADES.map(g => h('td', { text: r[g[0]] ? String(r[g[0]]) : '' })))));
+  tb.append(tbody);
+  head.append(h('div', { class: 'tablewrap' }, tb));
+  const ul = h('ul', { class: 'loglist' });
+  let day = 0;
+  list.forEach((c, i) => {
+    if (ui.logAll && dayOf(c.t) !== day) { day = dayOf(c.t); ul.append(h('li', { class: 'day', text: new Date(c.t).toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' }) })); }
+    const sel = h('select', { 'aria-label': 'Grade for ' + c.name, onchange: async e => { await callStore.put({ ...c, grade: e.target.value }); renderLive(); } }, ...GRADES.map(g => { const op = h('option', { value: g[0] }, g[1]); if (g[0] === c.grade) op.selected = true; return op; }));
+    const whoSel = h('select', { 'aria-label': 'Who caught it, ' + c.name, onchange: async e => { await callStore.put({ ...c, rec: e.target.value }); renderLive(); } }, h('option', { value: '' }, 'No catch marked'), ...RECS.map(id => { const op = h('option', { value: id }, 'Caught by ' + id); if (id === c.rec) op.selected = true; return op; }));
+    const del = h('button', { class: 'iconbtn', 'aria-label': 'Remove this call from the log', title: 'Remove', onclick: async () => { if (!del.dataset.sure) { del.dataset.sure = '1'; del.textContent = '?'; del.title = 'Tap again to remove'; setTimeout(() => { delete del.dataset.sure; del.textContent = '\u00d7'; }, 3000); return; } await callStore.del(c.id); renderLive(); } }, '\u00d7');
+    ul.append(h('li', { class: 'g-' + c.grade }, h('span', { class: 'what' }, h('b', { text: `${list.length - i}. ${c.name}` }),
+      h('small', { text: [new Date(c.t).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' }), c.def ? 'vs ' + DEF_BY_ID[c.def].name : '', ...(c.tags || [])].filter(Boolean).join(' · ') })), whoSel, sel, del));
+  });
+  const clear = h('button', { class: 'btn small', onclick: async () => { if (!clear.dataset.sure) { clear.dataset.sure = '1'; clear.textContent = `Really clear ${list.length} call${list.length > 1 ? 's' : ''}?`; setTimeout(() => { delete clear.dataset.sure; clear.textContent = ui.logAll ? 'Clear the whole log' : 'Clear today'; }, 3000); return; } for (const c of list) await callStore.del(c.id); liveSay(''); renderLive(); } }, ui.logAll ? 'Clear the whole log' : 'Clear today');
+  box.append(h('div', { class: 'card' }, h('header', null, h('h3', { text: 'Every call, newest first' }), clear), ul));
+}
+$('#liveMode').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; ui.mode = b.dataset.m; liveSay(''); renderLive(); });
+$('#liveSrc').addEventListener('change', e => { ui.src = e.target.value; saveUi(); renderLive(); });
+$('#liveUndo').addEventListener('click', async () => { if (!lastCall) return; const id = lastCall; await callStore.del(id); liveSay('Taken out of the log.'); renderLive(); });
+
+/* ---------- print: a PDF sheet ---------- */
+const PRINT_COL = { QB: '#D42A20', C: '#6E757C', X: '#DB6A0B', Y: '#7A4FD6', Z: '#1B8F42', A: '#1F6FD1' };
+const PRINT_VS = [['33z', '3-3'], ['42z', '4-2'], ['231z', '2-3-1'], ['51m', 'man']];
+/* Draws one field fitted inside the box B = {x, y, w, h} (points) and returns where it landed. */
+function pdfField(doc, play, defId, B, o = {}) {
+  const pw = state.fieldW, hw = pw / 2, G = goalOf(play), PB = -8, PT = G ? G + EZ + 1 : (o.top || 24), span = PT - PB, lim = G || PT;
+  const fw = Math.min(B.w, B.h * pw / span), fh = fw * span / pw, fx = B.x + (B.w - fw) / 2, top = B.y, u = clamp(fw / 250, 0.62, o.umax || 1);
+  const X = v => fx + (v + hw) / pw * fw, Y = v => top + (PT - clamp(v, PB, PT)) / span * fh;
+  const players = defId === 'none' ? play.players : effPlayers(play, defId), first = defId === 'none' ? play.first || null : firstOf(play, defId);
+  doc.setLineDashPattern([], 0);
+  if (G) {
+    doc.setFillColor('#ECECEC'); doc.rect(X(-hw), Y(G + EZ), fw, Y(G) - Y(G + EZ), 'F');
+    doc.setFont('helvetica', 'bold'); doc.setFontSize(9 * u); doc.setTextColor('#B4B4B4');
+    doc.text('END ZONE', X(0), Y(G + EZ / 2), { align: 'center', baseline: 'middle' });
+  }
+  doc.setDrawColor('#D2D2D2'); doc.setLineWidth(0.4);
+  for (let v = -5; v < lim; v += 5) if (v) doc.line(X(-hw), Y(v), X(hw), Y(v));
+  doc.setFont('helvetica', 'normal'); doc.setFontSize(6 * u); doc.setTextColor('#9A9A9A');
+  for (let v = 5; v < lim; v += 5) doc.text(String(v), fx + 3, Y(v) - 2);
+  doc.setDrawColor('#444444'); doc.setLineWidth(1.1); doc.line(X(-hw), Y(0), X(hw), Y(0));
+  if (G) {
+    doc.setDrawColor('#222222'); doc.setLineWidth(1.8); doc.line(X(-hw), Y(G), X(hw), Y(G));
+    doc.setDrawColor('#8A8A8A'); doc.setLineWidth(0.7); doc.line(X(-hw), Y(G + EZ), X(hw), Y(G + EZ));
+  }
+  doc.setDrawColor('#8A8A8A'); doc.setLineWidth(0.7); doc.rect(fx, top, fw, fh, 'S');
+  if (defId !== 'none') {
+    doc.setFont('helvetica', 'bold'); doc.setFontSize(5.5 * u);
+    for (const d of resolveDefense(getDefs(defId, G), players, G)) {
+      doc.setDrawColor('#6A6A6A'); doc.setFillColor('#F1F1F1'); doc.setLineWidth(0.8);
+      doc.rect(X(d.x) - 5.5 * u, Y(d.y) - 5.5 * u, 11 * u, 11 * u, 'FD');
+      doc.setTextColor('#444444'); doc.text(defLabel(d), X(d.x), Y(d.y), { align: 'center', baseline: 'middle' });
+    }
+  }
+  doc.setLineCap('round'); doc.setLineJoin('round');
+  for (const p of players) {
+    if (!p.mo) continue;
+    const z = zigPts(X(p.mo.x), Y(p.mo.y), X(p.x), Y(p.y), 2.2 * u, 6 * u);
+    doc.setDrawColor(PRINT_COL[p.id]); doc.setLineWidth(0.9 * u);
+    for (let i = 0; i < z.length - 1; i++) doc.line(z[i][0], z[i][1], z[i + 1][0], z[i + 1][1]);
+    doc.setFillColor('#FFFFFF'); doc.setLineDashPattern([1.5, 1.5], 0); doc.circle(X(p.x), Y(p.y), 5.5 * u, 'FD'); doc.setLineDashPattern([], 0);
+  }
+  for (const p of players) {
+    if (!p.route.length) continue;
+    const pts = [p, ...p.route], col = PRINT_COL[p.id];
+    doc.setDrawColor(col); doc.setFillColor(col); doc.setLineWidth(1.7 * u);
+    doc.setLineDashPattern(p.delay ? [4 * u, 3 * u] : [], 0);
+    for (let i = 0; i < pts.length - 1; i++) doc.line(X(pts[i].x), Y(pts[i].y), X(pts[i + 1].x), Y(pts[i + 1].y));
+    doc.setLineDashPattern([], 0);
+    const a = pts[pts.length - 2], e = pts[pts.length - 1], ex = X(e.x), ey = Y(e.y), ang = Math.atan2(ey - Y(a.y), ex - X(a.x));
+    const tip = (len, off) => [ex + Math.cos(ang + off) * len, ey + Math.sin(ang + off) * len];
+    const t0 = tip(5 * u, 0), t1 = tip(5 * u, 2.5), t2 = tip(5 * u, -2.5);
+    doc.triangle(t0[0], t0[1], t1[0], t1[1], t2[0], t2[1], 'F');
+  }
+  const ball = defId === 'none' ? play.ball || null : ballOf(play, defId);
+  if (ball) {   // the football: where the ball should be thrown
+    const fx0 = X(ball.x), fy0 = Y(ball.y);
+    doc.setLineDashPattern([], 0); doc.setDrawColor('#000000'); doc.setFillColor('#8A4B22'); doc.setLineWidth(0.6 * u); doc.ellipse(fx0, fy0, 7 * u, 4.3 * u, 'FD');
+    doc.setDrawColor('#FFFFFF'); doc.setLineWidth(0.7 * u); doc.line(fx0 - 3 * u, fy0, fx0 + 3 * u, fy0);
+    for (const dx of [-1.7, 0, 1.7]) doc.line(fx0 + dx * u, fy0 - 1.4 * u, fx0 + dx * u, fy0 + 1.4 * u);
+  }
+  doc.setFont('helvetica', 'bold'); doc.setFontSize(7.5 * u);
+  for (const p of players) {
+    doc.setDrawColor(PRINT_COL[p.id]); doc.setFillColor(PRINT_COL[p.id]); doc.setLineWidth(1 * u);
+    const at = p.mo || p;   // a man in motion is drawn where he lines up; the dashed circle is his spot at the snap
+    if (first === p.id) { const sp = starPts(11.5 * u, 6.3 * u); doc.lines(sp.slice(1).map((q, i) => [q[0] - sp[i][0], q[1] - sp[i][1]]), X(at.x) + sp[0][0], Y(at.y) + 0.6 * u + sp[0][1], [1, 1], 'FD', true); }
+    else if (p.fake) { doc.setFillColor('#FFFFFF'); doc.setLineWidth(1.5 * u); doc.setLineDashPattern([0.01, 2.7 * u], 0); doc.circle(X(at.x), Y(at.y), 7 * u, 'FD'); doc.setLineDashPattern([], 0); }   // faking the handoff: dotted, no fill
+    else doc.circle(X(at.x), Y(at.y), 7 * u, 'FD');
+    doc.setTextColor(p.fake ? PRINT_COL[p.id] : '#FFFFFF'); doc.text(p.id === 'QB' ? 'Q' : p.id, X(at.x), Y(at.y), { align: 'center', baseline: 'middle' });
+  }
+  // numbered throws: 1 is the first look, 2 the second
+  for (const m of (o.marks || [])) {
+    doc.setDrawColor('#111111'); doc.setLineWidth(0.7 * u); doc.setLineDashPattern([2, 2], 0);
+    doc.line(X(m.q.x), Y(m.q.y), X(m.c.x), Y(m.c.y)); doc.setLineDashPattern([], 0);
+    doc.setFillColor('#111111'); doc.circle(X(m.c.x), Y(m.c.y), 5.4 * u, 'F');
+    doc.setFont('helvetica', 'bold'); doc.setFontSize(7.5 * u); doc.setTextColor('#FFFFFF');
+    doc.text(String(m.n), X(m.c.x), Y(m.c.y), { align: 'center', baseline: 'middle' });
+  }
+  return { fx, top, fw, fh };
+}
+/* One play in a quarter-page cell: a single diagram with a route legend. */
+function pdfPlay(doc, play, x, y, w, ch, n, defId) {
+  const G = goalOf(play);
+  doc.setFont('helvetica', 'bold'); doc.setFontSize(12); doc.setTextColor('#111111');
+  doc.text(doc.splitTextToSize(`${n}. ${play.name}`, w)[0], x, y + 11);
+  const f = pdfField(doc, play, defId, { x, y: y + 20, w, h: ch - 46 });
+  const legend = (defId === 'none' ? play.players : effPlayers(play, defId)).filter(p => p.route.length).map(p => `${p.id} ${routeName(p)}${p.delay ? ' (' + f1(p.delay) + 's late)' : ''}${p.mo ? ' (in motion)' : ''}${p.fake ? ' (fake handoff)' : ''}`).join('   ');
+  doc.setFont('helvetica', 'normal'); doc.setFontSize(7.5); doc.setTextColor('#444444');
+  const own = defId === 'none' ? '' : noteFor(play, defId);
+  if (own) { doc.setFont('helvetica', 'bold'); doc.setTextColor('#111111'); doc.text(own.split('\n').flatMap(t => doc.splitTextToSize(t, w)).slice(0, 2), x, f.top + f.fh + 11); }
+  else doc.text(doc.splitTextToSize(legend + (defId !== 'none' ? '   vs ' + DEF_BY_ID[defId].name : '') + (G ? '   Goal line, ball on the ' + G : ''), w).slice(0, 2), x, f.top + f.fh + 11);
+}
+/* The two most likely completions against one defense. */
+function topTwo(play, defId) {
+  return Object.values(simulate(play, defId).reads).map(r => r.best).filter(Boolean).sort((a, b) => b.p - a.p).slice(0, 2);
+}
+const sayRead = (w, play, defId) => `${w.rid} on the ${routeName(effPlayers(play, defId).find(q => q.id === w.rid)).toLowerCase()}`;
+/* Where the note sends the quarterback: the coach's first option when one is set, the best throw otherwise. Then the next look. */
+function leadsOf(play, defId, two) {
+  const fo = firstOf(play, defId), lead = fo ? { rid: fo } : two[0];
+  return [lead, lead ? two.find(w => w.rid !== lead.rid) : null];
+}
+/* A sentence or two a player can read in the huddle. */
+function huddleLine(play, tops) {
+  tops = tops.map(t => { const [lead, next] = leadsOf(play, t.id, t.two); return { ...t, lead, next }; });
+  const firsts = tops.filter(t => t.lead), count = {};
+  if (!firsts.length) return 'No throw grades out on this one.';
+  firsts.forEach(t => { count[t.lead.rid] = (count[t.lead.rid] || 0) + 1; });
+  const main = Object.keys(count).sort((a, b) => count[b] - count[a])[0], lead = firsts.find(t => t.lead.rid === main);
+  const mover = play.players.find(p => p.mo), faker = play.players.find(p => p.fake);
+  let s = (mover ? `${mover.id} goes in motion. ` : '') + (faker ? `Fake the handoff to ${faker.id}. ` : '') + `Look for ${sayRead(lead.lead, play, lead.id)} first.`;
+  if (lead.next) s += ` Next look, ${sayRead(lead.next, play, lead.id)}.`;
+  firsts.filter(t => t.lead.rid !== main).forEach(t => { s += ` If they show ${t.short === 'man' ? 'man' : 'a ' + t.short}, ${sayRead(t.lead, play, t.id)} first.`; });
+  return s;
+}
+/* The automatic note for a single defense. */
+function huddleFor(play, defId, two) {
+  const eff = effPlayers(play, defId), faker = eff.find(p => p.fake), mover = eff.find(p => p.mo), pre = (mover ? `${mover.id} goes in motion. ` : '') + (faker ? `Fake the handoff to ${faker.id}. ` : '');
+  const [lead, next] = leadsOf(play, defId, two);
+  if (!lead) return pre + 'No throw grades out against this look.';
+  return pre + `Look for ${sayRead(lead, play, defId)} first.` + (next ? ` Next look, ${sayRead(next, play, defId)}.` : '');
+}
+/* One play on the sheet: the same play against all four defenses, the top two throws marked, huddle note under it.
+   cols is 4 (the four diagrams side by side) or 2 (two rows of two, for bigger diagrams).
+   Once the coach has written a note for any defense, every diagram gets its own note underneath. */
+function pdfRow(doc, play, R, n, k, cols) {
+  const G = goalOf(play), gap = 10, cw = (R.w - (cols - 1) * gap) / cols, rows = Math.ceil(PRINT_VS.length / cols);
+  doc.setLineDashPattern([], 0);
+  doc.setFont('helvetica', 'bold'); doc.setFontSize(11.5 * k); doc.setTextColor('#111111');
+  doc.text(doc.splitTextToSize(`${n}. ${play.name}${G ? '  (goal line, ball on the ' + G + ')' : ''}`, R.w)[0], R.x, R.y + 9.5 * k);
+  const tops = PRINT_VS.map(([id, short]) => ({ id, short, two: topTwo(play, id) }));
+  const deep = Math.max(10, ...play.players.flatMap(p => [p, ...ovsOf(play, p.id)].flatMap(hd => hd.route.map(q => q.y)))), top = clamp(Math.ceil(deep + 3), 15, 24);
+  const split = tops.some(t => noteFor(play, t.id)), readsH = 21 * k, headH = 14 * k, labH = 11 * k;
+  let noteSize = 7.2 * k, noteH = 0;
+  if (split) {
+    const wrap = () => tops.forEach(t => { t.lines = (noteFor(play, t.id) || huddleFor(play, t.id, t.two)).split('\n').flatMap(x => doc.splitTextToSize(x, cw - 6 * k)); });
+    doc.setFont('helvetica', 'bold'); doc.setFontSize(noteSize); wrap();
+    if (tops.some(t => t.lines.length > 4)) { noteSize = 6.4 * k; doc.setFontSize(noteSize); wrap(); }
+    tops.forEach(t => { if (t.lines.length > 6) { t.lines = t.lines.slice(0, 6); t.lines[5] = t.lines[5].replace(/.{0,3}$/, '...'); } });
+    noteH = Math.max(...tops.map(t => t.lines.length)) * noteSize * 1.15 + 5 * k;
+  }
+  const foot = split ? 0 : 22 * k, gh = (R.h - headH - foot) / rows, box = { w: cw, h: gh - labH - readsH - noteH - (rows > 1 ? 3 * k : 0) };
+  let bottom = R.y;
+  tops.forEach((t, i) => {
+    const cx = R.x + (i % cols) * (cw + gap), fy = R.y + headH + Math.floor(i / cols) * gh + labH;
+    const f = pdfField(doc, play, t.id, { x: cx, y: fy, w: box.w, h: box.h }, { top, umax: 1.5, marks: t.two.map((w, j) => ({ c: w.c, q: w.q, n: j + 1 })) });
+    doc.setFont('helvetica', 'bold'); doc.setFontSize(7.5 * k); doc.setTextColor('#555555');
+    doc.text(doc.splitTextToSize('VS ' + DEF_BY_ID[t.id].name.toUpperCase() + (hasVar(play, t.id) ? ':  ' + varSummary(play, t.id).toUpperCase() : ''), cw)[0], cx + cw / 2, fy - 3.5 * k, { align: 'center' });
+    t.two.forEach((w, j) => {
+      const y = f.top + f.fh + (8.5 + j * 9) * k;
+      doc.setFont('helvetica', 'bold'); doc.setFontSize(8 * k); doc.setTextColor('#111111');
+      doc.text(`${j + 1}.`, f.fx, y);
+      doc.setFont('helvetica', 'normal');
+      doc.text(`${sayRead(w, play, t.id)}  ${pct(w.p)}${w.td ? '  TD' : ''}`, f.fx + 9 * k, y);
+    });
+    if (split) {
+      // this defense's own note (the coach's where written, the automatic one otherwise), under its diagram
+      doc.setFont('helvetica', 'bold'); doc.setFontSize(noteSize); doc.setTextColor(noteFor(play, t.id) ? '#111111' : '#555555');
+      doc.text(t.lines, f.fx, f.top + f.fh + readsH + 6 * k);
+    }
+    bottom = Math.max(bottom, f.top + f.fh);
+  });
+  if (split) return;
+  doc.setFont('helvetica', 'bold'); doc.setFontSize(8.8 * k); doc.setTextColor('#111111');
+  doc.text(doc.splitTextToSize('HUDDLE: ' + huddleLine(play, tops), R.w).slice(0, 2), R.x, bottom + readsH + 8 * k);
+}
+/* How a set of plays is laid out on paper. Wide fields go on a sideways page in the one-diagram layout. */
+function sheetFor(defId, size) {
+  const m = 18;   // a quarter inch, about as close to the edge as home printers reach
+  if (defId === 'vs3') {
+    const L = { 4: { land: false, per: 4, cols: 4, k: 0.95 }, 3: { land: true, per: 3, cols: 4, k: 1.1 }, 2: { land: false, per: 2, cols: 2, k: 1.25 }, 1: { land: true, per: 1, cols: 2, k: 1.6 } }[size] || { land: false, per: 4, cols: 4, k: 0.95 };
+    const P = L.land ? { w: 792, h: 612 } : { w: 612, h: 792 }, gap = 12, rh = (P.h - 2 * m - (L.per - 1) * gap) / L.per;
+    return { ...P, land: L.land, per: L.per, draw(doc, play, i) {
+      const y = m + (i % L.per) * (rh + gap);
+      if (i % L.per) { doc.setLineDashPattern([], 0); doc.setDrawColor('#C8C8C8'); doc.setLineWidth(0.5); doc.line(m, y - gap / 2, P.w - m, y - gap / 2); }
+      pdfRow(doc, play, { x: m, y, w: P.w - 2 * m, h: rh }, i + 1, L.k, L.cols);
+    } };
+  }
+  const land = state.fieldW >= 40, P = land ? { w: 792, h: 612 } : { w: 612, h: 792 }, gap = 14;
+  const cw = (P.w - 2 * m - gap) / 2, ch = (P.h - 2 * m - gap) / 2;
+  return { ...P, land, per: 4, draw(doc, play, i) { const k = i % 4; pdfPlay(doc, play, m + (k % 2) * (cw + gap), m + Math.floor(k / 2) * (ch + gap), cw, ch, i + 1, defId); } };
+}
+function makePdf(plays, defId, size) {
+  const sh = sheetFor(defId, size);
+  const doc = new window.jspdf.jsPDF({ unit: 'pt', format: 'letter', orientation: sh.land ? 'landscape' : 'portrait' });
+  plays.forEach((p, i) => { if (i && i % sh.per === 0) doc.addPage(); sh.draw(doc, p, i); });
+  return doc.output('blob');
+}
+/* The preview draws each page on a canvas with the same commands the PDF gets, so the two match. */
+function canvasDoc(ctx) {
+  let size = 10, bold = false, ink = '#000', fill = '#000';
+  const font = () => { ctx.font = `${bold ? 700 : 400} ${size}px Helvetica, Arial, sans-serif`; };
+  const paint = st => { if (/F/.test(st)) ctx.fill(); if (/S|D/.test(st)) ctx.stroke(); };
+  return {
+    setFont(f, st) { bold = st === 'bold'; }, setFontSize(n) { size = n; }, setTextColor(c) { ink = c; },
+    setDrawColor(c) { ctx.strokeStyle = c; }, setFillColor(c) { fill = c; ctx.fillStyle = c; },
+    setLineWidth(w) { ctx.lineWidth = w; }, setLineDashPattern(a) { ctx.setLineDash(a || []); },
+    setLineCap(c) { ctx.lineCap = c; }, setLineJoin(j) { ctx.lineJoin = j; },
+    line(x1, y1, x2, y2) { ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke(); },
+    rect(x, y, w, hgt, st) { ctx.beginPath(); ctx.rect(x, y, w, hgt); paint(st); },
+    circle(x, y, r, st) { ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); paint(st); },
+    ellipse(x, y, rx, ry, st) { ctx.beginPath(); ctx.ellipse(x, y, rx, ry, 0, 0, Math.PI * 2); paint(st); },
+    lines(ls, x, y, sc, st, closed) { ctx.beginPath(); ctx.moveTo(x, y); for (const [dx, dy] of ls) { x += dx; y += dy; ctx.lineTo(x, y); } if (closed) ctx.closePath(); paint(st); },
+    triangle(x1, y1, x2, y2, x3, y3, st) { ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.lineTo(x3, y3); ctx.closePath(); paint(st); },
+    splitTextToSize(text, w) {
+      font();
+      const lines = []; let cur = '';
+      for (const word of String(text).split(' ')) {
+        const next = cur ? cur + ' ' + word : word;
+        if (cur && ctx.measureText(next).width > w) { lines.push(cur); cur = word; } else cur = next;
+      }
+      lines.push(cur); return lines;
+    },
+    text(t, x, y, o) {
+      font(); ctx.fillStyle = ink; ctx.textAlign = (o && o.align) || 'left'; ctx.textBaseline = o && o.baseline === 'middle' ? 'middle' : 'alphabetic';
+      (Array.isArray(t) ? t : [t]).forEach((ln, i) => ctx.fillText(ln, x, y + i * size * 1.15));
+      ctx.fillStyle = fill;
+    },
+  };
+}
+const pagesWord = (n, per) => { const pages = Math.ceil(n / per); return `${n} play${n > 1 ? 's' : ''} on ${pages} page${pages > 1 ? 's' : ''}`; };
+function pickedPlays() { return printPlays.filter((p, i) => $('#pp-' + i) && $('#pp-' + i).checked).map(p => { const c = cleanPlay(p); return rewiden(c, c.fieldW, state.fieldW); }); }
+function renderPreview() {
+  const box = $('#printPreview'), plays = pickedPlays(), defId = $('#printDef').value, sh = sheetFor(defId, $('#printSize').value), pages = Math.ceil(plays.length / sh.per);
+  $('#printSize').disabled = defId !== 'vs3';
+  box.textContent = '';
+  $('#pvTitle').textContent = pages ? 'Preview · ' + pagesWord(plays.length, sh.per) : 'Preview';
+  if (!pages) { box.append(h('p', { class: 'empty', text: 'Tick a play to see the preview.' })); return; }
+  const scale = 2;
+  for (let pg = 0; pg < pages; pg++) {
+    const c = h('canvas', { width: sh.w * scale, height: sh.h * scale, role: 'img', 'aria-label': `Page ${pg + 1} of the print sheet` });
+    const ctx = c.getContext('2d');
+    ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, c.width, c.height); ctx.scale(scale, scale);
+    const doc = canvasDoc(ctx);
+    for (let i = pg * sh.per; i < Math.min(plays.length, (pg + 1) * sh.per); i++) sh.draw(doc, plays[i], i);
+    const fig = h('figure', null, h('figcaption', { text: `Page ${pg + 1} of ${pages}, letter size${sh.land ? ', sideways' : ''}` }), c);
+    fig.style.maxWidth = sh.land ? '760px' : '600px';
+    box.append(fig);
+  }
+}
+const downloadsReady = (async () => { try { return await (window.claude && window.claude.use ? window.claude.use('downloads') : null); } catch (_) { return null; } })();
+let printPlays = [];
+function openPrint() {
+  const cur = { ...clone(state.play), fieldW: state.fieldW, here: true };
+  printPlays = [cur, ...allSaved().filter(p => p.id !== cur.id)];
+  const list = $('#printList'); list.textContent = '';
+  printPlays.forEach((p, i) => list.append(h('li', null, h('label', { class: 'checkrow' },
+    h('input', { type: 'checkbox', id: 'pp-' + i, checked: '', onchange: () => { $('#printNote').textContent = ''; renderPreview(); } }), h('span', null, p.name, p.here ? h('small', { text: '  on the board now' }) : null)))));
+  const sel = $('#printDef');
+  if (sel.options.length === 2) DEFENSES.forEach(d => sel.append(h('option', { value: d.id }, 'One diagram per play, vs ' + d.name)));
+  $('#printNote').textContent = '';
+  const d = $('#printDlg'); if (d.showModal) d.showModal(); else d.setAttribute('open', '');
+  renderPreview();
+}
+$('#printDef').addEventListener('change', renderPreview);
+$('#printSize').addEventListener('change', renderPreview);
+$('#btnPrint').addEventListener('click', openPrint);
+$('#btnPrintClose').addEventListener('click', () => $('#printDlg').close());
+$('#btnMakePdf').addEventListener('click', async () => {
+  const out = $('#printNote'), picked = pickedPlays();
+  if (!picked.length) { out.textContent = 'Tick at least one play.'; return; }
+  if (!window.jspdf) { out.textContent = 'The PDF maker did not load. Check your connection and reload the page.'; return; }
+  let blob;
+  try { blob = makePdf(picked, $('#printDef').value, $('#printSize').value); }
+  catch (e) { out.textContent = 'Could not build the PDF.'; return; }
+  const what = pagesWord(picked.length, sheetFor($('#printDef').value, $('#printSize').value).per);
+  out.textContent = 'Saving ' + what + '…';
+  const dl = await downloadsReady;
+  if (dl) {
+    try { await dl.save({ filename: 'flag-football-plays.pdf', data: blob }); out.textContent = 'Saved ' + what + '. Open the file and print it.'; }
+    catch (e) {
+      out.textContent = e && e.code === 'declined' ? 'Save cancelled.'
+        : e && e.code === 'host_unavailable' ? 'This app cannot save files. Open the page in a browser or on a computer to get the PDF.'
+        : 'Could not save the PDF here. Try again in a moment.';
+    }
+  } else if (!window.claude) {
+    const a = h('a', { href: URL.createObjectURL(blob), download: 'flag-football-plays.pdf' }); document.body.append(a); a.click(); a.remove();
+    out.textContent = 'Saved ' + what + '.';
+  } else out.textContent = 'Saving files is not available in this view. Open the page on claude.ai in a browser to get the PDF.';
+});
+
+/* ---------- on your own server: what is saved where ---------- */
+/* The pill in the header and the line in the game log. Only shown when the app runs with sync.js. */
+function renderSync() {
+  if (!window.playSync) return;
+  const st = window.playSync.status(), pill = $('#syncPill'), n = st.waiting, things = n === 1 ? '1 change' : n + ' changes';
+  const [state, text, tip] = !st.storageOk ? ['off', 'Storage is full', 'This device could not save. Free up space in the browser settings.']
+    : st.mode === 'unpaired' ? ['off', n ? `Connect to upload (${n})` : 'Connect to your server', 'Everything is saved on this device. Tap to connect it to your server.']
+    : st.mode === 'syncing' ? ['wait', 'Uploading…', 'Sending ' + things + ' to your server.']
+    : st.mode === 'offline' ? ['wait', n ? `No service · ${n} to upload` : 'No service', 'Everything is saved on this device. ' + (n ? things[0].toUpperCase() + things.slice(1) + ' will upload when service is back.' : 'Nothing is waiting to upload.') + ' Tap to try now.']
+    : n ? ['wait', `${n} to upload`, 'Tap to upload now.']
+    : st.mode === 'ok' ? ['ok', 'Saved to server', 'Everything on this device is on your server. Tap to check for changes from other devices.']
+    : ['wait', 'Checking…', 'Looking for your server.'];
+  pill.hidden = false; pill.dataset.s = state; pill.textContent = text; pill.title = tip; pill.setAttribute('aria-label', text + '. ' + tip);
+  const line = $('#logSync');
+  if (line) {
+    const c = st.waitingCalls;
+    line.textContent = c ? `${c} graded call${c > 1 ? 's are' : ' is'} saved on this device and waiting to upload. ${st.mode === 'unpaired' ? 'Connect this device to your server to send them.' : 'They go up by themselves when service is back.'}`
+      : st.mode === 'ok' ? 'Every graded call is saved on your server.'
+      : st.mode === 'unpaired' ? 'Graded calls are saved on this device. Connect it to your server to keep a copy there.'
+      : 'Graded calls are saved on this device.';
+  }
+}
+if (window.playSync) {
+  window.addEventListener('playsync', renderSync);
+  $('#syncPill').addEventListener('click', () => {
+    const st = window.playSync.status();
+    if (st.mode !== 'unpaired') { window.playSync.syncNow(); return; }
+    if (navigator.onLine === false) { $('#syncPill').textContent = 'Connect when you have service'; return; }
+    window.playSync.connect();
+  });
+  $('#appUpdate').addEventListener('click', () => location.reload());
+  renderSync();
+}
+
+/* ---------- 3D view ---------- */
+const P_HEX = { QB: 0xFF6257, C: 0xC3CAC6, X: 0xFF9A3D, Y: 0xBC98FF, Z: 0x55DD7B, A: 0x5CA9FF };
+const RATE_HEX = { open: 0x62E391, tight: 0xFFD257, shut: 0xFF7B6E };
+const CAMS = { behind: ['Behind the offense', 0, 0.55, 38], eye: ["Quarterback's eyes"], side: ['Sideline', Math.PI / 2, 0.4, 46], def: ['Behind the defense', Math.PI, 0.5, 44], over: ['Overhead', 0, 1.45, 50] };
+const V3 = { renderer: null, scene: null, cam: null, root: null, parts: null, loading: null, mode: 'behind', az: 0, el: 0.55, dist: 38 };
+function loadThree() {
+  if (window.THREE) return Promise.resolve();
+  if (!V3.loading) V3.loading = new Promise((res, rej) => {
+    const sc = document.createElement('script');
+    sc.src = 'vendor/three.min.js';
+    sc.onload = res; sc.onerror = () => { V3.loading = null; rej(new Error('three')); };
+    document.head.append(sc);
+  });
+  return V3.loading;
+}
+function init3D() {
+  if (V3.renderer) return;
+  const canvas = $('#board3d');
+  V3.renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+  V3.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+  V3.scene = new THREE.Scene(); V3.scene.background = new THREE.Color(0x142B23);
+  V3.cam = new THREE.PerspectiveCamera(50, 1, 0.1, 400);
+  V3.scene.add(new THREE.HemisphereLight(0xffffff, 0x1C3B30, 0.95));
+  const sun = new THREE.DirectionalLight(0xffffff, 0.55); sun.position.set(-12, 30, 18); V3.scene.add(sun);
+  V3.root = new THREE.Group(); V3.scene.add(V3.root);
+  let dragP = null;
+  canvas.addEventListener('pointerdown', e => { dragP = { x: e.clientX, y: e.clientY, id: e.pointerId }; try { canvas.setPointerCapture(e.pointerId); } catch (_) {} });
+  canvas.addEventListener('pointermove', e => {
+    if (!dragP || e.pointerId !== dragP.id) return;
+    const dx = e.clientX - dragP.x, dy = e.clientY - dragP.y; dragP.x = e.clientX; dragP.y = e.clientY;
+    if (V3.mode === 'eye') { V3.az = 0; V3.el = 0.55; V3.dist = 38; }
+    if (V3.mode !== 'free') { V3.mode = 'free'; renderCamChips(); }
+    V3.az -= dx * 0.008;
+    if (e.pointerType === 'mouse') V3.el = clamp(V3.el + dy * 0.006, 0.12, 1.45);
+    set3DTime(state.t);
+  });
+  const end = () => { dragP = null; };
+  canvas.addEventListener('pointerup', end); canvas.addEventListener('pointercancel', end);
+  if (window.ResizeObserver) new ResizeObserver(() => { if (state.view3d && V3.parts) set3DTime(state.t); }).observe(canvas);
+}
+function badge(text, fill, ink, star) {
+  const c = document.createElement('canvas'); c.width = c.height = 96;
+  const g = c.getContext('2d');
+  g.fillStyle = fill; g.beginPath();
+  if (star) { starPts(47, 26).forEach(([x, y], i) => g[i ? 'lineTo' : 'moveTo'](48 + x, 50 + y)); g.closePath(); } else g.arc(48, 48, 44, 0, 7);
+  g.fill();
+  g.fillStyle = ink; g.font = `700 ${star ? 38 : text.length > 1 ? 40 : 52}px Barlow, Arial, sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(text, 48, 51);
+  const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(c) }));
+  sp.scale.setScalar(star ? 2.1 : 1.5); return sp;
+}
+const hexCss = n => '#' + n.toString(16).padStart(6, '0');
+function flat(w, d, color, opacity, x, z, y) {
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(w, d), new THREE.MeshBasicMaterial({ color, transparent: opacity < 1, opacity, depthWrite: opacity >= 1 }));
+  m.rotation.x = -Math.PI / 2; m.position.set(x, y, z); return m;
+}
+function build3D(sim) {
+  const hw = halfW(), root = V3.root, canvas = $('#board3d'), G = curGoal(), top = topY(), lim = G || top, fs = 1.45 * tokScale();
+  canvas.style.aspectRatio = hw > 17 ? '4 / 3' : '1 / 1';
+  root.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.material) { if (o.material.map) o.material.map.dispose(); o.material.dispose(); } });
+  while (root.children.length) root.remove(root.children[0]);
+  const zc = -(top + YMIN) / 2;
+  root.add(flat(2 * hw, top - YMIN, 0x1C3B30, 1, 0, zc, 0));
+  if (G) root.add(flat(2 * hw, EZ, 0xF2C230, 0.16, 0, -(G + EZ / 2), 0.008), flat(2 * hw, 0.34, 0xF3F1E7, 0.95, 0, -G, 0.013), flat(2 * hw, 0.14, 0xF3F1E7, 0.5, 0, -(G + EZ), 0.013), flat(2 * hw, 1.5, 0x0C1A15, 0.7, 0, -(G + EZ + 0.75), 0.009));
+  for (let v = Math.ceil(YMIN / 5) * 5; v < lim; v += 5) {
+    if (v === 0) continue;
+    root.add(flat(2 * hw, 0.09, 0xF3F1E7, 0.3, 0, -v, 0.01));
+    if (v > 0) {
+      const c = document.createElement('canvas'); c.width = 128; c.height = 64;
+      const g = c.getContext('2d'); g.fillStyle = 'rgba(243,241,231,.5)'; g.font = '800 54px "Big Shoulders Display", Arial Narrow, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(String(v), 64, 34);
+      const m = new THREE.Mesh(new THREE.PlaneGeometry(3, 1.5), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c), transparent: true, depthWrite: false }));
+      m.rotation.x = -Math.PI / 2; m.position.set(-hw + 2, 0.012, -v + 1); root.add(m);
+    }
+  }
+  root.add(flat(2 * hw, 0.16, 0xF2C230, 0.9, 0, 0, 0.012));
+  root.add(flat(0.14, top - YMIN, 0xF3F1E7, 0.5, -hw, zc, 0.01), flat(0.14, top - YMIN, 0xF3F1E7, 0.5, hw, zc, 0.01));
+  sim.rd.forEach((d, i) => {
+    const z = sim.zones[i]; if (!z) return;
+    const y0 = Math.max(z.y0, 0.3), y1 = Math.min(z.y1, G ? G + EZ : YMAX);
+    root.add(flat(Math.max(0.1, z.x1 - z.x0 - 0.6), Math.max(0.1, y1 - y0 - 0.6), z.kind === 'deep' ? 0xF2C230 : z.kind === 'mid' ? 0x8FD0FF : 0xF3F1E7, 0.07, (z.x0 + z.x1) / 2, -(y0 + y1) / 2, 0.015));
+  });
+  if (sim.ball) {   // the football marker, lying on the grass
+    const fb = new THREE.Mesh(new THREE.SphereGeometry(0.5, 16, 12), new THREE.MeshBasicMaterial({ color: 0x8A4B22 }));
+    fb.scale.set(1.6, 0.9, 0.9); fb.position.set(sim.ball.x, 0.45, -sim.ball.y); fb.rotation.y = 0.6; root.add(fb);
+    const ring = new THREE.Mesh(new THREE.RingGeometry(1.15, 1.35, 32), new THREE.MeshBasicMaterial({ color: 0xF2C230, side: THREE.DoubleSide }));
+    ring.rotation.x = -Math.PI / 2; ring.position.set(sim.ball.x, 0.04, -sim.ball.y); root.add(ring);
+  }
+  for (const p of (sim.players || state.play.players)) {
+    if (!p.mo) continue;
+    const len = dist(p.mo, p); if (len < 0.5) continue;
+    const seg = new THREE.Mesh(new THREE.BoxGeometry(len, 0.02, 0.12), new THREE.MeshBasicMaterial({ color: P_HEX[p.id], transparent: true, opacity: 0.55 }));
+    seg.position.set((p.mo.x + p.x) / 2, 0.03, -(p.mo.y + p.y) / 2); seg.rotation.y = Math.atan2(p.y - p.mo.y, p.x - p.mo.x); root.add(seg);
+    const ring = new THREE.Mesh(new THREE.RingGeometry(0.75, 0.95, 28), new THREE.MeshBasicMaterial({ color: P_HEX[p.id], side: THREE.DoubleSide, transparent: true, opacity: 0.7 }));
+    ring.rotation.x = -Math.PI / 2; ring.position.set(p.x, 0.03, -p.y); root.add(ring);
+  }
+  for (const p of (sim.players || state.play.players)) {
+    if (!p.route.length) continue;
+    const pts = [p, ...p.route], mat = new THREE.MeshBasicMaterial({ color: P_HEX[p.id] });
+    for (let i = 0; i < pts.length - 1; i++) {
+      const a = pts[i], b = pts[i + 1], len = dist(a, b); if (len < 0.05) continue;
+      const seg = new THREE.Mesh(new THREE.BoxGeometry(len, 0.03, 0.24), mat.clone());
+      seg.position.set((a.x + b.x) / 2, 0.04, -(a.y + b.y) / 2); seg.rotation.y = Math.atan2(b.y - a.y, b.x - a.x); root.add(seg);
+      if (i === pts.length - 2) {
+        const cone = new THREE.Mesh(new THREE.ConeGeometry(0.45, 1.1, 14), mat.clone());
+        cone.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), new THREE.Vector3((b.x - a.x) / len, 0, -(b.y - a.y) / len));
+        cone.position.set(b.x, 0.3, -b.y); root.add(cone);
+      }
+    }
+    mat.dispose();
+  }
+  const figure = (color, label, fill, ink, boxy, star) => {
+    const g = new THREE.Group(), mat = new THREE.MeshLambertMaterial({ color });
+    g.scale.setScalar(fs);
+    const body = new THREE.Mesh(boxy ? new THREE.BoxGeometry(0.85, 1.25, 0.6) : new THREE.CylinderGeometry(0.4, 0.5, 1.25, 18), mat); body.position.y = 0.63;
+    const head = new THREE.Mesh(new THREE.SphereGeometry(0.36, 18, 14), mat.clone()); head.position.y = 1.6;
+    const lb = badge(label, fill, ink, star); lb.position.y = star ? 3.05 : 2.85;
+    g.add(body, head, lb); root.add(g); return g;
+  };
+  const parts = { sim, off: [], def: [], ball: null };
+  for (const p of (sim.players || state.play.players)) {
+    const g = figure(P_HEX[p.id], p.id === 'QB' ? 'Q' : p.id, hexCss(P_HEX[p.id]), '#12221B', false, sim.first === p.id);
+    if (p.fake) g.traverse(m => { if (m.material) { m.material = m.material.clone(); m.material.transparent = true; m.material.opacity = 0.3; } });   // faking the handoff: see-through
+    const halo = new THREE.Mesh(new THREE.RingGeometry(0.8, 1.12, 36), new THREE.MeshBasicMaterial({ color: 0xffffff, side: THREE.DoubleSide }));
+    halo.rotation.x = -Math.PI / 2; halo.position.y = 0.05; halo.visible = false; g.add(halo);
+    parts.off.push({ id: p.id, g, halo, pp: sim.pps.find(q => q.id === p.id), mo: p.mo || null });
+  }
+  sim.rd.forEach(d => parts.def.push({ g: figure(d.asg === 'rush' ? 0xFF7B6E : 0x8C9A93, defLabel(d), '#0F1F19', '#F3F1E7', true) }));
+  const b = sim.rd.length ? sim.best : null;
+  if (b) {
+    const ring = new THREE.Mesh(new THREE.RingGeometry(1.35, 1.55, 40), new THREE.MeshBasicMaterial({ color: RATE_HEX[rate(b.p)], side: THREE.DoubleSide }));
+    ring.rotation.x = -Math.PI / 2; ring.position.set(b.c.x, 0.03, -b.c.y); root.add(ring);
+  }
+  parts.ball = new THREE.Mesh(new THREE.SphereGeometry(0.28, 14, 10), new THREE.MeshLambertMaterial({ color: 0xB5651D }));
+  parts.ball.scale.set(1, 1, 1.5); parts.ball.visible = false; root.add(parts.ball);
+  V3.parts = parts;
+}
+function set3DTime(t) {
+  const parts = V3.parts; if (!parts) return;
+  const sim = parts.sim, tt = Math.min(t, sim.dur), canvas = $('#board3d');
+  const k = clamp(tt / DT, 0, NT), k0 = Math.floor(k), k1 = Math.min(NT, k0 + 1), u = k - k0, pos = {};
+  for (const o of parts.off) {
+    const p = posAt(o.pp, tt); pos[o.id] = p; const at = o.mo && tt <= 0 ? o.mo : p; o.g.position.set(at.x, 0, -at.y);
+    const r = sim.reads[o.id], v = r && sim.rd.length && tt > 0 ? r.series[Math.round(k)] : null;
+    o.halo.visible = v != null; if (v != null) o.halo.material.color.setHex(RATE_HEX[rate(v)]);
+    o.g.visible = !(V3.mode === 'eye' && o.id === 'QB');
+  }
+  parts.def.forEach((d, i) => { const a = sim.frames[k0][i], b = sim.frames[k1][i]; d.g.position.set(a.x + (b.x - a.x) * u, 0, -(a.y + (b.y - a.y) * u)); });
+  const b = sim.rd.length ? sim.best : null;
+  if (b && tt >= b.t && tt > 0) {
+    const w = clamp((tt - b.t) / (b.tCatch - b.t), 0, 1), end = w >= 1 ? pos[b.rid] : b.c;
+    parts.ball.position.set(b.q.x + (end.x - b.q.x) * w, 1.5 + clamp(b.air * 0.16, 0.5, 6) * 4 * w * (1 - w), -(b.q.y + (end.y - b.q.y) * w));
+    parts.ball.rotation.y = Math.atan2(b.c.x - b.q.x, -(b.c.y - b.q.y)); parts.ball.visible = true;
+  } else parts.ball.visible = false;
+  const w = canvas.clientWidth, hgt = canvas.clientHeight;
+  if (w && hgt) {
+    const size = V3.renderer.getSize(new THREE.Vector2());
+    if (size.x !== w || size.y !== hgt) { V3.renderer.setSize(w, hgt, false); V3.cam.aspect = w / hgt; V3.cam.updateProjectionMatrix(); }
+  }
+  const cam = V3.cam;
+  const fov = V3.mode === 'eye' ? 62 : 50;
+  if (cam.fov !== fov) { cam.fov = fov; cam.updateProjectionMatrix(); }
+  if (V3.mode === 'eye') { const q = pos.QB; cam.position.set(q.x, 3.1, -q.y + 2.2); cam.lookAt(q.x * 0.3, 0.6, -(q.y + 20)); }
+  else {
+    const T = new THREE.Vector3(0, 0, sim.goal ? -(sim.goal + EZ) / 2 + 1 : -9), dd = V3.dist * Math.pow(halfW() / 15, 0.75);
+    const el = V3.el + (V3.mode === 'behind' && halfW() > 17 ? 0.22 : 0);   // look down a little more on a wide field
+    cam.position.set(T.x + dd * Math.sin(V3.az) * Math.cos(el), dd * Math.sin(el), T.z + dd * Math.cos(V3.az) * Math.cos(el)); cam.lookAt(T);
+  }
+  V3.renderer.render(V3.scene, cam);
+}
+function renderCamChips() {
+  const box = $('#camChips'); box.textContent = ''; box.hidden = !state.view3d;
+  for (const k in CAMS) box.append(h('button', { class: 'chip', 'aria-pressed': String(V3.mode === k), onclick: () => {
+    V3.mode = k; if (CAMS[k].length > 1) { V3.az = CAMS[k][1]; V3.el = CAMS[k][2]; V3.dist = CAMS[k][3]; }
+    renderCamChips(); set3DTime(state.t);
+  } }, CAMS[k][0]));
+}
+async function setView3D(on) {
+  if (on) {
+    try { await loadThree(); init3D(); }
+    catch (e) { on = false; note('3D could not start in this browser, so the board stays in 2D.'); }
+  }
+  state.view3d = on;
+  $('#btn2d').setAttribute('aria-pressed', String(!on)); $('#btn3d').setAttribute('aria-pressed', String(on));
+  mainSvg.style.display = on ? 'none' : ''; $('#board3d').hidden = !on;
+  if (on) state.sel = null;
+  renderCamChips(); renderDesign();
+}
+$('#btn2d').addEventListener('click', () => setView3D(false));
+$('#btn3d').addEventListener('click', () => setView3D(true));
+
+/* ---------- boot ---------- */
+function boot(data) {
+  const w = (data && data.play ? data : null) || lsGet(LS_WORK) || {};
+  const v2 = w.v === 2, oldW = WIDTHS.includes(w.fieldW) ? w.fieldW : 30;
+  if (v2) state.fieldW = oldW;            // work saved before the 50-yard update is refitted to 50 yards below
+  if (LEVELS[w.level]) state.level = w.level;
+  if (w.cElig === false) state.cElig = false;
+  if (DEF_BY_ID[w.defId]) state.defId = w.defId;
+  if (w.defId === 'none' || w.defShow === false) state.defShow = false;
+  if (Array.isArray(w.compare) && w.dv === 2) { const c = w.compare.filter(id => DEF_BY_ID[id]); if (c.length) state.compare = c; }
+  if (w.defEdits && typeof w.defEdits === 'object') for (const k in w.defEdits) if (defKeyOk(k) && Array.isArray(w.defEdits[k]) && w.defEdits[k].length === 6) state.defEdits[k] = w.defEdits[k].map(e => (e && e.man === 'H' ? { ...e, man: 'A' } : e));
+  if (!v2) scaleDefEdits(state.fieldW / oldW);
+  const saved = w.play ? cleanPlay({ ...w.play, fieldW: WIDTHS.includes(w.play.fieldW) ? w.play.fieldW : oldW }) : null;
+  state.play = saved ? rewiden(saved, saved.fieldW, state.fieldW) : samplePlay(SAMPLES[0]);
+  state.play.vars = state.play.vars || {}; state.varD = w.varD === state.defId || hasVar(state.play, state.defId) ? state.defId : null;
+  $('#playName').value = state.play.name; state.play.tags = cleanTags(state.play.tags); state.play.dnotes = cleanDNotes(state.play.dnotes, state.play.notes); delete state.play.notes; renderTags();
+  renderSetup();
+  setTab(w.tab === 'compare' ? 'compare' : 'design');
+  if (w.tab === 'live' || w.tab === 'book') setTab(w.tab);
+  if (window.claude && window.claude.hot && window.claude.hot.snapshot) window.claude.hot.snapshot(() => workState());
+  initCloud();
+}
+if (window.claude && window.claude.hot && window.claude.hot.ready) window.claude.hot.ready(boot); else boot((window.claude && window.claude.hot && window.claude.hot.data) || {});
+</script>
+<script>
+/* Keeps a copy of the whole app on this device so it opens with no service (sw.js). */
+if ('serviceWorker' in navigator) {
+  const had = !!navigator.serviceWorker.controller;
+  navigator.serviceWorker.register('sw.js').catch(() => {});
+  navigator.serviceWorker.addEventListener('controllerchange', () => { if (had) document.getElementById('appUpdate').hidden = false; });
+}
+</script>
+</body>
+</html>

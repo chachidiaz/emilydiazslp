@@ -1,0 +1,15 @@
+{
+  "name": "Play Lab",
+  "short_name": "Play Lab",
+  "description": "Flag football play designer and sideline play caller. Works with no service.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#E9ECE5",
+  "theme_color": "#1C3B30",
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" }
+  ]
+}

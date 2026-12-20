@@ -1,0 +1,11 @@
+# Always ask the server for the newest app shell and offline worker. The worker then keeps its
+# own copy of every file, which is what makes the app open with no service.
+<IfModule mod_headers.c>
+  <FilesMatch "^(index\.html|sw\.js|sync\.js|manifest\.webmanifest)$">
+    Header set Cache-Control "no-cache"
+  </FilesMatch>
+</IfModule>
+<IfModule mod_mime.c>
+  AddType application/manifest+json .webmanifest
+  AddType font/woff2 .woff2
+</IfModule>

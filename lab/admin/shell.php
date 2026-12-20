@@ -24,6 +24,7 @@ const LAB_APPS = [
     'links' => ['Links', 'Short links and redirects, e.g. send an old page to a new address, with click counts.', 'link'],
     'carousel-maker' => ['Carousel designer', 'Design Six Figure SLP carousels for Instagram and download the slides.', 'images'],
     'nook' => ['Nook', 'Tasks, docs and a morning briefing for Chachi and Emily, with Nook Bot connected over MCP.', 'columns'],
+    'play-lab' => ['Play lab', 'Flag football play designer and sideline play caller. Works on the iPad with no service and uploads the game log when service is back.', 'grid'],
 ];
 
 // A dashboard screen's address. '' is the dashboard itself.
