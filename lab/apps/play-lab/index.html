@@ -388,7 +388,7 @@ table.tally th{font-size:11px;letter-spacing:.1em;text-transform:uppercase;color
         <div class="row"><label style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="chkCenter"> The center can catch passes</label></div>
         <div class="row"><button class="btn small" id="btnMirror">Mirror the play</button><button class="btn small" id="btnClearRoutes">Clear all routes</button></div>
         <details><summary>How the grades work</summary>
-          <p>Every player runs at the same speed unless you mark someone fast or slow. Zone defenders do not jump a route at the snap. They back up about a yard and sit. A defender only goes with a receiver once he has watched him in his area for a moment (about half a second for young players, less for teens and adults), and everyone breaks on the ball once it is thrown. Man defenders follow their receiver and lose a step on every cut. A rusher starts 7 yards off the ball and ends the play when he gets home. A player marked Fake handoff is drawn with a dotted outline and no fill. The defense still covers him, but he is never graded as a throw.</p>
+          <p>Every player runs at the same speed unless you mark someone fast or slow. Zone defenders do not jump a route at the snap. They back up about a yard and sit. A defender only goes with a receiver once he has watched him in his area for a moment (about half a second for young players, less for teens and adults), and everyone breaks on the ball once it is thrown. Man defenders follow their receiver and lose a step on every cut. A rusher starts 7 yards off the ball and ends the play when he gets home. A player marked Fake handoff is drawn with a dotted outline and no fill. The defense still covers him, but he is never graded as a throw. Bend this route turns every hard corner of a route into a curve, and the player runs the curve.</p>
           <p>In a goal line situation the end zone is 10 yards deep. Preset routes are shortened to fit, the defense tightens up toward the goal line, and a catch that reaches the goal line is graded as a touchdown, which counts for more than the yards.</p>
           <p>Pre-snap motion: zone defenders hold their spots, so against zone a motion works like a formation change the defense had no time to answer. A man defender runs with his receiver and starts the play up to two yards behind him.</p>
           <p>A variation is a full copy of the play for one defense. Choose Only vs that defense above the board, and from then on everything you change stays with that defense only: routes, pre-snap motion, where players line up, the first option and the football marker. Changes to the base play do not reach a variation either. The yellow bar above the board always says which version you are editing. Call plays and the print sheet use the variation against its defense.</p>
@@ -573,9 +573,9 @@ const clampPt = (p, g = curGoal(), hw = halfW()) => ({ x: snap(clampX(p.x, 0.5, 
 const gainText = w => (w.td ? 'a touchdown' : `${Math.round(w.yards)} yd`);
 const gainShort = w => (w.td ? 'TD' : `${Math.round(w.yards)} yd`);
 
-/* Variations: play.vars[defenseId][playerId] = { route, rn, delay, x, y, mo, fake } is that player's own copy against that defense:
-   his route, where he lines up, his pre-snap motion and whether he fakes the handoff. Nothing in it follows the base play and nothing done to it reaches the base play. */
-const VAR_KEYS = { route: 1, rn: 1, delay: 1, x: 1, y: 1, mo: 1, fake: 1 };
+/* Variations: play.vars[defenseId][playerId] = { route, rn, delay, x, y, mo, fake, bend } is that player's own copy against that defense:
+   his route and whether it bends, where he lines up, his pre-snap motion and whether he fakes the handoff. Nothing in it follows the base play and nothing done to it reaches the base play. */
+const VAR_KEYS = { route: 1, rn: 1, delay: 1, x: 1, y: 1, mo: 1, fake: 1, bend: 1 };
 /* First option: play.first is the base play's, play.vfirst[defenseId] is that variation's own ('' means none). */
 const firstOf = (play, d) => (play.vars && play.vars[d] && play.vfirst && play.vfirst[d] !== undefined ? play.vfirst[d] || null : play.first || null);
 const firstDiff = (play, d) => !!(play.vars && play.vars[d] && play.vfirst && play.vfirst[d] !== undefined && (play.vfirst[d] || '') !== (play.first || ''));
@@ -598,8 +598,9 @@ const sameRoute = (o, p) => JSON.stringify(o.route) === JSON.stringify(p.route) 
 const samePos = (o, p) => o.x === undefined || (o.x === p.x && o.y === p.y);
 const sameMo = (o, p) => o.mo === undefined || (!o.mo && !p.mo) || (!!o.mo && !!p.mo && o.mo.x === p.mo.x && o.mo.y === p.mo.y);
 const sameFake = (o, p) => o.fake === undefined || !!o.fake === !!p.fake;
-const sameVer = (o, p) => sameRoute(o, p) && samePos(o, p) && sameMo(o, p) && sameFake(o, p);
-const verCopy = q => ({ route: q.route.map(r => ({ x: r.x, y: r.y })), rn: q.rn, delay: q.delay || 0, x: q.x, y: q.y, mo: q.mo ? { x: q.mo.x, y: q.mo.y } : null, fake: !!q.fake });
+const sameBend = (o, p) => o.bend === undefined || !!o.bend === !!p.bend;
+const sameVer = (o, p) => sameRoute(o, p) && samePos(o, p) && sameMo(o, p) && sameFake(o, p) && sameBend(o, p);
+const verCopy = q => ({ route: q.route.map(r => ({ x: r.x, y: r.y })), rn: q.rn, delay: q.delay || 0, x: q.x, y: q.y, mo: q.mo ? { x: q.mo.x, y: q.mo.y } : null, fake: !!q.fake, bend: !!q.bend });
 /* A variation holds its own copy of every player, so later changes to the base play do not reach it. */
 function fillVar(play, d) {
   const v = play.vars[d];
@@ -609,6 +610,7 @@ function fillVar(play, d) {
     if (o.x === undefined || o.y === undefined) { o.x = q.x; o.y = q.y; }   // variations saved before they kept their own line-up
     if (o.mo === undefined) o.mo = q.mo ? { x: q.mo.x, y: q.mo.y } : null;
     if (o.fake === undefined) o.fake = !!q.fake;
+    if (o.bend === undefined) o.bend = !!q.bend;
   }
   play.vfirst = play.vfirst || {};
   if (play.vfirst[d] === undefined) play.vfirst[d] = play.first || '';
@@ -655,6 +657,7 @@ function varSummary(play, d) {
     if (!sameMo(o, p)) bits.push(o.mo ? 'in motion' : 'no motion');
     else if (!samePos(o, p)) bits.push('lined up differently');
     if (!sameFake(o, p)) bits.push(o.fake ? 'fakes the handoff' : 'no fake');
+    if (!sameBend(o, p)) bits.push(o.bend ? 'bends his route' : 'hard cuts');
     return `${p.id} ${bits.join(' and ') || 'changed'}`;
   }).concat(firstDiff(play, d) ? [play.vfirst[d] ? 'first option ' + play.vfirst[d] : 'no first option'] : [])
     .concat(ballDiff(play, d) ? [play.vball[d] ? (play.ball ? 'football moved' : 'football added') : 'no football'] : []).join(', ');
@@ -756,6 +759,7 @@ function cleanPlay(o) {
       rn: typeof src.rn === 'string' ? src.rn.slice(0, 20) : 'Custom',
       mo: moOf(id, src.mo),
       fake: id !== 'QB' && src.fake === true,
+      bend: src.bend === true,
     };
   });
   const vars = {};
@@ -765,7 +769,7 @@ function cleanPlay(o) {
       const id = b.id, w = v[id] || (id === 'A' ? v.H : null);
       // a variation saved before it kept its own line-up and motion takes them from the base play, which is what it showed then
       if (w && Array.isArray(w.route)) (vars[d.id] = vars[d.id] || {})[id] = { route: pts(w.route), rn: typeof w.rn === 'string' ? w.rn.slice(0, 20) : 'Custom', delay: clamp(num(w.delay, 0), 0, 3),
-        x: clampX(num(w.x, b.x), 1, hw), y: clamp(num(w.y, b.y), YMIN + 1, 0), mo: w.mo === undefined ? (b.mo ? { x: b.mo.x, y: b.mo.y } : null) : moOf(id, w.mo), fake: id !== 'QB' && (w.fake === undefined ? !!b.fake : w.fake === true) };
+        x: clampX(num(w.x, b.x), 1, hw), y: clamp(num(w.y, b.y), YMIN + 1, 0), mo: w.mo === undefined ? (b.mo ? { x: b.mo.x, y: b.mo.y } : null) : moOf(id, w.mo), fake: id !== 'QB' && (w.fake === undefined ? !!b.fake : w.fake === true), bend: w.bend === undefined ? !!b.bend : w.bend === true };
     }
   }
   for (const d in vars) for (const q of players) if (!vars[d][q.id]) vars[d][q.id] = verCopy(q);
@@ -858,9 +862,29 @@ function zonesOf(rd, hw) {
   return zones;
 }
 
+/* The line a player runs, from where he is at the snap through his route points. With "Bend this route" on, every turn is a
+   curve instead of a hard corner: the straight parts stay straight, and the curve starts and ends up to BEND yards (or half
+   the leg, when it is shorter) either side of the turn. The board, thumbnails, print sheet, 3D view and the simulation all
+   use this, so what is drawn is what he runs. */
+const BEND = 5;
+function routeLine(p) {
+  const pts = [{ x: p.x, y: p.y }, ...p.route];
+  if (!p.bend || pts.length < 3) return pts;
+  const out = [pts[0]];
+  for (let i = 1; i < pts.length - 1; i++) {
+    const a = pts[i - 1], c = pts[i], b = pts[i + 1], la = dist(a, c), lb = dist(c, b);
+    if (la < 0.01 || lb < 0.01) { out.push(c); continue; }
+    const ra = Math.min(la / 2, BEND) / la, rb = Math.min(lb / 2, BEND) / lb;
+    const s0 = { x: c.x + (a.x - c.x) * ra, y: c.y + (a.y - c.y) * ra }, s1 = { x: c.x + (b.x - c.x) * rb, y: c.y + (b.y - c.y) * rb };
+    for (let k = 0; k <= 12; k++) { const u = k / 12, w = 1 - u; out.push({ x: w * w * s0.x + 2 * w * u * c.x + u * u * s1.x, y: w * w * s0.y + 2 * w * u * c.y + u * u * s1.y }); }
+  }
+  out.push(pts[pts.length - 1]);
+  return out.filter((q, i) => !i || dist(q, out[i - 1]) > 0.001);
+}
+
 /* ---------- simulation ---------- */
 function prep(p, L) {
-  const pts = [{ x: p.x, y: p.y }, ...p.route], segs = [];
+  const pts = routeLine(p), segs = [];
   let total = 0;
   for (let i = 0; i < pts.length - 1; i++) { const d = dist(pts[i], pts[i + 1]); segs.push(d); total += d; }
   return { id: p.id, pts, segs, total, v: L.spd * (p.spd || 1) * (p.id === 'QB' ? 0.8 : 1), delay: p.delay || 0 };
@@ -1040,8 +1064,8 @@ function buildScene(svg, sim, o) {
   // routes
   for (const p of players) {
     if (!p.route.length) continue;
-    const pts = [p, ...p.route], col = `var(--p-${p.id})`;
-    s += `<polyline class="route" stroke="${col}" points="${pts.map(q => bx(q.x) + ',' + by(q.y)).join(' ')}"${p.delay ? ' stroke-dasharray="7 5"' : ''}/>`;
+    const pts = routeLine(p), col = `var(--p-${p.id})`;
+    s += `<polyline class="route" stroke="${col}" points="${pts.map(q => (+bx(q.x)).toFixed(1) + ',' + (+by(q.y)).toFixed(1)).join(' ')}"${p.delay ? ' stroke-dasharray="7 5"' : ''}/>`;
     const a = pts[pts.length - 2], e = pts[pts.length - 1], ang = Math.atan2(by(e.y) - by(a.y), bx(e.x) - bx(a.x)) * 180 / Math.PI;
     s += `<path d="M0,0 L-9,-4.5 L-9,4.5 Z" fill="${col}" transform="translate(${bx(e.x)},${by(e.y)}) rotate(${ang}) scale(${ts})"/>`;
   }
@@ -1084,7 +1108,7 @@ function buildScene(svg, sim, o) {
     for (const p of players) {
       const w = sim.reads[p.id] && sim.reads[p.id].best;
       if (!p.route.length || !w) continue;
-      const pts = [p, ...p.route], a = pts[pts.length - 2], e = pts[pts.length - 1];
+      const pts = routeLine(p), a = pts[pts.length - 2], e = pts[pts.length - 1];
       const dx = bx(e.x) - bx(a.x), dy = by(e.y) - by(a.y), dl = Math.hypot(dx, dy) || 1, ux = dx / dl, uy = dy / dl;
       const label = pct(w.p) + (w.td ? ' TD' : ''), top1 = b && b.rid === p.id, pw = label.length * 4.3 + 2;
       const off = (5 + pw / 2 * Math.abs(ux) + 5 * Math.abs(uy)) * ts;
@@ -1174,7 +1198,7 @@ function renderVarBar() {
   const own = DEFENSES.filter(x => hasVar(state.play, x.id)).map(x => x.name);
   $('#varRow').hidden = true;
   const box = $('#varBar'); box.textContent = ''; box.hidden = false; box.classList.toggle('on', on);
-  const text = on ? `Everything you change now stays with ${name} only: routes, motion, fakes, where players line up, the first option and the football. ${sum ? `Different from the base play: ${sum}.` : 'Nothing is different yet.'}`
+  const text = on ? `Everything you change now stays with ${name} only: routes, bends, motion, fakes, where players line up, the first option and the football. ${sum ? `Different from the base play: ${sum}.` : 'Nothing is different yet.'}`
     : has ? `This is the base play. Against ${name} your players run their own variation (${sum}), which changes here do not touch.`
     : own.length ? `Changes here apply against every defense except ${join(own)}, which ${own.length > 1 ? 'have their' : 'has its'} own variation.`
     : `Changes here apply against every defense. Choose Only vs ${name} to change the play against this defense alone.`;
@@ -1240,6 +1264,9 @@ function renderPlayerCard() {
     h('button', { class: 'btn small', disabled: !p.route.length, onclick: () => { p.route = p.route.map(q => clampPt({ x: 2 * p.x - q.x, y: q.y })); changedPlay(); } }, 'Flip side'),
     h('button', { class: 'btn small', disabled: !p.route.length, onclick: () => { p.route = p.route.slice(0, -1); p.rn = p.route.length ? 'Custom' : 'Stay'; changedPlay(); } }, 'Undo last point'),
     h('button', { class: 'btn small', disabled: !p.route.length, onclick: () => { p.route = []; p.rn = 'Stay'; changedPlay(); } }, 'Clear route')));
+  box.append(h('div', { class: 'row' }, h('button', { class: 'switch', id: 'btnBend', 'aria-pressed': String(!!p.bend), onclick: () => { p.bend = !p.bend; changedPlay(); } }, h('i'), 'Bend this route'),
+    h('span', { class: 'note', text: (vd ? `Against ${DEF_BY_ID[vd].name} only. ` : '')
+      + (!p.bend ? 'Turns every hard corner in his route into a curve.' : p.route.length > 1 ? `${p.id === 'QB' ? 'Q' : p.id} runs a curve through every turn instead of a hard cut.` : 'On. Add a second point to give the route a turn to bend.') })));
   const stepper = h('div', { class: 'seg', role: 'group', 'aria-label': 'Start delay' },
     h('button', { 'aria-label': 'Less delay', onclick: () => { p.delay = Math.max(0, Math.round((p.delay - 0.25) * 100) / 100); changedPlay(); } }, '−'),
     h('button', { disabled: true, class: 'num' }, p.delay ? f1(p.delay) + 's late' : 'On the snap'),
@@ -1259,7 +1286,7 @@ function renderPlayerCard() {
   }
   if (p.id !== 'QB') box.append(h('div', { class: 'row' }, h('button', { class: 'switch', id: 'btnFake', 'aria-pressed': String(!!p.fake), onclick: () => setFake(p, !p.fake) }, h('i'), 'Fake handoff'),
     h('span', { class: 'note', text: (vd ? `Against ${DEF_BY_ID[vd].name} only. ` : '') + (p.fake ? `${p.id} fakes taking the handoff. He is drawn with a dotted outline and no fill, and he is not graded as a throw.` : 'Shows him as the fake: a dotted outline with no fill. Draw his route for where he carries the fake.') })));
-  box.append(h('p', { class: 'note', text: 'Tap the board to add a point to this route. Drag a point to bend it.' }));
+  box.append(h('p', { class: 'note', text: 'Tap the board to add a point to this route. Drag a point to move it.' }));
 }
 /* Turns the fake handoff on or off for one player, in the version being edited. The fake cannot also be the first option. */
 function setFake(p, on) {
@@ -1652,7 +1679,7 @@ function thumb(play, o = {}) {
   for (const p of play.players) {
     if (p.mo) s += `<path d="M${zigPts(+X(p.mo.x), +Y(p.mo.y), +X(p.x), +Y(p.y), call ? 1.5 : 2, call ? 4.5 : 5.5).map(q => q[0].toFixed(1) + ',' + q[1].toFixed(1)).join(' L')}" fill="none" stroke="var(--p-${p.id})" stroke-width="${call ? 0.7 : big ? 1.2 : 2}" stroke-linejoin="round" stroke-linecap="round"/>`;
     if (!p.route.length) continue;
-    const pts = [p, ...p.route], e = pts[pts.length - 1], a = pts[pts.length - 2];
+    const pts = routeLine(p), e = pts[pts.length - 1], a = pts[pts.length - 2];
     s += `<polyline points="${pts.map(q => X(q.x) + ',' + Y(q.y)).join(' ')}" fill="none" stroke="var(--p-${p.id})" stroke-width="${rw}" stroke-linecap="round" stroke-linejoin="round"/>`;
     s += `<path d="M0,0 L-10,-5.5 L-10,5.5 Z" fill="var(--p-${p.id})" transform="translate(${X(e.x)},${Y(e.y)}) rotate(${(Math.atan2(Y(e.y) - Y(a.y), X(e.x) - X(a.x)) * 180 / Math.PI).toFixed(1)}) scale(${ah})"/>`;
   }
@@ -2049,10 +2076,11 @@ function pdfField(doc, play, defId, B, o = {}) {
   }
   for (const p of players) {
     if (!p.route.length) continue;
-    const pts = [p, ...p.route], col = PRINT_COL[p.id];
+    const pts = routeLine(p), col = PRINT_COL[p.id];
     doc.setDrawColor(col); doc.setFillColor(col); doc.setLineWidth(1.7 * u);
     doc.setLineDashPattern(p.delay ? [4 * u, 3 * u] : [], 0);
-    for (let i = 0; i < pts.length - 1; i++) doc.line(X(pts[i].x), Y(pts[i].y), X(pts[i + 1].x), Y(pts[i + 1].y));
+    if (p.bend && pts.length > 2) { doc.setLineJoin('round'); doc.lines(pts.slice(1).map((q, i) => [X(q.x) - X(pts[i].x), Y(q.y) - Y(pts[i].y)]), X(pts[0].x), Y(pts[0].y), [1, 1], 'S', false); doc.setLineJoin('miter'); }
+    else for (let i = 0; i < pts.length - 1; i++) doc.line(X(pts[i].x), Y(pts[i].y), X(pts[i + 1].x), Y(pts[i + 1].y));
     doc.setLineDashPattern([], 0);
     const a = pts[pts.length - 2], e = pts[pts.length - 1], ex = X(e.x), ey = Y(e.y), ang = Math.atan2(ey - Y(a.y), ex - X(a.x));
     const tip = (len, off) => [ex + Math.cos(ang + off) * len, ey + Math.sin(ang + off) * len];
@@ -2416,7 +2444,7 @@ function build3D(sim) {
   }
   for (const p of (sim.players || state.play.players)) {
     if (!p.route.length) continue;
-    const pts = [p, ...p.route], mat = new THREE.MeshBasicMaterial({ color: P_HEX[p.id] });
+    const pts = routeLine(p), mat = new THREE.MeshBasicMaterial({ color: P_HEX[p.id] });
     for (let i = 0; i < pts.length - 1; i++) {
       const a = pts[i], b = pts[i + 1], len = dist(a, b); if (len < 0.05) continue;
       const seg = new THREE.Mesh(new THREE.BoxGeometry(len, 0.03, 0.24), mat.clone());

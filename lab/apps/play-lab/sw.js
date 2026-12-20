@@ -1,7 +1,7 @@
 /* Play Lab offline worker. Keeps a copy of every file the app needs on this device, so the app
    opens and runs with no service. VERSION changes whenever one of those files changes; the browser
    then fetches the new set in the background and the app offers to reload. */
-const VERSION = 'bf843249db09';
+const VERSION = 'd313108721d6';
 const CACHE = 'playlab-' + VERSION;
 const FILES = ['./', 'sync.js', 'manifest.webmanifest', 'vendor/fonts.css', 'vendor/jspdf.umd.min.js', 'vendor/three.min.js', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png', 'vendor/fonts/barlow-latin-400-normal.woff2', 'vendor/fonts/barlow-latin-500-normal.woff2', 'vendor/fonts/barlow-latin-600-normal.woff2', 'vendor/fonts/barlow-latin-700-normal.woff2', 'vendor/fonts/big-shoulders-display-latin-600-normal.woff2', 'vendor/fonts/big-shoulders-display-latin-800-normal.woff2'];
 
