@@ -30,4 +30,8 @@ designing or writing copy.
 - The play lab (`lab/apps/play-lab/`, flag football play designer and sideline play caller) is a personal coaching
   tool: it keeps its own chalkboard look, not the brand. It runs offline from the iPad Home Screen; `index.html` is the
   whole app, and the deploy workflow stamps `sw.js` so devices pick up changes. Details: `lab/apps/play-lab/README.md`.
+- Christmas Jeopardy (`lab/apps/christmas-jeopardy/`) is a personal family game: it keeps the look of its Canva deck
+  (kraft paper, brushed white panels, green and red lettering), not the brand. The gameplay screen (`index.html`) and the
+  phone player screen (`play/`) pair through `api.php` with a 4-letter code. Questions live in `questions.js`.
+  Details: `lab/apps/christmas-jeopardy/README.md`.
 - This repo is public: anything committed is visible on GitHub even before it is published.
