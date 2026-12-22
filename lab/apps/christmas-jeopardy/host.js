@@ -371,7 +371,7 @@
   function scoreCard(i) {
     var up = S.turn === i;
     return '<div class="score brush' + (up ? ' up' : '') + '">' +
-      '<span class="score-name' + (teamName(i).length > 12 ? ' long' : '') + '">' + esc(teamName(i)) + '</span>' +
+      '<span class="score-name' + (teamName(i).length > 10 ? ' long' : '') + '">' + esc(teamName(i)) + '</span>' +
       '<span class="score-num">' + S.teams[i].score + '</span>' +
       '<span class="score-adj">' +
         '<button data-act="adj" data-team="' + i + '" data-d="-50" aria-label="Take 50 from ' + esc(teamName(i)) + '">−</button>' +

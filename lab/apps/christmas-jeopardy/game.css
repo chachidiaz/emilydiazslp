@@ -176,7 +176,7 @@ body.host { overflow: hidden; }
 .score:last-child { right: 0; }
 .score-name { flex: 1; min-width: 0; font: 700 50px/1 var(--display); text-transform: uppercase; letter-spacing: .03em;
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding: 6px 0; }
-.score-name.long { font-size: 34px; line-height: .98; white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+.score-name.long { font-size: 38px; line-height: .96; white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
 .score-num { font: 700 104px/1 var(--display); color: var(--red); padding-bottom: 6px; }
 .score-adj { display: flex; flex-direction: column; gap: 6px; }
 .score-adj button { width: 40px; height: 40px; border-radius: 50%; border: 3px solid var(--shade); background: #fff;
@@ -201,8 +201,8 @@ body.host { overflow: hidden; }
 .tile:not(.done):not(.empty):hover { transform: scale(1.04) rotate(-.8deg); }
 .tile-pts { font: 700 62px/.9 var(--display); letter-spacing: .03em; }
 .tile-type { font: 700 16px/1 var(--body); text-transform: uppercase; letter-spacing: .16em; color: #f1c9a0; margin-top: 3px; }
-.tile.done { cursor: default; color: rgba(94, 10, 13, .3); }
-.tile.done::before { background: rgba(94, 10, 13, .1); box-shadow: none; }
+.tile.done { cursor: default; color: rgba(94, 10, 13, .32); }
+.tile.done::before { background: #e3d5c3; box-shadow: none; }
 .tile.done .tile-type { color: inherit; }
 .tile.done .tile-pts { text-decoration: line-through; text-decoration-thickness: 4px; }
 .tile.empty::before { background: none; box-shadow: none; filter: none; border: 3px dashed rgba(94, 10, 13, .2); }
