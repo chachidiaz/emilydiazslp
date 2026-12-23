@@ -117,8 +117,7 @@
     var own = [], others = [], old = [], dealt = {};
     var id = type(c, t).id;
     G.categories.forEach(function (_, k) {
-      if (type(k, t).id !== id) return;
-      options(k, t).forEach(function (item, i) {
+      Sync.bank(G, k, id).forEach(function (item, i) {
         var pile = S.heard.indexOf(answerKey(item.a)) >= 0 ? old : k === c ? own : others;
         pile.push({ ref: k + '-' + i, key: answerKey(item.a) });
       });
@@ -137,7 +136,7 @@
 
   function roundCard(ref) {
     var at = ref.split('-');
-    return options(+at[0], S.q.t)[+at[1]];
+    return Sync.bank(G, +at[0], type(S.q.c, S.q.t).id)[+at[1]];
   }
 
   function openSquare(c, t) {

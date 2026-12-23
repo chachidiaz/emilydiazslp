@@ -118,34 +118,17 @@ window.CJ_GAME = {
     {
       name: 'So Not Christmas',
       blurb: 'about holiday traditions around the world, not christmas',
-      // The 200 square here is trivia instead of Taboo; its questions are in the `taboo` list below.
-      swap: { taboo: 'trivia' },
+      // This category has no Taboo: 200 is Bad Description, and 300 is a second trivia square.
+      swap: { taboo: { type: 'bad', list: 'bad' }, bad: { type: 'trivia', list: 'trivia300' } },
       questions: {
         trivia: [
           { q: 'How many candles does a full Hanukkah menorah hold?', a: '9' },
           { q: 'Which country has Thanksgiving in October?', a: 'Canada' },
           { q: 'In Central European Alpine folklore, what is the name of the horned, half-goat, half-demon creature who accompanies Saint Nicholas and punishes misbehaving children during the Christmas season?', a: 'Krampus' },
         ],
-        taboo: [
-          { q: 'Diwali is known as the festival of what?', a: 'Lights' },
-          { q: 'Which country is the home of Holi, the festival of colors?', a: 'India' },
-          { q: 'What four-sided spinning top do kids play with during Hanukkah?', a: 'A dreidel' },
-          { q: 'In Spain, people eat 12 of what at midnight on New Year’s Eve for good luck?', a: 'Grapes' },
-          { q: 'What color are the envelopes of money given at Lunar New Year?', a: 'Red' },
+        trivia300: [
           { q: 'Lunar New Year celebrations end with a festival named after what glowing decoration?', a: 'Lanterns' },
-          { q: 'What is traditionally hidden inside a king cake?', a: 'A tiny baby' },
-          { q: 'Eid al-Fitr celebrates the end of what month of fasting?', a: 'Ramadan' },
-          { q: 'Which country does Oktoberfest come from?', a: 'Germany' },
-          { q: 'Punxsutawney Phil, the famous groundhog, lives in which U.S. state?', a: 'Pennsylvania' },
-          { q: 'Before pumpkins, people in Ireland carved jack-o’-lanterns out of what vegetable?', a: 'Turnips' },
-          { q: 'Which country celebrates Bastille Day on July 14?', a: 'France' },
-          { q: 'What orange flower covers the altars on Day of the Dead?', a: 'Marigolds' },
-          { q: 'What flat, cracker-like bread is eaten during Passover?', a: 'Matzo' },
-          { q: 'What song do people traditionally sing at midnight on New Year’s Eve?', a: 'Auld Lang Syne' },
-          { q: 'What giant party fills the streets of Rio de Janeiro right before Lent?', a: 'Carnival' },
           { q: 'What holiday on June 19 marks the end of slavery in the United States?', a: 'Juneteenth' },
-          { q: 'At Midsummer in Sweden, people dance around what?', a: 'A maypole' },
-          { q: 'What is the name of Thailand’s New Year festival, famous for its giant water fights?', a: 'Songkran' },
           { q: 'Every spring in Japan, people picnic under what blooming trees?', a: 'Cherry blossoms' },
         ],
         bad: [

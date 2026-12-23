@@ -32,17 +32,25 @@
   }
 
   // The question type on square (category c, row t). A category can swap a row's type for another
-  // (`swap` in questions.js); the square keeps the row's points.
+  // (`swap` in questions.js: the type to play, and which of its lists to use); the square keeps the
+  // row's points.
   function square(G, c, t) {
     var row = G.types[t];
-    var other = (G.categories[c].swap || {})[row.id];
-    if (!other) return row;
-    var ty = G.types.filter(function (x) { return x.id === other; })[0];
+    var swap = (G.categories[c].swap || {})[row.id];
+    if (!swap) return row;
+    var ty = G.types.filter(function (x) { return x.id === swap.type; })[0];
     return Object.assign({}, ty, { points: row.points });
   }
 
   function options(G, c, t) {
-    return G.categories[c].questions[G.types[t].id] || [];
+    var row = G.types[t].id;
+    var swap = (G.categories[c].swap || {})[row];
+    return bank(G, c, swap ? swap.list : row);
+  }
+
+  // One of a category's question lists, by name.
+  function bank(G, c, list) {
+    return G.categories[c].questions[list] || [];
   }
 
   // How many times a square can be played: once, or up to three times in "all three" mode.
@@ -67,5 +75,5 @@
     return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0');
   }
 
-  window.CJSync = { call: call, square: square, options: options, plays: plays, squaresLeft: squaresLeft, esc: escapeHtml, clock: clock };
+  window.CJSync = { call: call, square: square, options: options, bank: bank, plays: plays, squaresLeft: squaresLeft, esc: escapeHtml, clock: clock };
 })();

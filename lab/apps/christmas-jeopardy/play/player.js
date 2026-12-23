@@ -262,7 +262,7 @@
         ' Tap Got it or Pass and the next one comes up.</p>';
     } else if (rd.stage === 'live' && pos < deck.length) {
       var at = deck[pos].split('-');
-      var item = options(+at[0], q.t)[+at[1]];
+      var item = Sync.bank(G, +at[0], type(q.c, q.t).id)[+at[1]];
       html += '<p class="p-kicker">Number ' + (pos + 1) + (bad ? ' · read this out loud' : ' · describe this') + '</p>' +
         (bad
           ? '<p class="p-text' + (item.q.length > 110 ? ' long' : '') + '">' + esc(item.q) + '</p>' +

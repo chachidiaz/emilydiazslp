@@ -32,7 +32,8 @@ one. Every one a team gets is worth the square's points, and the counts can be c
 are added. A round starts with its own category's list, then draws on the other categories' lists if it
 runs out; an answer that has already come up in the game isn't dealt again unless the bank runs dry.
 
-**So Not Christmas, 200** is trivia instead of Taboo (`swap` in `questions.js`).
+**So Not Christmas** has no Taboo: its 200 square is Bad Description and its 300 square is a second trivia
+square (`swap` in `questions.js`).
 
 ## What the phone shows
 
