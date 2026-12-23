@@ -214,7 +214,9 @@ window.CJ_GAME = {
           { s: 'MALTASE', hint: 'no spaces', a: 'Tamales' },
           { s: 'BRANCERRY', hint: 'no spaces', a: 'Cranberry' },
         ],
-        charades: [],
+        charades: [
+          { a: 'Decorating a gingerbread house' },
+        ],
         reverse: [
           { a: 'Roasting marshmallows over a fire' },
         ],
