@@ -265,7 +265,7 @@
       var item = Sync.bank(G, +at[0], type(q.c, q.t).id)[+at[1]];
       html += '<p class="p-kicker">Number ' + (pos + 1) + (bad ? ' · read this out loud' : ' · describe this') + '</p>' +
         (bad
-          ? '<p class="p-text' + (item.q.length > 110 ? ' long' : '') + '">' + esc(item.q) + '</p>' +
+          ? '<p class="p-text' + (item.q.length > 70 ? ' long' : '') + '">' + esc(item.q) + '</p>' +
             '<p class="p-kicker no">Answer (don’t say it!)</p><p class="p-word answer small">' + esc(item.a) + '</p>'
           : '<p class="p-word">' + esc(item.a) + '</p>' +
             '<p class="p-kicker no">Can’t say</p><ul class="p-no">' + item.no.map(function (w) { return '<li>' + esc(w) + '</li>'; }).join('') + '</ul>') +
