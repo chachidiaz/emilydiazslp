@@ -415,7 +415,9 @@ window.CJ_GAME = {
           { s: 'NHAAEZRT', hint: 'no spaces', a: 'Nazareth' },
           { s: 'NALEMMEU', hint: 'no spaces', a: 'Emmanuel' },
         ],
-        charades: [],
+        charades: [
+          { a: 'Gold, frankincense, and myrrh' },
+        ],
         reverse: [
           { a: 'A living nativity scene' },
         ],
