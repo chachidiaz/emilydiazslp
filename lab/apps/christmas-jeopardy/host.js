@@ -175,7 +175,7 @@
     var free = freeOptions(q.c, q.t);
     if (free.length < 2) return;
     q.o = free[(free.indexOf(q.o) + 1) % free.length];
-    q.timer = newTimer(type(q.c, q.t).seconds);
+    timerReset();
     commit();
   }
 
@@ -225,7 +225,28 @@
     tm.running = false;
   }
   function timerReset() {
-    S.q.timer = newTimer(type(S.q.c, S.q.t).seconds);
+    S.q.timer = newTimer(S.q.timer.len / 1000);
+  }
+  // Add or take off seconds. Before the clock starts this sets the turn's length (so in a round both
+  // teams get it); once it has started, only this turn changes. Taking off stops at 10 seconds.
+  function timerAdjust(seconds) {
+    var q = S.q;
+    if (!q || (q.round && q.round.stage === 'done')) return;
+    var tm = q.timer;
+    var now = timerLeft();
+    var next = Math.min(600000, Math.max(Math.min(now, 10000), now + seconds * 1000));
+    if (!tm.running && tm.left === tm.len) tm.len = next;
+    tm.left = next;
+    if (tm.running) tm.endsAt = Date.now() + next;
+    showClock();
+    commit({ render: false });
+  }
+  function showClock() {
+    var el = document.getElementById('timer');
+    var ms = timerLeft();
+    if (!el) return;
+    el.textContent = Sync.clock(ms);
+    el.parentNode.classList.toggle('low', S.q.timer.running && ms <= 10000);
   }
 
   var audio = null;
@@ -250,12 +271,8 @@
   setInterval(function () {
     var q = S.q;
     if (!q || S.phase !== 'question') return;
-    var el = document.getElementById('timer');
     var ms = timerLeft();
-    if (el) {
-      el.textContent = Sync.clock(ms);
-      el.classList.toggle('low', q.timer.running && ms <= 10000);
-    }
+    showClock();
     if (q.timer.running && ms <= 0) {
       q.timer.running = false;
       q.timer.left = 0;
@@ -486,7 +503,11 @@
       '<div class="q-cat brush">' + esc(G.categories[q.c].name) + '</div>' +
       '<div class="q-type"><div class="q-type-box brush"><span class="q-type-name">' + esc(ty.name) + '</span>' +
         '<span class="q-pts' + (p !== ty.points ? ' changed' : '') + '">' + p + (q.round ? '<small>each</small>' : '') + '</span></div></div>' +
-      '<button class="timer" id="timer" data-act="timer" title="Start or pause the timer (T)">' + Sync.clock(timerLeft()) + '</button>' +
+      '<div class="clock">' +
+        '<button class="clock-adj" data-act="time" data-d="-10" aria-label="Take off 10 seconds" title="Take off 10 seconds (-)">−10</button>' +
+        '<button class="timer" id="timer" data-act="timer" title="Start or pause the timer (T)">' + Sync.clock(timerLeft()) + '</button>' +
+        '<button class="clock-adj" data-act="time" data-d="10" aria-label="Add 10 seconds" title="Add 10 seconds (+)">+10</button>' +
+      '</div>' +
     '</header>';
   }
 
@@ -864,6 +885,7 @@
     keep: function () { ui.confirmEnd = false; render(); },
     end: function () { ui.confirmEnd = false; S.phase = 'final'; commit(); },
     close: closeQuestion,
+    time: function (el) { timerAdjust(+el.dataset.d); },
     timer: function () {
       var rd = S.q.round;
       if (rd && rd.stage !== 'live') return;
@@ -921,6 +943,8 @@
     if (S.phase === 'slides') {
       if (k === 'ArrowRight' || k === ' ' || k === 'PageDown') { e.preventDefault(); slideNext(); }
       if (k === 'ArrowLeft' || k === 'PageUp') { e.preventDefault(); slidePrev(); }
+    } else if (S.phase === 'question' && (k === '+' || k === '=' || k === '-')) {
+      timerAdjust(k === '-' ? -10 : 10);
     } else if (S.phase === 'question' && !S.q.round) {
       if (k === 't' || k === 'T') acts.timer();
       if ((k === 'a' || k === 'A') && !S.q.revealed) acts.reveal();

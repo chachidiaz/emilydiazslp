@@ -21,7 +21,8 @@ green and red lettering) instead of the Emily Diaz SLP brand. No login: the 4-le
 A picked square grows to fill the screen before its question opens, and **Show answer** on a Word Scramble
 moves the letters into order. Both are skipped on a device set to reduce motion.
 
-On a question the host can start the timer, mark "Elf help" (half points), swap in a different
+On a question the host can start the timer, add or take off 10 seconds with the buttons beside it (or the `+`
+and `-` keys; before a round starts, the change applies to both teams), mark "Elf help" (half points), swap in a different
 question, show the answer and then give the points to either team or nobody. Three random Word Scramble
 squares are secretly a daily double; that shows when the square opens. The game is saved on the
 gameplay computer after every move, so a refresh offers **Resume game**.

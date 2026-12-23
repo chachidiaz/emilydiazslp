@@ -224,16 +224,21 @@ body.host { overflow: hidden; }
 /* A question */
 .q-head { position: absolute; left: 60px; right: 60px; top: 34px; height: 130px; display: flex; align-items: center; gap: 30px; }
 .q-cat { font: 700 34px/1.1 var(--body); text-transform: uppercase; padding: 32px 40px; transform: rotate(-1.2deg); }
-.q-type { flex: 1; display: flex; justify-content: center; }
+.q-type { flex: 1 0 auto; display: flex; justify-content: center; }
 .q-type-box { display: flex; align-items: center; gap: 26px; padding: 10px 40px 14px; transform: rotate(.8deg); }
 .q-type-box::before { filter: url(#rough-sm); }
 .q-type-name { font: 700 70px/1 var(--display); text-transform: uppercase; letter-spacing: .05em; color: var(--red); }
 .q-pts { font: 700 70px/1 var(--display); color: var(--cream); background: var(--deep); border-radius: 18px; padding: 8px 30px 16px;
   box-shadow: inset 0 -7px 0 var(--deep-dark); transform: rotate(2deg); }
 .q-pts.changed { background: var(--green); box-shadow: inset 0 -7px 0 var(--green-dark); }
-.timer { width: 230px; height: 116px; border-radius: 999px; border: 6px solid var(--green); background: #fff;
-  font: 700 76px/1 var(--display); color: var(--green); letter-spacing: .03em; padding: 0 0 8px; font-variant-numeric: tabular-nums; }
-.timer.low { border-color: var(--red); color: var(--red); animation: pulse 1s infinite; }
+.clock { flex: none; display: flex; align-items: center; height: 116px; padding: 0 14px; border-radius: 999px; border: 6px solid var(--green);
+  background: #fff; color: var(--green); }
+.timer { width: 176px; height: 100%; padding: 0 0 8px; border: 0; background: none; color: inherit; font: 700 70px/1 var(--display); letter-spacing: .03em; }
+.clock-adj { width: 64px; height: 64px; border-radius: 50%; border: 3px solid var(--shade); background: #fff; color: #7b6d5a; font: 700 23px/1 var(--body); padding: 0; }
+.clock-adj:hover { border-color: var(--green); color: var(--green); }
+.clock-adj:active { transform: scale(.92); }
+.clock.low { border-color: var(--red); color: var(--red); }
+.clock.low .timer { animation: pulse 1s infinite; } /* only the numbers, so the buttons hold still */
 @keyframes pulse { 50% { transform: scale(1.06); } }
 
 .q-card { position: absolute; left: 150px; right: 150px; top: 208px; height: 672px; padding: 50px 90px;
@@ -342,7 +347,7 @@ body.host { overflow: hidden; }
 
 @media (prefers-reduced-motion: reduce) {
   .btn, .nav, .tile, .how p { transition: none; }
-  .ribbon.pop, .timer.low { animation: none; }
+  .ribbon.pop, .clock.low .timer { animation: none; }
 }
 
 /* ---------- 3. player screen (phone) ---------- */
