@@ -6,7 +6,8 @@
 //   taboo          { a: 'the word', no: ['words', 'you', 'cannot', 'say'] }
 //   bad            { q: 'the bad description', a: 'the answer' }
 //   scramble       { s: 'JUMBLEDLETTERS', hint: '2 spaces', a: 'the answer' }
-//   charades / reverse   { a: 'what to act out' }
+//   charades       { a: 'what to act out' }
+//   pictionary     { a: 'what to draw' }
 // A type with an empty list ([]) shows as an empty square on the board.
 //
 // Taboo and Bad Description are rounds (`round: true`): both teams get one timed turn, going through
@@ -18,29 +19,31 @@ window.CJ_GAME = {
   date: 'December 2026',
   teams: ['Team Naughty', 'Team Nice'],
   santaSays: 'Merry Christmas you filthy mexicans!',   // the last word, on the ending screen
+  stealSeconds: 10,      // how long the other team gets to steal (types marked `steal: true` below)
   doubles: 3,            // how many Word Scramble squares are secretly a daily double
 
   // In board order, top row to bottom row. `seconds` is the timer each one starts with;
   // `short` is the label on the phone's small squares and `slide` the name on the rules slide.
   types: [
-    { id: 'trivia', name: 'Trivia', short: 'Trivia', slide: 'Basic trivia questions', points: 100, seconds: 30,
+    { id: 'trivia', name: 'Trivia', short: 'Trivia', slide: 'Basic trivia questions', points: 100, seconds: 30, steal: true,
       blurb: '' },
     { id: 'taboo', name: 'Taboo', short: 'Taboo', slide: 'Taboo', points: 200, seconds: 40, round: true,
       blurb: 'Say a list of words to describe the answer without saying the forbidden words.' },
     { id: 'bad', name: 'Bad Description', short: 'Bad desc', slide: 'Bad descriptions', points: 300, seconds: 40, round: true,
       blurb: 'A sentence that describes the answer but is just a really bad description.' },
-    { id: 'scramble', name: 'Word Scramble', short: 'Scramble', slide: 'Word scramble', points: 400, seconds: 60,
+    { id: 'scramble', name: 'Word Scramble', short: 'Scramble', slide: 'Word scramble', points: 400, seconds: 60, steal: true,
       blurb: 'The answer jumbled up. One player must unscramble the words.' },
     { id: 'charades', name: 'Charades', short: 'Charades', slide: 'Charades', points: 500, seconds: 60,
       blurb: 'One player acts it out using only actions, no sounds or words.' },
-    { id: 'reverse', name: 'Reverse Charades', short: 'Reverse', slide: 'Reverse charades', points: 600, seconds: 60,
-      blurb: 'The whole team acts it out but only one player answers.' },
+    { id: 'pictionary', name: 'Pictionary', short: 'Draw it', slide: 'Pictionary', points: 600, seconds: 60, steal: true,
+      blurb: 'One player draws it on the phone or tablet while the team guesses. No letters or numbers.' },
   ],
 
   howToPlay: [
     '2 teams play against one another.',
     'Every player chooses a category and a question for a specific amount of points.',
     'If the team/player correctly answers the questions, the team wins that point.',
+    'Miss a trivia, word scramble or pictionary? The other team gets 10 seconds to steal it.',
     'Some word scrambles are a daily double. Taboo and bad descriptions are all plays: each team gets 40 seconds.',
     'Every question is worth a certain amount of points. Need help? Ask your buddy elfs but only gain half the points.',
     'After you see the category, feel free to switch players without a point deduction.',
@@ -109,7 +112,7 @@ window.CJ_GAME = {
           { a: 'Baby, It’s Cold Outside' },
           { a: 'We Wish You a Merry Christmas' },
         ],
-        reverse: [
+        pictionary: [
           { a: 'Rockin’ Around the Christmas Tree' },
           { a: 'The Little Drummer Boy' },
           { a: 'Here Comes Santa Claus' },
@@ -157,7 +160,7 @@ window.CJ_GAME = {
           { a: 'Trick-or-treating' },
           { a: 'Breaking a piñata' },
         ],
-        reverse: [
+        pictionary: [
           { a: 'A Thanksgiving parade with giant balloons' },
           { a: 'An Easter egg hunt' },
           { a: 'Throwing beads from a Mardi Gras float' },
@@ -222,7 +225,7 @@ window.CJ_GAME = {
         charades: [
           { a: 'Decorating a gingerbread house' },
         ],
-        reverse: [
+        pictionary: [
           { a: 'Roasting marshmallows over a fire' },
         ],
       },
@@ -285,7 +288,7 @@ window.CJ_GAME = {
           { a: 'How the Grinch Stole Christmas' },
           { a: 'Frosty the Snowman' },
         ],
-        reverse: [
+        pictionary: [
           { a: 'Kevin’s booby traps getting the burglars (Home Alone)' },
           { a: 'The snowball fight (Elf)' },
           { a: 'A tongue stuck to the flagpole (A Christmas Story)' },
@@ -353,7 +356,7 @@ window.CJ_GAME = {
           { a: 'Hula hoop' },
           { a: 'Pogo stick' },
         ],
-        reverse: [
+        pictionary: [
           { a: 'Hungry Hungry Hippos' },
           { a: 'Twister' },
           { a: 'Rock ’Em Sock ’Em Robots' },
@@ -419,7 +422,7 @@ window.CJ_GAME = {
         charades: [
           { a: 'Gold, frankincense, and myrrh' },
         ],
-        reverse: [
+        pictionary: [
           { a: 'A living nativity scene' },
         ],
       },

@@ -154,6 +154,8 @@
       S.q.flag = S.flags[tid(c, t)] || '';
       S.q.revealed = false;
       S.q.elf = false;
+      S.q.steal = false;
+      if (ty.id === 'pictionary') S.q.pad = newPad();
     }
     S.phase = 'question';
     var zoom = tileZoom(c, t);
@@ -161,20 +163,41 @@
     zoom();
   }
 
-  function points() {
+  // What the open question is worth: to a team if one is given, otherwise to whoever is answering now.
+  // Elf help halves it for the team that asked for help, not for a team that steals.
+  function points(who) {
     var q = S.q;
     var p = type(q.c, q.t).points;
     if (q.flag === 'double') p *= 2;
-    if (q.elf) p /= 2;
+    if (q.elf && (who === undefined ? !q.steal : who === S.turn)) p /= 2;
     return p;
+  }
+
+  // The first team missed: the other team gets one short turn before the answer is shown.
+  function steal() {
+    var q = S.q;
+    if (!q || q.round || q.revealed || q.steal || !type(q.c, q.t).steal) return;
+    q.steal = true;
+    q.timer = newTimer(G.stealSeconds);
+    timerStart();
+    commit();
+  }
+  function timeUp() {
+    return !S.q.timer.running && S.q.timer.left <= 0;
+  }
+
+  // Names one drawing, so a stroke that arrives late can't land on the next question's board.
+  function newPad() {
+    return (Math.random().toString(36) + '0000000000').slice(2, 12);
   }
 
   function swapQuestion() {
     var q = S.q;
-    if (!q || q.round || q.revealed) return;
+    if (!q || q.round || q.revealed || q.steal) return;
     var free = freeOptions(q.c, q.t);
     if (free.length < 2) return;
     q.o = free[(free.indexOf(q.o) + 1) % free.length];
+    if (q.pad) q.pad = newPad();
     timerReset();
     commit();
   }
@@ -183,9 +206,8 @@
   function award(who) {
     var q = S.q;
     if (!q) return;
-    var p = points();
     var id = tid(q.c, q.t);
-    var gains = [0, 1].map(function (i) { return who === 'round' ? q.round.got[i] * p : who === i ? p : 0; });
+    var gains = [0, 1].map(function (i) { return who === 'round' ? q.round.got[i] * points(i) : who === i ? points(i) : 0; });
     gains.forEach(function (gain, i) { S.teams[i].score += gain; });
     S.last = gains.map(function (gain, i) { return gain ? teamName(i) + ' +' + gain : ''; }).filter(Boolean).join(', ') || 'No points that time';
     if (!q.round) S.heard.push(answerKey(options(q.c, q.t)[q.o].a));
@@ -217,6 +239,7 @@
     if (tm.left <= 0) tm.left = tm.len;
     tm.running = true;
     tm.endsAt = Date.now() + tm.left;
+    S.q.begun = true;
   }
   function timerPause() {
     var tm = S.q.timer;
@@ -486,10 +509,12 @@
 
   // The ribbon pops in once, when the question opens, not on every redraw after that.
   function ribbon(q) {
-    if (!q.flag) return '';
-    var key = q.c + '-' + q.t + '-' + q.o;
+    var stealing = q.steal && !q.revealed;
+    if (!q.flag && !stealing) return '';
+    var key = q.c + '-' + q.t + '-' + q.o + (stealing ? '-steal' : '');
     var pop = ui.popKey === key ? '' : ' pop';
     ui.popKey = key;
+    if (stealing) return '<p class="ribbon green' + pop + '">Steal!</p>';
     return q.flag === 'double'
       ? '<p class="ribbon' + pop + '">Daily double!</p>'
       : '<p class="ribbon green' + pop + '">All play!</p>';
@@ -593,8 +618,10 @@
     var q = S.q;
     var ty = type(q.c, q.t);
     var item = options(q.c, q.t)[q.o];
-    var who = esc(teamName(S.turn)) + '’s question';
-    var body = '<p class="q-kicker">' + who + (q.elf ? ' · buddy elf help, half points' : '') + '</p>';
+    var other = esc(teamName(1 - S.turn));
+    var who = q.steal ? other + (q.revealed ? '’s steal' : ' can steal it') : esc(teamName(S.turn)) + '’s question';
+    if (!q.revealed && timeUp()) who = q.steal ? 'Time’s up' : 'Time’s up' + (ty.steal ? ' · ' + other + ' can steal it' : '');
+    var body = '<p class="q-kicker">' + who + (q.elf && !q.steal ? ' · buddy elf help, half points' : '') + '</p>';
     var phone = '<p class="q-phone">' + ICON.phone + 'The answer is on the player screen.</p>';
     if (ty.id === 'trivia') {
       body += '<p class="q-text' + (item.q.length > 150 ? ' long' : '') + '">' + esc(item.q) + '</p>';
@@ -602,11 +629,20 @@
       body += (q.revealed ? solvedTiles(item) : scrambleTiles(item.s)) + '<p class="q-hint">Hint: ' + esc(item.hint) + '</p>';
     } else if (ty.id === 'charades') {
       body += '<p class="q-text">One player acts it out.</p><p class="q-sub">Actions only. No sounds, no words.</p>' + (q.revealed ? '' : phone);
-    } else if (ty.id === 'reverse') {
-      body += '<p class="q-text">The whole team acts it out.</p><p class="q-sub">Only one player answers. Guesser, no peeking at the phone!</p>' + (q.revealed ? '' : phone);
+    } else if (ty.id === 'pictionary') {
+      if (!q.revealed) {
+        body += q.steal
+          ? '<p class="q-text">What is it, ' + other + '?</p><p class="q-sub">Guess from the drawing before the clock runs out!</p>'
+          : timeUp() ? '<p class="q-text">Pencils down!</p>'
+          : '<p class="q-text">One player draws it.</p><p class="q-sub">No letters, no numbers, no talking. The clock starts with the first line.</p>' + phone;
+      }
     }
     if (q.revealed && ty.id !== 'scramble') {
       body += '<div class="q-answer"><span>Answer</span><p class="' + (item.a.length > 60 ? 'long' : '') + '">' + esc(item.a) + '</p></div>';
+    }
+    if (q.pad) {
+      body = '<div class="q-board"><canvas width="1800" height="1350" role="img" aria-label="The drawing"></canvas>' +
+        '<p>The drawing shows up here</p></div><div class="q-side">' + body + '</div>';
     }
     return body;
   }
@@ -614,18 +650,25 @@
   function questionControls() {
     var q = S.q;
     var tm = q.timer;
-    var p = points();
-    var html = '<button class="btn sm white" data-act="close">Back to board</button>' +
-      '<button class="btn sm white" data-act="timer">' + (tm.running ? 'Pause timer' : 'Start timer') + '</button>';
+    var canSteal = type(q.c, q.t).steal && !q.steal;
+    var html = '<button class="btn sm white" data-act="close">Back to board</button>';
+    if (!q.revealed && canSteal && timeUp()) {
+      return html + '<span class="gap"></span><button class="btn" data-act="steal">' + esc(teamName(1 - S.turn)) + ' steals · ' + G.stealSeconds + ' sec</button>' +
+        '<button class="btn red" data-act="reveal">Show answer</button>';
+    }
+    if (!q.revealed) html += '<button class="btn sm white" data-act="timer">' + (tm.running ? 'Pause timer' : 'Start timer') + '</button>';
     if (!q.revealed) {
-      html += '<button class="btn sm white' + (q.elf ? ' on' : '') + '" data-act="elf" aria-pressed="' + !!q.elf + '">Elf help ½</button>';
-      if (freeOptions(q.c, q.t).length > 1) html += '<button class="btn sm white" data-act="swap">Different question</button>';
-      html += '<span class="gap"></span><button class="btn red" data-act="reveal">Show answer</button>';
+      if (!q.steal) {
+        html += '<button class="btn sm white' + (q.elf ? ' on' : '') + '" data-act="elf" aria-pressed="' + !!q.elf + '">Elf help ½</button>';
+        if (freeOptions(q.c, q.t).length > 1) html += '<button class="btn sm white" data-act="swap">Different question</button>';
+      }
+      html += '<span class="gap"></span>' + (canSteal ? '<button class="btn" data-act="steal">Steal</button>' : '') +
+        '<button class="btn red" data-act="reveal">Show answer</button>';
     } else {
       // Points are handed out once the answer is up.
       html += '<span class="gap"></span>' +
-        '<button class="btn sm" data-act="award" data-who="0">+' + p + ' ' + esc(teamName(0)) + '</button>' +
-        '<button class="btn sm" data-act="award" data-who="1">+' + p + ' ' + esc(teamName(1)) + '</button>' +
+        '<button class="btn sm" data-act="award" data-who="0">+' + points(0) + ' ' + esc(teamName(0)) + '</button>' +
+        '<button class="btn sm" data-act="award" data-who="1">+' + points(1) + ' ' + esc(teamName(1)) + '</button>' +
         '<button class="btn sm white" data-act="award" data-who="-1">No points</button>';
     }
     return html;
@@ -724,12 +767,42 @@
   function render() {
     document.body.dataset.phase = S.phase;
     stage.innerHTML = views[S.phase]();
+    showDrawing();
     if (S.phase === 'final' && !calm.matches) {
       var gap = S.teams[0].score - S.teams[1].score;
       window.CJFinale.confetti(stage.querySelector('.confetti'), gap === 0 ? -1 : gap > 0 ? 0 : 1);
     }
     pairSig = '';
     fillPair();
+  }
+
+  // ---------- the Pictionary whiteboard ----------
+  // The phone's strokes, read from the server a few times a second and drawn on the big screen.
+
+  var pic = { pad: '', at: 0, board: null };
+
+  function showDrawing() {
+    var canvas = stage.querySelector('.q-board canvas');
+    if (!canvas) return;
+    if (pic.pad !== S.q.pad) pic = { pad: S.q.pad, at: 0, board: window.CJDraw.board() };
+    pic.board.attach(canvas);
+    canvas.parentNode.classList.toggle('on', pic.board.count() > 0);
+  }
+
+  function pullDrawing() {
+    var q = S.phase === 'question' && S.q;
+    if (!q || !q.pad || !room || pic.pad !== q.pad) return setTimeout(pullDrawing, 400);
+    var now = pic;
+    Sync.call('drawing', { params: { code: room.code, pad: now.pad, at: now.at } }).then(function (res) {
+      if (now !== pic || !res.ops.length) return q.revealed ? 1000 : 180;
+      now.at = res.at;
+      now.board.apply(res.ops, !calm.matches);
+      var box = stage.querySelector('.q-board');
+      if (box) box.classList.add('on');
+      // The first line starts the clock, unless the host already has.
+      if (S.q === q && !q.begun && !q.revealed) { timerStart(); commit(); }
+      return 120;
+    }, function () { return 1200; }).then(function (wait) { setTimeout(pullDrawing, wait); });
   }
 
   // ---------- pairing box (QR code + room code) ----------
@@ -903,6 +976,7 @@
     },
     elf: function () { S.q.elf = !S.q.elf; commit(); },
     swap: swapQuestion,
+    steal: steal,
     reveal: function () {
       var play = unscramble();
       S.q.revealed = true;
@@ -955,7 +1029,8 @@
     } else if (S.phase === 'question' && (k === '+' || k === '=' || k === '-')) {
       timerAdjust(k === '-' ? -10 : 10);
     } else if (S.phase === 'question' && !S.q.round) {
-      if (k === 't' || k === 'T') acts.timer();
+      if ((k === 't' || k === 'T') && !S.q.revealed) acts.timer();
+      if (k === 's' || k === 'S') steal();
       if ((k === 'a' || k === 'A') && !S.q.revealed) acts.reveal();
     }
   });
@@ -971,4 +1046,5 @@
 
   render();
   talk();
+  pullDrawing();
 })();

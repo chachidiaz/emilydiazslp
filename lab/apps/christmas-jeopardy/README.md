@@ -2,7 +2,7 @@
 
 A family Christmas game for two teams, in two screens that pair up: a gameplay screen for the TV and a
 player screen for a phone. Six categories across the top, six question types down the side
-(Trivia 100, Taboo 200, Bad Description 300, Word Scramble 400, Charades 500, Reverse Charades 600).
+(Trivia 100, Taboo 200, Bad Description 300, Word Scramble 400, Charades 500, Pictionary 600).
 
 Gameplay screen: `/apps/christmas-jeopardy/` · Player screen: `/apps/christmas-jeopardy/play/`
 
@@ -36,6 +36,14 @@ one. Every one a team gets is worth the square's points, and the counts can be c
 are added. A round starts with its own category's list, then draws on the other categories' lists if it
 runs out; an answer that has already come up in the game isn't dealt again unless the bank runs dry.
 
+**Steals.** Trivia, Word Scramble and Pictionary can be stolen (`steal: true` in `questions.js`). When the first team
+misses, press **Steal** (or `S`), or wait for the clock to run out and press the button that appears: the other team
+gets 10 seconds (`stealSeconds`). A steal is worth the square's full points, even if the first team had used elf help.
+
+**Pictionary.** The player drawing taps to see the answer and a whiteboard opens with it: six colors, an eraser, three
+line sizes, undo and clear. It takes fingers or an Apple Pencil (while the pencil is in use, a resting hand is ignored).
+The first line starts the clock. The drawing locks when time runs out, on a steal, or when the answer is shown.
+
 **So Not Christmas** has no Taboo: its 200 square is Bad Description and its 300 square is a second trivia
 square (`swap` in `questions.js`).
 
@@ -47,7 +55,7 @@ square (`swap` in `questions.js`).
 | Bad Description | the description, the count and the clock | the description and its answer |
 | Word Scramble | the jumbled letters and hint | the same |
 | Charades | "One player acts it out" | the thing to act out (tap to see it) |
-| Reverse Charades | "The whole team acts it out" | the thing to act out, for the team (tap to see it) |
+| Pictionary | the drawing, as it is drawn | the thing to draw and a whiteboard (tap to open it) |
 | Taboo | whose turn, the count and the clock | the word and the words you can't say |
 
 ## Changing the questions
@@ -63,6 +71,7 @@ empty list shows as an empty square on the board. This repo is public, so the an
 | `index.html`, `host.js` | The gameplay screen. It owns the game: board, scores, timer. |
 | `finale.js` | The ending: confetti for the winner, then Santa in a sombrero. His line is `santaSays` in `questions.js`. |
 | `play/index.html`, `play/player.js` | The player screen. It follows the gameplay screen and sends taps back. |
+| `draw.js` | The Pictionary whiteboard, used by both screens. Strokes travel through `api.php` in their own room file. |
 | `questions.js` | The game's content (see above). |
 | `game.css`, `pattern.svg` | The look, for both screens, and the paper background. |
 | `sync.js`, `api.php` | Pairing. The gameplay screen saves the game to a small room file in `data/rooms/`; phones read it about once a second. Rooms are deleted two days after their last use. |

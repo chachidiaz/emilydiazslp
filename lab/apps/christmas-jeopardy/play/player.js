@@ -1,7 +1,7 @@
 // Christmas Jeopardy, player screen (a phone). It joins a game with the 4-letter code, reads the
 // game from the server about once a second, and shows what the person playing needs: the board to
-// pick from, the question, and for Taboo, Bad Description and charades the
-// answer the big screen keeps hidden.
+// pick from, the question, and for Taboo, Bad Description, Charades and Pictionary the
+// answer the big screen keeps hidden. In Pictionary it is also the whiteboard.
 (function () {
   'use strict';
 
@@ -134,6 +134,156 @@
     });
   }
 
+  // ---------- the Pictionary whiteboard ----------
+  // Fingers or a pencil draw on the canvas right away; the strokes go to the server in small batches
+  // (see draw.js for their shape) and the big screen picks them up from there.
+
+  var Draw = window.CJDraw;
+  var pad = { id: '', board: null, color: 0, size: 1, stroke: null, count: 0, penAt: -1e9, out: [], flying: null };
+
+  function usePad(id) {
+    if (pad.id === id) return;
+    pad.id = id;
+    pad.board = Draw.board();
+    pad.color = 0;
+    pad.size = 1;
+    pad.stroke = null;
+    pad.out = [];
+    // If this phone reloaded mid-drawing, bring back what was already sent.
+    Sync.call('drawing', { params: { code: code, pad: id, at: 0 } }).then(function (res) {
+      if (pad.id === id && res.ops.length) pad.board.restore(res.ops.filter(function (op) { return op[1].indexOf(cid + '-') !== 0; }));
+    }, function () { /* a fresh board is fine */ });
+  }
+
+  function addOp(op) {
+    pad.board.apply([op]);
+    // Points of the same stroke travel together until the batch leaves.
+    var last = pad.out[pad.out.length - 1];
+    if (op[0] === 'p' && last && last[0] === 'p' && last[1] === op[1] && last.length < 400) last.push(op[5], op[6]);
+    else pad.out.push(op.slice());
+  }
+
+  function flush() {
+    if (!pad.flying) {
+      if (!pad.out.length || !code) return;
+      var n = 0, size = 0;
+      while (n < pad.out.length && n < 40 && size < 2400) size += pad.out[n++].length;
+      pad.flying = { pad: pad.id, ops: pad.out.splice(0, n), busy: false, after: 0 };
+    }
+    var batch = pad.flying;
+    if (batch.busy || performance.now() < batch.after) return;
+    batch.busy = true;
+    Sync.call('draw', { body: { code: code, pad: batch.pad, ops: batch.ops } }).then(function () {
+      pad.flying = null;
+    }, function (err) {
+      // A dropped signal or a busy server: send the same batch again in a moment. Anything else won't get better.
+      if (err.status === 0 || err.status === 429 || err.status >= 500) { batch.busy = false; batch.after = performance.now() + 700; }
+      else pad.flying = null;
+    });
+  }
+  setInterval(flush, 120);
+
+  function spot(e) {
+    var box = document.getElementById('pad').getBoundingClientRect();
+    var fit = function (v, max) { return Math.round(Math.max(0, Math.min(max, v * max))); };
+    return [fit((e.clientX - box.left) / box.width, Draw.W), fit((e.clientY - box.top) / box.height, Draw.H)];
+  }
+
+  function strokeStart(e) {
+    if (e.target.id !== 'pad' || (e.pointerType === 'mouse' && e.button !== 0)) return;
+    e.preventDefault();
+    var pen = e.pointerType === 'pen';
+    if (pen) {
+      pad.penAt = performance.now();
+      // The hand landed before the pencil did: take its mark back.
+      if (pad.stroke && !pad.stroke.pen) { addOp(['u', pad.stroke.id]); pad.stroke = null; }
+    } else if (performance.now() - pad.penAt < 4000) {
+      return; // a palm resting on the glass while the pencil is in use
+    }
+    if (pad.stroke) return;
+    try { e.target.setPointerCapture(e.pointerId); } catch (err) { /* fine */ }
+    var at = spot(e);
+    pad.stroke = { id: cid + '-' + (++pad.count), pointer: e.pointerId, pen: pen, i: 1, at: at };
+    addOp(['p', pad.stroke.id, pad.color, pad.size, 0, at[0], at[1]]);
+    drawTools();
+  }
+  function strokeMove(e) {
+    var s = pad.stroke;
+    if (!s || e.pointerId !== s.pointer) return;
+    e.preventDefault();
+    if (s.pen) pad.penAt = performance.now();
+    if (!document.getElementById('pad')) return;
+    var all = e.getCoalescedEvents ? e.getCoalescedEvents() : [];
+    (all.length ? all : [e]).forEach(function (ev) {
+      var at = spot(ev);
+      if (Math.hypot(at[0] - s.at[0], at[1] - s.at[1]) < 5) return;
+      s.at = at;
+      addOp(['p', s.id, pad.color, pad.size, s.i++, at[0], at[1]]);
+    });
+  }
+  function strokeEnd(e) {
+    if (pad.stroke && e.pointerId === pad.stroke.pointer) pad.stroke = null;
+  }
+  app.addEventListener('pointerdown', strokeStart);
+  app.addEventListener('pointermove', strokeMove);
+  app.addEventListener('pointerup', strokeEnd);
+  app.addEventListener('pointercancel', strokeEnd);
+  // Older iPads still scroll or zoom from a touch unless it is stopped here too.
+  ['touchstart', 'touchmove'].forEach(function (name) {
+    app.addEventListener(name, function (e) { if (e.target.id === 'pad') e.preventDefault(); }, { passive: false });
+  });
+
+  // The board is as big as fits, always 4 by 3.
+  function sizePad() {
+    var el = document.getElementById('pad');
+    if (!el) return;
+    var room = el.parentNode;
+    var w = Math.floor(Math.min(room.clientWidth - 8, (room.clientHeight - 8) * 4 / 3)); // less the border
+    var dots = Math.min(2, window.devicePixelRatio || 1);
+    el.style.width = w + 'px';
+    el.style.height = Math.round(w * 3 / 4) + 'px';
+    el.width = w * dots;
+    el.height = Math.round(w * 3 / 4) * dots;
+    pad.board.attach(el);
+  }
+  window.addEventListener('resize', sizePad);
+
+  function drawTools() {
+    app.querySelectorAll('[data-act=color]').forEach(function (el) { el.setAttribute('aria-pressed', +el.dataset.v === pad.color); });
+    app.querySelectorAll('[data-act=size]').forEach(function (el) { el.setAttribute('aria-pressed', +el.dataset.v === pad.size); });
+    var undo = app.querySelector('[data-act=undo]'), wipe = app.querySelector('[data-act=wipe]');
+    if (undo) undo.disabled = !pad.board.count();
+    if (wipe) wipe.disabled = pad.board.isBlank();
+  }
+
+  function drawView(item) {
+    var ty = type(st.q.c, st.q.t);
+    return '<section class="p-draw" data-pad="' + esc(st.q.pad) + '">' +
+      '<header><div class="p-draw-word"><p class="p-kicker">Draw this <span id="ppoints"></span></p><p class="' + (item.a.length > 26 ? 'long' : '') + '">' + esc(item.a) + '</p></div>' +
+        '<button class="p-tool" data-act="hide">Hide</button>' +
+        '<span class="p-timer" id="ptimer">' + Sync.clock(timeLeft()) + '</span></header>' +
+      '<div class="p-draw-room"><canvas id="pad" aria-label="' + esc(ty.name) + ' whiteboard"></canvas></div>' +
+      '<div class="p-tools">' +
+        '<div>' + Draw.COLORS.map(function (color, i) {
+          return '<button class="p-ink' + (i === Draw.ERASER ? ' eraser' : '') + '" data-act="color" data-v="' + i + '" aria-label="' + Draw.NAMES[i] + '" style="--ink:' + color + '">' +
+            (i === Draw.ERASER ? '<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round" aria-hidden="true"><path d="M9 20 3.5 14.5a1.5 1.5 0 0 1 0-2L12 4a1.5 1.5 0 0 1 2 0l6 6a1.5 1.5 0 0 1 0 2l-8 8zM8 8l8 8M8 20h12"/></svg>' : '') + '</button>';
+        }).join('') + '</div>' +
+        '<div>' + Draw.SIZES.map(function (_, i) {
+          return '<button class="p-nib" data-act="size" data-v="' + i + '" aria-label="' + ['Thin', 'Medium', 'Thick'][i] + ' line"><i style="--nib:' + [6, 13, 24][i] + 'px"></i></button>';
+        }).join('') +
+        '<button class="p-tool" data-act="undo">Undo</button><button class="p-tool" data-act="wipe">Clear</button></div>' +
+      '</div></section>';
+  }
+
+  function drawPoints() {
+    var el = document.getElementById('ppoints');
+    if (el) el.textContent = '· ' + worth(st.q) + ' points' + (st.q.elf ? ' · elf help' : '') + (offline ? ' · reconnecting…' : '');
+  }
+
+  // Drawing is open until the answer is up, the clock runs out or the other team is stealing.
+  function outOfTime(q) { return !q.timer.running && q.timerLeft <= 0; }
+  function canDraw(q) { return !!q && !!q.pad && !q.revealed && !q.steal && !outOfTime(q); }
+
   // ---------- views ----------
 
   function logo() {
@@ -203,15 +353,21 @@
     return html;
   }
 
+  // Elf help halves the points for the team that asked for it, not for a team that steals.
+  function worth(q) {
+    return type(q.c, q.t).points * (q.flag === 'double' ? 2 : 1) / (q.elf && !q.steal ? 2 : 1);
+  }
+
   function qTop(q) {
     var ty = type(q.c, q.t);
-    var p = ty.points * (q.flag === 'double' ? 2 : 1) / (q.elf ? 2 : 1);
+    var p = worth(q);
     return '<div class="p-qtop">' +
       '<div><p class="p-kicker">' + esc(G.categories[q.c].name) + '</p>' +
       '<h2>' + esc(ty.name) + ' · ' + p + (q.round ? ' each' : '') + '</h2></div>' +
       '<span class="p-timer" id="ptimer">' + Sync.clock(timeLeft()) + '</span></div>' +
       (q.flag === 'double' ? '<p class="p-flag">Daily double!</p>' : '') +
-      (q.elf ? '<p class="p-flag">Buddy elf help: half points</p>' : '');
+      (q.steal && !q.revealed ? '<p class="p-flag green">Steal! ' + esc(teamName(1 - st.turn)) + ' has ' + G.stealSeconds + ' seconds</p>' : '') +
+      (q.elf && !q.steal ? '<p class="p-flag">Buddy elf help: half points</p>' : '');
   }
 
   function secret(label, word, rule) {
@@ -238,8 +394,12 @@
         '<p class="p-note">Hint: ' + esc(item.hint) + '. Unscramble it and say it out loud.</p>';
     } else if (ty.id === 'charades') {
       html += secret('Only for the player acting it out', item.a, 'Act it out. Actions only: no sounds, no words.');
-    } else if (ty.id === 'reverse') {
-      html += secret('For the whole team, except the guesser', item.a, 'Everyone acts it out together. Only your guesser answers, and they can’t see this.');
+    } else if (ty.id === 'pictionary') {
+      html += !canDraw(q)
+        ? '<h1>Pencils down!</h1><p class="p-note">' + (q.steal
+          ? 'The drawing stays on the big screen.'
+          : 'Time’s up. Eyes on the big screen.') + '</p>'
+        : secret('Only for the player drawing. Your whiteboard opens with it.', item.a, '');
     }
     return html + '</div>';
   }
@@ -299,9 +459,21 @@
       return;
     }
     // A new question starts covered, and the pick sheet closes once the board moves on.
-    var key = st.phase + (st.q ? '|' + st.q.c + '-' + st.q.t + '-' + st.q.o : '');
+    var key = st.phase + (st.q ? '|' + st.q.c + '-' + st.q.t + '-' + st.q.o + '-' + (st.q.pad || '') : '');
     if (key !== ui.key) { ui.key = key; ui.shown = false; ui.confirm = null; ui.picking = 0; }
     var body;
+    // The whiteboard stays put while the game updates around it, so a line is never cut short.
+    if (st.phase === 'question' && ui.shown && canDraw(st.q)) {
+      var open = app.querySelector('.p-draw');
+      if (!open || open.dataset.pad !== st.q.pad) {
+        usePad(st.q.pad);
+        app.innerHTML = drawView(options(st.q.c, st.q.t)[st.q.o]);
+        sizePad();
+        drawTools();
+      }
+      return drawPoints();
+    }
+    pad.stroke = null;
     if (st.phase === 'board') body = boardView();
     else if (st.phase === 'question' && st.q) body = questionView();
     else if (st.phase === 'final') body = finalView();
@@ -323,6 +495,10 @@
     },
     show: function () { ui.shown = true; render(); },
     hide: function () { ui.shown = false; render(); },
+    color: function (el) { pad.color = +el.dataset.v; drawTools(); },
+    size: function (el) { pad.size = +el.dataset.v; drawTools(); },
+    undo: function () { var id = pad.board.lastId(); if (id && !pad.stroke) addOp(['u', id]); drawTools(); },
+    wipe: function () { if (!pad.board.isBlank() && !pad.stroke) addOp(['c', cid + '-' + (++pad.count)]); drawTools(); },
     got: function () { roundTap(true); },
     pass: function () { roundTap(false); },
   };

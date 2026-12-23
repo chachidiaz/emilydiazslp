@@ -5,6 +5,10 @@
 //   POST api.php?a=host   {code,key,since,state?} → {"rev","actions","players"} save the game (when sent) and collect phone taps
 //   GET  api.php?a=state&code=ABCD&rev=3&cid=x → {"rev","now","saved","state"?} what a phone shows; state only when it changed
 //   POST api.php?a=act    {code,action}        → {"ok":true}               a tap from a phone (pick a square, got it / pass in a round)
+//   POST api.php?a=draw   {code,pad,ops}       → {"ok":true} or {"gone":true}  strokes on the Pictionary whiteboard (see draw.js)
+//   GET  api.php?a=drawing&code&pad&at=0       → {"at","ops"}              strokes added since byte `at` of the drawing
+// A drawing sits in its own file (CODE.draw) so it never weighs on the game itself. `pad` names one drawing: the gameplay
+// screen makes a new one each time a Pictionary question opens, and strokes for an older one are ignored.
 // Rooms are small JSON files in data/rooms/ and are deleted two days after their last use.
 // No login: the game holds nothing private, and the room code is the only way in.
 
@@ -18,6 +22,7 @@ const CJ_DIR = __DIR__ . '/data/rooms';
 const CJ_TTL = 2 * 86400;       // seconds a room lives after its last change
 const CJ_MAX_ROOMS = 300;
 const CJ_MAX_STATE = 30000;     // bytes of game state
+const CJ_MAX_DRAWING = 900000;  // bytes in one drawing
 const CJ_LETTERS = 'ABCDEFGHJKLMNPQRSTUVWXYZ'; // no I or O: they read as 1 and 0
 
 function cj_out(array $data, int $status = 200): never
@@ -95,6 +100,7 @@ function cj_create(): array
     foreach ($rooms as $i => $file) {
         if (time() - (int) @filemtime($file) > CJ_TTL) {
             @unlink($file);
+            @unlink(substr($file, 0, -5) . '.draw');
             unset($rooms[$i]);
         }
     }
@@ -136,6 +142,82 @@ function cj_action(mixed $in): array
         'round' => ['type' => 'round', 'team' => $int('team', 1), 'pos' => $int('pos', 100), 'got' => !empty($in['got'])],
         default => cj_fail('Unknown tap.'),
     };
+}
+
+function cj_pad(mixed $value): string
+{
+    $pad = (string) $value;
+    if (!preg_match('/^[a-z0-9]{4,16}$/', $pad)) {
+        cj_fail('Unknown drawing.');
+    }
+    return $pad;
+}
+
+// Strokes from a phone, rebuilt from nothing but short ids and whole numbers in range.
+function cj_ops(mixed $in): array
+{
+    if (!is_array($in) || !$in || count($in) > 60) {
+        cj_fail('Unknown drawing.');
+    }
+    $int = fn (mixed $v, int $max): int => max(0, min($max, (int) (is_numeric($v) ? $v : 0)));
+    $ops = [];
+    foreach ($in as $op) {
+        $id = is_array($op) ? (string) (is_scalar($op[1] ?? null) ? $op[1] : '') : '';
+        if (!preg_match('/^[a-z0-9]{1,12}-[0-9]{1,6}$/', $id)) {
+            cj_fail('Unknown drawing.');
+        }
+        if ($op[0] === 'c' || $op[0] === 'u') {
+            $ops[] = [$op[0], $id];
+            continue;
+        }
+        $points = array_slice(array_values($op), 5);
+        if ($op[0] !== 'p' || !$points || count($points) % 2) {
+            cj_fail('Unknown drawing.');
+        }
+        $ops[] = ['p', $id, $int($op[2] ?? 0, 6), $int($op[3] ?? 0, 2), $int($op[4] ?? 0, 99999),
+            ...array_map(fn ($v) => $int($v, 1200), $points)];
+    }
+    return $ops;
+}
+
+function cj_draw(string $code, string $pad, array $ops): array
+{
+    $handle = fopen(CJ_DIR . '/' . $code . '.draw', 'c+');
+    flock($handle, LOCK_EX);
+    if (rtrim((string) fgets($handle)) !== $pad) {
+        ftruncate($handle, 0);
+        rewind($handle);
+        fwrite($handle, $pad . "\n");
+    }
+    fseek($handle, 0, SEEK_END);
+    $full = ftell($handle) > CJ_MAX_DRAWING;
+    if (!$full) {
+        fwrite($handle, implode("\n", array_map('json_encode', $ops)) . "\n");
+    }
+    fflush($handle);
+    flock($handle, LOCK_UN);
+    fclose($handle);
+    return $full ? ['gone' => true] : ['ok' => true];
+}
+
+function cj_drawing(string $code, string $pad, int $at): array
+{
+    $none = ['at' => 0, 'ops' => []];
+    $handle = @fopen(CJ_DIR . '/' . $code . '.draw', 'r');
+    if (!$handle) {
+        return $none;
+    }
+    flock($handle, LOCK_SH);
+    if (rtrim((string) fgets($handle)) === $pad) {
+        if ($at > ftell($handle)) {
+            fseek($handle, $at);
+        }
+        $lines = array_filter(explode("\n", (string) stream_get_contents($handle)));
+        $none = ['at' => ftell($handle), 'ops' => array_values(array_filter(array_map(fn ($l) => json_decode($l, true), $lines)))];
+    }
+    flock($handle, LOCK_UN);
+    fclose($handle);
+    return $none;
 }
 
 $a = (string) ($_GET['a'] ?? '');
@@ -207,6 +289,19 @@ try {
             $dirty = true;
             return ['ok' => true];
         }));
+    }
+
+    if ($a === 'draw' && $post) {
+        $in = cj_body();
+        $code = cj_code($in['code'] ?? '');
+        $pad = cj_pad($in['pad'] ?? '');
+        $ops = cj_ops($in['ops'] ?? null);
+        cj_out(cj_room($code, fn (array &$room, bool &$dirty): array =>
+            ($room['state']['q']['pad'] ?? '') === $pad ? cj_draw($code, $pad, $ops) : ['gone' => true]));
+    }
+
+    if ($a === 'drawing' && !$post) {
+        cj_out(cj_drawing(cj_code($_GET['code'] ?? ''), cj_pad($_GET['pad'] ?? ''), max(0, (int) ($_GET['at'] ?? 0))));
     }
 
     cj_fail('Unknown request.', 404);
