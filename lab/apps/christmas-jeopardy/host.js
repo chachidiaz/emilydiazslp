@@ -686,7 +686,7 @@
       body = '<p class="q-kicker">Both teams get one turn</p>' +
         '<p class="q-text">' + esc(teamName(team)) + ' is up.</p>' +
         '<p class="q-sub">' + (bad
-          ? 'One player holds the phone, which shows the answers. Everyone else guesses what is being badly described.'
+          ? 'One player reads each bad description out loud. The whole team guesses what is being badly described.'
           : 'One player holds the phone and describes each word without saying the forbidden words.') +
         ' Get as many as you can in ' + ty.seconds + ' seconds.</p>' + last;
     } else if (rd.stage === 'live') {

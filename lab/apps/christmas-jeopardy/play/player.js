@@ -1,7 +1,7 @@
 // Christmas Jeopardy, player screen (a phone). It joins a game with the 4-letter code, reads the
 // game from the server about once a second, and shows what the person playing needs: the board to
-// pick from, the question, and for Taboo, Bad Description, Charades and Pictionary the
-// answer the big screen keeps hidden. In Pictionary it is also the whiteboard.
+// pick from, the question, and for Taboo, Charades and Pictionary the answer the big
+// screen keeps hidden. Trivia, Bad Description and Word Scramble never show it here. In Pictionary it is also the whiteboard.
 (function () {
   'use strict';
 
@@ -385,7 +385,9 @@
     var item = options(q.c, q.t)[q.o];
     if (!item) return waitView('One moment', 'Eyes on the big screen.');
     var html = '<div class="p-card p-q">' + qTop(q);
-    if (q.revealed) {
+    if (q.revealed && (ty.id === 'trivia' || ty.id === 'scramble')) {
+      html += '<h1>Eyes on the big screen</h1><p class="p-note">The answer is up there.</p>';
+    } else if (q.revealed) {
       html += '<p class="p-kicker">The answer</p><p class="p-word answer' + (item.a.length > 60 ? ' long' : '') + '">' + esc(item.a) + '</p>';
     } else if (ty.id === 'trivia') {
       html += '<p class="p-text">' + esc(item.q) + '</p><p class="p-note">Say your answer out loud.</p>';
@@ -417,7 +419,7 @@
     if (rd.stage === 'ready') {
       html += '<h1>' + esc(teamName(team)) + ' is up</h1>' +
         '<p class="p-note">One player holds this phone. When the host starts the clock, ' + (bad
-          ? 'each bad description shows here with its answer. Read it out loud, and keep the answer to yourself.'
+          ? 'read each bad description out loud for your team to guess.'
           : 'your word shows here with the words you can’t say. Describe it so your team guesses it.') +
         ' Tap Got it or Pass and the next one comes up.</p>';
     } else if (rd.stage === 'live' && pos < deck.length) {
@@ -425,8 +427,7 @@
       var item = Sync.bank(G, +at[0], type(q.c, q.t).id)[+at[1]];
       html += '<p class="p-kicker">Number ' + (pos + 1) + (bad ? ' · read this out loud' : ' · describe this') + '</p>' +
         (bad
-          ? '<p class="p-text' + (item.q.length > 70 ? ' long' : '') + '">' + esc(item.q) + '</p>' +
-            '<p class="p-kicker no">Answer (don’t say it!)</p><p class="p-word answer small">' + esc(item.a) + '</p>'
+          ? '<p class="p-text' + (item.q.length > 70 ? ' long' : '') + '">' + esc(item.q) + '</p>'
           : '<p class="p-word">' + esc(item.a) + '</p>' +
             '<p class="p-kicker no">Can’t say</p><ul class="p-no">' + item.no.map(function (w) { return '<li>' + esc(w) + '</li>'; }).join('') + '</ul>') +
         '<div class="p-two"><button class="p-btn" data-act="got">Got it!</button><button class="p-btn red" data-act="pass">Pass</button></div>';

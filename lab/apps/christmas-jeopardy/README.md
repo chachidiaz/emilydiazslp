@@ -51,9 +51,9 @@ square (`swap` in `questions.js`).
 
 | Question type | Gameplay screen | Player screen |
 | --- | --- | --- |
-| Trivia | the question | the question |
-| Bad Description | the description, the count and the clock | the description and its answer |
-| Word Scramble | the jumbled letters and hint | the same |
+| Trivia | the question | the question, never the answer |
+| Bad Description | the description, the count and the clock | the description, never the answer |
+| Word Scramble | the jumbled letters and hint | the same, never the answer |
 | Charades | "One player acts it out" | the thing to act out (tap to see it) |
 | Pictionary | the drawing, as it is drawn | the thing to draw and a whiteboard (tap to open it) |
 | Taboo | whose turn, the count and the clock | the word and the words you can't say |
