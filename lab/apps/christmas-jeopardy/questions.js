@@ -156,7 +156,11 @@ window.CJ_GAME = {
           { a: 'Trick-or-treating' },
           { a: 'Breaking a piñata' },
         ],
-        reverse: [],
+        reverse: [
+          { a: 'A Thanksgiving parade with giant balloons' },
+          { a: 'An Easter egg hunt' },
+          { a: 'Throwing beads from a Mardi Gras float' },
+        ],
       },
     },
     {
