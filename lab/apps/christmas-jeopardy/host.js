@@ -701,8 +701,9 @@
     var a = S.teams[0].score, b = S.teams[1].score;
     var headline = a === b ? 'It’s a tie!' : esc(teamName(a > b ? 0 : 1)) + ' wins!';
     return '<section class="view v-final">' + logo() +
+      '<canvas class="confetti" width="1920" height="1080" aria-hidden="true"></canvas>' +
       '<div class="panel brush">' +
-        '<p class="final-kicker">Merry Christmas!</p>' +
+        '<p class="final-kicker">Final score</p>' +
         '<h2 class="final-title">' + headline + '</h2>' +
         '<div class="final-scores">' + [0, 1].map(function (i) {
           var win = a !== b && (i === 0 ? a > b : b > a);
@@ -713,12 +714,20 @@
         (squaresOpen() ? '<button class="btn white" data-act="toboard">Back to the board</button>' : '') +
         '<button class="btn" data-act="again">Play again</button>' +
       '</div>' +
+      '<p class="santa-says">' + G.santaSays.split(' ').map(function (word, i) {
+        return '<span style="--i:' + i + '">' + esc(word) + '</span>';
+      }).join(' ') + '</p>' +
+      '<div class="santa-pop">' + window.CJFinale.santa() + '</div>' +
     '</section>';
   };
 
   function render() {
     document.body.dataset.phase = S.phase;
     stage.innerHTML = views[S.phase]();
+    if (S.phase === 'final' && !calm.matches) {
+      var gap = S.teams[0].score - S.teams[1].score;
+      window.CJFinale.confetti(stage.querySelector('.confetti'), gap === 0 ? -1 : gap > 0 ? 0 : 1);
+    }
     pairSig = '';
     fillPair();
   }

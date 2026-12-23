@@ -17,6 +17,7 @@
 window.CJ_GAME = {
   date: 'December 2026',
   teams: ['Team Naughty', 'Team Nice'],
+  santaSays: 'Merry Christmas you filthy mexicans!',   // the last word, on the ending screen
   doubles: 3,            // how many Word Scramble squares are secretly a daily double
 
   // In board order, top row to bottom row. `seconds` is the timer each one starts with;

@@ -61,6 +61,7 @@ empty list shows as an empty square on the board. This repo is public, so the an
 | File | What it is |
 | --- | --- |
 | `index.html`, `host.js` | The gameplay screen. It owns the game: board, scores, timer. |
+| `finale.js` | The ending: confetti for the winner, then Santa in a sombrero. His line is `santaSays` in `questions.js`. |
 | `play/index.html`, `play/player.js` | The player screen. It follows the gameplay screen and sends taps back. |
 | `questions.js` | The game's content (see above). |
 | `game.css`, `pattern.svg` | The look, for both screens, and the paper background. |
