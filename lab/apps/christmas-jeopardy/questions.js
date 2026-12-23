@@ -284,7 +284,11 @@ window.CJ_GAME = {
           { a: 'How the Grinch Stole Christmas' },
           { a: 'Frosty the Snowman' },
         ],
-        reverse: [],
+        reverse: [
+          { a: 'Kevin’s booby traps getting the burglars (Home Alone)' },
+          { a: 'The snowball fight (Elf)' },
+          { a: 'A tongue stuck to the flagpole (A Christmas Story)' },
+        ],
       },
     },
     {
