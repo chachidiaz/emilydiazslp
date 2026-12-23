@@ -416,7 +416,9 @@ window.CJ_GAME = {
           { s: 'NALEMMEU', hint: 'no spaces', a: 'Emmanuel' },
         ],
         charades: [],
-        reverse: [],
+        reverse: [
+          { a: 'A living nativity scene' },
+        ],
       },
     },
   ],
