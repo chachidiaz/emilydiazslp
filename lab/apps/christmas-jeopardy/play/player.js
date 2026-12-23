@@ -1,6 +1,7 @@
 // Christmas Jeopardy, player screen (a phone). It joins a game with the 4-letter code, reads the
 // game from the server about once a second, and shows what the person playing needs: the board to
-// pick from, the question, and for Taboo and charades the secret word the big screen never shows.
+// pick from, the question, and for Taboo, Bad Description and charades the
+// answer the big screen keeps hidden.
 (function () {
   'use strict';
 
@@ -19,8 +20,8 @@
   var timer = null;       // { left, running, at } measured against this phone's clock
   var ui = { key: '', shown: false, confirm: null, picking: 0, tbKey: '', tbPos: 0 };
 
-  var type = function (t) { return G.types[t]; };
-  var options = function (c, t) { return G.categories[c].questions[type(t).id] || []; };
+  var type = function (c, t) { return Sync.square(G, c, t); };
+  var options = function (c, t) { return Sync.options(G, c, t); };
   var teamName = function (i) { return (st.teams[i].name || '').trim() || 'Team ' + (i + 1); };
 
   // ---------- joining ----------
@@ -92,7 +93,7 @@
   }
 
   function loop() {
-    var live = st && st.q && st.q.taboo && st.q.taboo.stage === 'live';
+    var live = st && st.q && st.q.round && st.q.round.stage === 'live';
     setTimeout(function () { poll(); loop(); }, document.hidden ? 3000 : live ? 400 : 900);
   }
   loop();
@@ -179,6 +180,7 @@
       html += '<div class="p-cat"><h2>' + esc(cat.name) + '</h2><div class="p-row">';
       G.types.forEach(function (ty, t) {
         var n = options(c, t).length;
+        ty = type(c, t);
         var open = Sync.squaresLeft(G, st, c, t) > 0;
         html += n
           ? '<button class="p-sq' + (open ? '' : ' done') + '" data-act="ask" data-c="' + c + '" data-t="' + t + '"' + (open ? '' : ' disabled') +
@@ -192,7 +194,7 @@
       var cc = ui.confirm.c, tt = ui.confirm.t;
       html += '<div class="p-sheet" data-act="cancel"><div class="p-card" data-stop>' +
         '<p class="p-kicker">' + esc(G.categories[cc].name) + '</p>' +
-        '<h1>' + esc(type(tt).name) + ' · ' + type(tt).points + '</h1>' +
+        '<h1>' + esc(type(cc, tt).name) + ' · ' + type(cc, tt).points + '</h1>' +
         (Date.now() - ui.picking < 4000
           ? '<p class="p-note">Opening on the big screen…</p>'
           : '<button class="p-btn" data-act="pick">Pick this one</button><button class="p-btn ghost" data-act="cancel">Not that one</button>') +
@@ -202,14 +204,13 @@
   }
 
   function qTop(q) {
-    var ty = type(q.t);
+    var ty = type(q.c, q.t);
     var p = ty.points * (q.flag === 'double' ? 2 : 1) / (q.elf ? 2 : 1);
     return '<div class="p-qtop">' +
       '<div><p class="p-kicker">' + esc(G.categories[q.c].name) + '</p>' +
-      '<h2>' + esc(ty.name) + ' · ' + p + '</h2></div>' +
+      '<h2>' + esc(ty.name) + ' · ' + p + (q.round ? ' each' : '') + '</h2></div>' +
       '<span class="p-timer" id="ptimer">' + Sync.clock(timeLeft()) + '</span></div>' +
-      (q.flag === 'double' ? '<p class="p-flag">Double points!</p>' : '') +
-      (q.flag === 'allplay' && !q.taboo ? '<p class="p-flag green">All play! Both teams can answer.</p>' : '') +
+      (q.flag === 'double' ? '<p class="p-flag">Daily double!</p>' : '') +
       (q.elf ? '<p class="p-flag">Buddy elf help: half points</p>' : '');
   }
 
@@ -223,14 +224,14 @@
 
   function questionView() {
     var q = st.q;
-    if (q.taboo) return tabooView();
-    var ty = type(q.t);
+    if (q.round) return roundView();
+    var ty = type(q.c, q.t);
     var item = options(q.c, q.t)[q.o];
     if (!item) return waitView('One moment', 'Eyes on the big screen.');
     var html = '<div class="p-card p-q">' + qTop(q);
     if (q.revealed) {
       html += '<p class="p-kicker">The answer</p><p class="p-word answer' + (item.a.length > 60 ? ' long' : '') + '">' + esc(item.a) + '</p>';
-    } else if (ty.id === 'trivia' || ty.id === 'bad') {
+    } else if (ty.id === 'trivia') {
       html += '<p class="p-text">' + esc(item.q) + '</p><p class="p-note">Say your answer out loud.</p>';
     } else if (ty.id === 'scramble') {
       html += '<p class="p-letters">' + item.s.split('').map(function (ch) { return '<i>' + esc(ch) + '</i>'; }).join('') + '</p>' +
@@ -243,35 +244,42 @@
     return html + '</div>';
   }
 
-  function tabooView() {
+  function roundView() {
     var q = st.q;
-    var tb = q.taboo;
-    var team = tb.order[tb.turn];
-    var deck = tb.decks[tb.turn];
-    var key = q.c + '-' + q.t + '-' + tb.turn;
+    var rd = q.round;
+    var team = rd.order[rd.turn];
+    var bad = type(q.c, q.t).id === 'bad';
+    var deck = rd.decks[rd.turn];
+    var key = q.c + '-' + q.t + '-' + rd.turn;
     if (ui.tbKey !== key) { ui.tbKey = key; ui.tbPos = 0; }
-    var pos = Math.max(ui.tbPos, tb.pos);
-    var html = '<div class="p-card p-q p-taboo">' + qTop(q);
-    if (tb.stage === 'ready') {
+    var pos = Math.max(ui.tbPos, rd.pos);
+    var html = '<div class="p-card p-q p-round">' + qTop(q);
+    if (rd.stage === 'ready') {
       html += '<h1>' + esc(teamName(team)) + ' is up</h1>' +
-        '<p class="p-note">One player holds this phone. When the host starts the clock, your word shows here with the words you can’t say. ' +
-        'Describe it so your team guesses it.</p>';
-    } else if (tb.stage === 'live' && pos < deck.length) {
-      var item = options(q.c, q.t)[deck[pos]];
-      html += '<p class="p-kicker">Word ' + (pos + 1) + ' of ' + deck.length + ' · describe this</p>' +
-        '<p class="p-word">' + esc(item.a) + '</p>' +
-        '<p class="p-kicker no">Can’t say</p><ul class="p-no">' + item.no.map(function (w) { return '<li>' + esc(w) + '</li>'; }).join('') + '</ul>' +
+        '<p class="p-note">One player holds this phone. When the host starts the clock, ' + (bad
+          ? 'each bad description shows here with its answer. Read it out loud, and keep the answer to yourself.'
+          : 'your word shows here with the words you can’t say. Describe it so your team guesses it.') +
+        ' Tap Got it or Pass and the next one comes up.</p>';
+    } else if (rd.stage === 'live' && pos < deck.length) {
+      var at = deck[pos].split('-');
+      var item = options(+at[0], q.t)[+at[1]];
+      html += '<p class="p-kicker">Number ' + (pos + 1) + (bad ? ' · read this out loud' : ' · describe this') + '</p>' +
+        (bad
+          ? '<p class="p-text' + (item.q.length > 110 ? ' long' : '') + '">' + esc(item.q) + '</p>' +
+            '<p class="p-kicker no">Answer (don’t say it!)</p><p class="p-word answer small">' + esc(item.a) + '</p>'
+          : '<p class="p-word">' + esc(item.a) + '</p>' +
+            '<p class="p-kicker no">Can’t say</p><ul class="p-no">' + item.no.map(function (w) { return '<li>' + esc(w) + '</li>'; }).join('') + '</ul>') +
         '<div class="p-two"><button class="p-btn" data-act="got">Got it!</button><button class="p-btn red" data-act="pass">Pass</button></div>';
-    } else if (tb.stage === 'live') {
+    } else if (rd.stage === 'live') {
       html += '<h1>That’s all your words!</h1>';
     } else {
-      var a = tb.got[0], b = tb.got[1];
+      var a = rd.got[0], b = rd.got[1];
       html += '<h1>' + (a === b ? 'It’s a tie!' : esc(teamName(a > b ? 0 : 1)) + ' wins the round!') + '</h1>';
     }
     // Mid-turn the score stays off the phone, so Got it and Pass never slide out of reach.
-    if (tb.stage !== 'live' || pos >= deck.length) {
+    if (rd.stage !== 'live' || pos >= deck.length) {
       html += '<div class="p-tally">' + [0, 1].map(function (i) {
-        return '<div><b>' + tb.got[i] + '</b><span>' + esc(teamName(i)) + '</span></div>';
+        return '<div><b>' + rd.got[i] + '</b><span>' + esc(teamName(i)) + '</span></div>';
       }).join('') + '</div>';
     }
     return html + '</div>';
@@ -315,16 +323,16 @@
     },
     show: function () { ui.shown = true; render(); },
     hide: function () { ui.shown = false; render(); },
-    got: function () { tabooTap(true); },
-    pass: function () { tabooTap(false); },
+    got: function () { roundTap(true); },
+    pass: function () { roundTap(false); },
   };
 
-  function tabooTap(got) {
-    var tb = st.q && st.q.taboo;
-    if (!tb || tb.stage !== 'live') return;
-    var pos = Math.max(ui.tbPos, tb.pos);
-    if (pos >= tb.decks[tb.turn].length) return;
-    send({ type: 'taboo', team: tb.order[tb.turn], pos: pos, got: got });
+  function roundTap(got) {
+    var rd = st.q && st.q.round;
+    if (!rd || rd.stage !== 'live') return;
+    var pos = Math.max(ui.tbPos, rd.pos);
+    if (pos >= rd.decks[rd.turn].length) return;
+    send({ type: 'round', team: rd.order[rd.turn], pos: pos, got: got });
     ui.tbPos = pos + 1; // show the next word right away; the big screen catches up
     render();
   }

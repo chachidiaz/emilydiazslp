@@ -4,7 +4,7 @@
 //   POST api.php?a=create                      → {"code","key"}            a new room; the key stays on the gameplay screen
 //   POST api.php?a=host   {code,key,since,state?} → {"rev","actions","players"} save the game (when sent) and collect phone taps
 //   GET  api.php?a=state&code=ABCD&rev=3&cid=x → {"rev","now","saved","state"?} what a phone shows; state only when it changed
-//   POST api.php?a=act    {code,action}        → {"ok":true}               a tap from a phone (pick a square, Taboo got it / pass)
+//   POST api.php?a=act    {code,action}        → {"ok":true}               a tap from a phone (pick a square, got it / pass in a round)
 // Rooms are small JSON files in data/rooms/ and are deleted two days after their last use.
 // No login: the game holds nothing private, and the room code is the only way in.
 
@@ -133,7 +133,7 @@ function cj_action(mixed $in): array
     $int = fn (string $k, int $max): int => max(0, min($max, (int) ($in[$k] ?? 0)));
     return match ((string) ($in['type'] ?? '')) {
         'pick' => ['type' => 'pick', 'c' => $int('c', 20), 't' => $int('t', 20)],
-        'taboo' => ['type' => 'taboo', 'team' => $int('team', 1), 'pos' => $int('pos', 100), 'got' => !empty($in['got'])],
+        'round' => ['type' => 'round', 'team' => $int('team', 1), 'pos' => $int('pos', 100), 'got' => !empty($in['got'])],
         default => cj_fail('Unknown tap.'),
     };
 }

@@ -19,23 +19,27 @@ green and red lettering) instead of the Emily Diaz SLP brand. No login: the 4-le
 4. **Start the game.** Click a square, or let the player pick one on the phone.
 
 On a question the host can start the timer, mark "Elf help" (half points), swap in a different
-question, show the answer and then give the points to either team or nobody. A few squares are
-secretly worth double or are an all play; that shows when the square opens. The game is saved on the
+question, show the answer and then give the points to either team or nobody. Three random Word Scramble
+squares are secretly a daily double; that shows when the square opens. The game is saved on the
 gameplay computer after every move, so a refresh offers **Resume game**.
 
 **Questions per square.** "One" plays each square once with one of its options picked at random.
-"All three" keeps a square open until every option has been played (the dots on a square count what is left).
+"All three" keeps a square open for up to three questions (the dots on a square count what is left).
 
-**Taboo** is always an all play and runs as a round: each team gets a turn of up to 10 words against
-the clock. The word and its forbidden words show only on the phone, which has **Got it!** and **Pass**
-buttons (the host has the same buttons on the big screen). The team with more words wins the square.
-The words are split evenly between the teams, so a square with 20 words gives each team 10.
+**Taboo and Bad Description** are all plays, run as a round: each team gets one 40-second turn to get as
+many as it can. **Got it!** and **Pass** (on the phone and on the big screen) both go straight to the next
+one. Every one a team gets is worth the square's points, and the counts can be corrected before the points
+are added. A round starts with its own category's list, then draws on the other categories' lists if it
+runs out; an answer that has already come up in the game isn't dealt again unless the bank runs dry.
+
+**So Not Christmas, 200** is trivia instead of Taboo (`swap` in `questions.js`).
 
 ## What the phone shows
 
 | Question type | Gameplay screen | Player screen |
 | --- | --- | --- |
-| Trivia, Bad Description | the question | the question |
+| Trivia | the question | the question |
+| Bad Description | the description, the count and the clock | the description and its answer |
 | Word Scramble | the jumbled letters and hint | the same |
 | Charades | "One player acts it out" | the thing to act out (tap to see it) |
 | Reverse Charades | "The whole team acts it out" | the thing to act out, for the team (tap to see it) |

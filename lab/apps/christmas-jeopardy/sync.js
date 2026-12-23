@@ -31,14 +31,29 @@
     });
   }
 
-  // How many more times square (category c, type t) can be played in game S. A Taboo square is one
-  // whole round. Any other square is played once, or once per option in "all three" mode.
+  // The question type on square (category c, row t). A category can swap a row's type for another
+  // (`swap` in questions.js); the square keeps the row's points.
+  function square(G, c, t) {
+    var row = G.types[t];
+    var other = (G.categories[c].swap || {})[row.id];
+    if (!other) return row;
+    var ty = G.types.filter(function (x) { return x.id === other; })[0];
+    return Object.assign({}, ty, { points: row.points });
+  }
+
+  function options(G, c, t) {
+    return G.categories[c].questions[G.types[t].id] || [];
+  }
+
+  // How many times a square can be played: once, or up to three times in "all three" mode.
+  // A round (Taboo, Bad Description) is always played once.
+  function plays(G, S, c, t) {
+    var n = options(G, c, t).length;
+    return S.mode === 'all' && !square(G, c, t).round ? Math.min(3, n) : Math.min(1, n);
+  }
+
   function squaresLeft(G, S, c, t) {
-    var list = G.categories[c].questions[G.types[t].id] || [];
-    var used = ((S.used || {})[c + '-' + t] || []).length;
-    if (!list.length) return 0;
-    if (S.mode === 'all' && G.types[t].id !== 'taboo') return Math.max(0, list.length - used);
-    return used ? 0 : 1;
+    return Math.max(0, plays(G, S, c, t) - ((S.used || {})[c + '-' + t] || []).length);
   }
 
   function escapeHtml(s) {
@@ -52,5 +67,5 @@
     return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0');
   }
 
-  window.CJSync = { call: call, squaresLeft: squaresLeft, esc: escapeHtml, clock: clock };
+  window.CJSync = { call: call, square: square, options: options, plays: plays, squaresLeft: squaresLeft, esc: escapeHtml, clock: clock };
 })();

@@ -7,7 +7,7 @@
   var Sync = window.CJSync;
   var esc = Sync.esc;
   var stage = document.getElementById('stage');
-  var SAVE_KEY = 'cj-host-v1';
+  var SAVE_KEY = 'cj-host-v2';
   var ROOM_KEY = 'cj-room-v1';
 
   // ---------- game state ----------
@@ -23,7 +23,8 @@
       mode: 'one',         // 'one' question per square, or 'all' three
       phonePick: true,     // the phone may pick squares
       used: {},            // "category-type" → options already played
-      flags: {},           // "category-type" → 'double' or 'allplay'
+      flags: {},           // "category-type" → 'double'
+      heard: [],           // answers already played, so rounds don't repeat them
       q: null,             // the open question
       last: '',            // what happened on the last question
     };
@@ -45,8 +46,8 @@
   var ui = { pair: false, confirmEnd: false, popKey: '' };
 
   var tid = function (c, t) { return c + '-' + t; };
-  var type = function (t) { return G.types[t]; };
-  var options = function (c, t) { return G.categories[c].questions[type(t).id] || []; };
+  var type = function (c, t) { return Sync.square(G, c, t); };
+  var options = function (c, t) { return Sync.options(G, c, t); };
   var left = function (c, t) { return Sync.squaresLeft(G, S, c, t); };
   var teamName = function (i) { return S.teams[i].name.trim() || 'Team ' + (i + 1); };
 
@@ -83,16 +84,15 @@
     S.inGame = true;
     S.used = {};
     S.flags = {};
+    S.heard = [];
     S.q = null;
     S.last = '';
     S.turn = 0;
     S.teams.forEach(function (team) { team.score = 0; });
-    // Hide the doubles and all plays. Taboo squares are always an all play, so they sit this out.
+    // Hide the daily doubles behind a few random Word Scramble squares.
     var pool = [];
-    eachSquare(function (c, t) { if (type(t).id !== 'taboo') pool.push(tid(c, t)); });
-    pool = shuffle(pool);
-    pool.slice(0, G.doubles).forEach(function (id) { S.flags[id] = 'double'; });
-    pool.slice(G.doubles, G.doubles + G.allPlays).forEach(function (id) { S.flags[id] = 'allplay'; });
+    eachSquare(function (c, t) { if (type(c, t).id === 'scramble') pool.push(tid(c, t)); });
+    shuffle(pool).slice(0, G.doubles).forEach(function (id) { S.flags[id] = 'double'; });
     S.phase = 'board';
     commit();
   }
@@ -106,22 +106,49 @@
     return options(c, t).map(function (_, i) { return i; }).filter(function (i) { return used.indexOf(i) < 0; });
   }
 
+  function answerKey(a) {
+    return a.toLowerCase().replace(/^(the|a) /, '').replace(/[^a-z0-9]/g, '');
+  }
+
+  // Two piles of up to 40 cards for a round, one per team, as "category-option". This category's
+  // cards come first, then the other categories', then (only if the bank is nearly used up)
+  // answers that were already played.
+  function dealRound(c, t) {
+    var own = [], others = [], old = [], dealt = {};
+    var id = type(c, t).id;
+    G.categories.forEach(function (_, k) {
+      if (type(k, t).id !== id) return;
+      options(k, t).forEach(function (item, i) {
+        var pile = S.heard.indexOf(answerKey(item.a)) >= 0 ? old : k === c ? own : others;
+        pile.push({ ref: k + '-' + i, key: answerKey(item.a) });
+      });
+    });
+    var decks = [[], []];
+    var n = 0;
+    [own, others, old].forEach(function (pile) {
+      shuffle(pile).forEach(function (card) {
+        if (dealt[card.key]) return;
+        dealt[card.key] = true;
+        decks[n++ % 2].push(card.ref);
+      });
+    });
+    return decks.map(function (deck) { return deck.slice(0, 40); });
+  }
+
+  function roundCard(ref) {
+    var at = ref.split('-');
+    return options(+at[0], S.q.t)[+at[1]];
+  }
+
   function openSquare(c, t) {
     if (S.phase !== 'board' || !left(c, t)) return;
-    var ty = type(t);
+    var ty = type(c, t);
     ui.pair = false;
     ui.confirmEnd = false;
     S.q = { c: c, t: t, timer: newTimer(ty.seconds) };
-    if (ty.id === 'taboo') {
-      // Deal each team its own words: up to tabooWordsPerTeam each, from however many are loaded.
-      var deck = shuffle(options(c, t).map(function (_, i) { return i; }));
-      var each = Math.min(G.tabooWordsPerTeam, Math.max(1, Math.floor(deck.length / 2)));
+    if (ty.round) {
       S.q.flag = 'allplay';
-      S.q.taboo = {
-        order: [S.turn, 1 - S.turn],
-        decks: [deck.slice(0, each), deck.slice(each, each * 2)],
-        turn: 0, pos: 0, got: [0, 0], stage: 'ready',
-      };
+      S.q.round = { order: [S.turn, 1 - S.turn], decks: dealRound(c, t), turn: 0, pos: 0, got: [0, 0], last: '', stage: 'ready' };
     } else {
       var free = freeOptions(c, t);
       S.q.o = free[Math.floor(Math.random() * free.length)];
@@ -135,7 +162,7 @@
 
   function points() {
     var q = S.q;
-    var p = type(q.t).points;
+    var p = type(q.c, q.t).points;
     if (q.flag === 'double') p *= 2;
     if (q.elf) p /= 2;
     return p;
@@ -143,26 +170,25 @@
 
   function swapQuestion() {
     var q = S.q;
-    if (!q || q.taboo || q.revealed) return;
+    if (!q || q.round || q.revealed) return;
     var free = freeOptions(q.c, q.t);
     if (free.length < 2) return;
     q.o = free[(free.indexOf(q.o) + 1) % free.length];
-    q.timer = newTimer(type(q.t).seconds);
+    q.timer = newTimer(type(q.c, q.t).seconds);
     commit();
   }
 
-  // who: 0 or 1 for a team, 'both' for a Taboo tie, -1 for nobody.
+  // who: 0 or 1 for a team, -1 for nobody, 'round' to give each team what it earned in a round.
   function award(who) {
     var q = S.q;
     if (!q) return;
     var p = points();
     var id = tid(q.c, q.t);
-    var winners = who === 'both' ? [0, 1] : who === -1 ? [] : [who];
-    winners.forEach(function (i) { S.teams[i].score += p; });
-    S.last = winners.length
-      ? winners.map(teamName).join(' and ') + ' +' + p
-      : 'No points that time';
-    (S.used[id] = S.used[id] || []).push(q.taboo ? 0 : q.o);
+    var gains = [0, 1].map(function (i) { return who === 'round' ? q.round.got[i] * p : who === i ? p : 0; });
+    gains.forEach(function (gain, i) { S.teams[i].score += gain; });
+    S.last = gains.map(function (gain, i) { return gain ? teamName(i) + ' +' + gain : ''; }).filter(Boolean).join(', ') || 'No points that time';
+    if (!q.round) S.heard.push(answerKey(options(q.c, q.t)[q.o].a));
+    (S.used[id] = S.used[id] || []).push(q.round ? 0 : q.o);
     delete S.flags[id];
     S.turn = 1 - S.turn;
     S.q = null;
@@ -198,7 +224,7 @@
     tm.running = false;
   }
   function timerReset() {
-    S.q.timer = newTimer(type(S.q.t).seconds);
+    S.q.timer = newTimer(type(S.q.c, S.q.t).seconds);
   }
 
   var audio = null;
@@ -233,43 +259,58 @@
       q.timer.running = false;
       q.timer.left = 0;
       beep();
-      if (q.taboo && q.taboo.stage === 'live') tabooEndTurn();
+      if (q.round && q.round.stage === 'live') roundEndTurn();
       else commit();
     }
   }, 150);
 
-  // ---------- Taboo round ----------
+  // ---------- rounds (Taboo, Bad Description) ----------
+  // Each team gets one timed turn. Got it and Pass both move straight on to the next card.
 
-  function tabooStart() {
-    var tb = S.q.taboo;
-    if (tb.stage !== 'ready') return;
-    tb.stage = 'live';
+  function roundStart() {
+    var rd = S.q.round;
+    if (rd.stage !== 'ready') return;
+    rd.stage = 'live';
+    rd.last = '';
     timerReset();
     timerStart();
     commit();
   }
 
-  // pos is the word the tap was for; a late or repeated tap for another word is ignored.
-  function tabooMark(got, pos) {
-    var tb = S.q && S.q.taboo;
-    if (!tb || tb.stage !== 'live') return;
-    if (pos !== undefined && pos !== tb.pos) return;
-    if (got) tb.got[tb.order[tb.turn]]++;
-    tb.pos++;
-    if (tb.pos >= tb.decks[tb.turn].length) tabooEndTurn();
+  // The card on show has been played: remember its answer for the big screen and never deal it again.
+  function roundUse(rd) {
+    var ref = rd.decks[rd.turn][rd.pos];
+    if (!ref) return;
+    rd.last = roundCard(ref).a;
+    S.heard.push(answerKey(rd.last));
+  }
+
+  // pos is the card a phone tap was for. A repeated tap for an earlier card is ignored; a tap for a
+  // later one means a tap in between got lost, so catch up to it.
+  function roundMark(got, pos) {
+    var rd = S.q && S.q.round;
+    if (!rd || rd.stage !== 'live') return;
+    if (pos !== undefined && pos < rd.pos) return;
+    while (pos !== undefined && rd.pos < pos && rd.pos < rd.decks[rd.turn].length) { roundUse(rd); rd.pos++; }
+    roundUse(rd);
+    if (got) rd.got[rd.order[rd.turn]]++;
+    rd.pos++;
+    if (rd.pos >= rd.decks[rd.turn].length) roundEndTurn();
     else commit();
   }
 
-  function tabooEndTurn() {
-    var tb = S.q.taboo;
+  function roundEndTurn() {
+    var rd = S.q.round;
+    if (rd.stage !== 'live') return;
     timerPause();
-    if (tb.turn === 0 && tb.decks[1].length) {
-      tb.turn = 1;
-      tb.pos = 0;
-      tb.stage = 'ready';
+    roundUse(rd);
+    if (rd.turn === 0) {
+      rd.turn = 1;
+      rd.pos = 0;
+      rd.stage = 'ready';
       timerReset();
     } else {
-      tb.stage = 'done';
+      rd.stage = 'done';
     }
     commit();
   }
@@ -390,14 +431,15 @@
     });
     G.types.forEach(function (ty, t) {
       G.categories.forEach(function (cat, c) {
-        var n = options(c, t).length;
+        var n = Sync.plays(G, S, c, t);
         var l = left(c, t);
+        ty = type(c, t);
         if (!n) {
           html += '<div class="tile empty" aria-hidden="true"></div>';
           return;
         }
         var pips = '';
-        if (S.mode === 'all' && ty.id !== 'taboo' && n > 1) {
+        if (n > 1) {
           pips = '<span class="pips" aria-label="' + l + ' left">';
           for (var i = 0; i < n; i++) pips += '<i class="' + (i < l ? 'on' : '') + '"></i>';
           pips += '</span>';
@@ -431,18 +473,18 @@
     var pop = ui.popKey === key ? '' : ' pop';
     ui.popKey = key;
     return q.flag === 'double'
-      ? '<p class="ribbon' + pop + '">Double points!</p>'
+      ? '<p class="ribbon' + pop + '">Daily double!</p>'
       : '<p class="ribbon green' + pop + '">All play!</p>';
   }
 
   function qHead() {
     var q = S.q;
-    var ty = type(q.t);
+    var ty = type(q.c, q.t);
     var p = points();
     return '<header class="q-head">' +
       '<div class="q-cat brush">' + esc(G.categories[q.c].name) + '</div>' +
       '<div class="q-type"><div class="q-type-box brush"><span class="q-type-name">' + esc(ty.name) + '</span>' +
-        '<span class="q-pts' + (p !== ty.points ? ' changed' : '') + '">' + p + '</span></div></div>' +
+        '<span class="q-pts' + (p !== ty.points ? ' changed' : '') + '">' + p + (q.round ? '<small>each</small>' : '') + '</span></div></div>' +
       '<button class="timer" id="timer" data-act="timer" title="Start or pause the timer (T)">' + Sync.clock(timerLeft()) + '</button>' +
     '</header>';
   }
@@ -453,12 +495,12 @@
 
   function questionBody() {
     var q = S.q;
-    var ty = type(q.t);
+    var ty = type(q.c, q.t);
     var item = options(q.c, q.t)[q.o];
-    var who = q.flag === 'allplay' ? 'Both teams can answer' : esc(teamName(S.turn)) + '’s question';
+    var who = esc(teamName(S.turn)) + '’s question';
     var body = '<p class="q-kicker">' + who + (q.elf ? ' · buddy elf help, half points' : '') + '</p>';
     var phone = '<p class="q-phone">' + ICON.phone + 'The answer is on the player screen.</p>';
-    if (ty.id === 'trivia' || ty.id === 'bad') {
+    if (ty.id === 'trivia') {
       body += '<p class="q-text' + (item.q.length > 150 ? ' long' : '') + '">' + esc(item.q) + '</p>';
     } else if (ty.id === 'scramble') {
       body += scrambleTiles(item.s) + '<p class="q-hint">Hint: ' + esc(item.hint) + '</p>';
@@ -493,57 +535,69 @@
     return html;
   }
 
-  function tabooBody() {
-    var tb = S.q.taboo;
-    var team = tb.order[tb.turn];
-    var n = tb.decks[tb.turn].length;
-    var body = '<p class="q-kicker">Taboo round · both teams get a turn</p>';
-    if (tb.stage === 'ready') {
-      body += '<p class="q-text">' + esc(teamName(team)) + ' is up.</p>' +
-        '<p class="q-sub">One player takes the phone and describes each word without saying the forbidden words. ' +
-        'Up to ' + n + (n === 1 ? ' word' : ' words') + ' in ' + type(S.q.t).seconds + ' seconds.</p>';
-    } else if (tb.stage === 'live') {
-      body += '<p class="q-text">' + esc(teamName(team)) + ', guess the word!</p>' +
-        '<p class="q-sub">Word ' + Math.min(tb.pos + 1, n) + ' of ' + n + ' · the word is on the phone</p>';
+  function roundBody() {
+    var q = S.q;
+    var rd = q.round;
+    var ty = type(q.c, q.t);
+    var team = rd.order[rd.turn];
+    var bad = ty.id === 'bad';
+    var last = rd.last ? '<p class="q-last">' + (rd.stage === 'live' ? 'That was: ' : 'Last one: ') + '<b>' + esc(rd.last) + '</b></p>' : '';
+    var body;
+    if (rd.stage === 'ready') {
+      body = '<p class="q-kicker">Both teams get one turn</p>' +
+        '<p class="q-text">' + esc(teamName(team)) + ' is up.</p>' +
+        '<p class="q-sub">' + (bad
+          ? 'One player holds the phone, which shows the answers. Everyone else guesses what is being badly described.'
+          : 'One player holds the phone and describes each word without saying the forbidden words.') +
+        ' Get as many as you can in ' + ty.seconds + ' seconds.</p>' + last;
+    } else if (rd.stage === 'live') {
+      body = '<p class="q-kicker">' + esc(teamName(team)) + ' · number ' + (rd.pos + 1) + '</p>';
+      if (bad) {
+        var item = roundCard(rd.decks[rd.turn][rd.pos]);
+        body += '<p class="q-text' + (item.q.length > 110 ? ' long' : '') + '">' + esc(item.q) + '</p>';
+      } else {
+        body += '<p class="q-text">Guess the word!</p>';
+      }
+      body += last;
     } else {
-      var a = tb.got[0], b = tb.got[1];
-      body += '<p class="q-text">' + (a === b ? 'It’s a tie!' : esc(teamName(a > b ? 0 : 1)) + ' wins the round!') + '</p>';
+      var a = rd.got[0], b = rd.got[1];
+      body = '<p class="q-text">' + (a === b ? 'It’s a tie!' : esc(teamName(a > b ? 0 : 1)) + ' wins the round!') + '</p>' + last;
     }
-    body += '<div class="taboo-score">' + [0, 1].map(function (i) {
-      var playing = tb.stage !== 'done' && team === i;
-      return '<div class="' + (playing ? 'on' : '') + '"><b>' + tb.got[i] + '</b><span>' + esc(teamName(i)) + '</span></div>';
+    body += '<div class="round-score">' + [0, 1].map(function (i) {
+      var done = rd.stage === 'done';
+      var adj = function (d, sign, label) {
+        return done ? '<button data-act="round-adj" data-team="' + i + '" data-d="' + d + '" aria-label="' + label + ' for ' + esc(teamName(i)) + '">' + sign + '</button>' : '';
+      };
+      return '<div class="' + (!done && team === i ? 'on' : '') + '">' + adj(-1, '−', 'One less') + '<b>' + rd.got[i] + '</b>' + adj(1, '+', 'One more') +
+        '<span>' + esc(teamName(i)) + '</span></div>';
     }).join('') + '</div>';
     return body;
   }
 
-  function tabooControls() {
-    var tb = S.q.taboo;
-    var team = tb.order[tb.turn];
+  function roundControls() {
+    var rd = S.q.round;
     var p = points();
-    if (tb.stage === 'ready') {
-      return '<button class="btn sm white" data-act="close">Back to board</button><span class="gap"></span>' +
-        '<button class="btn" data-act="taboo-start">Start ' + esc(teamName(team)) + '’s turn</button>';
+    if (rd.stage === 'ready') {
+      return (rd.turn === 0 ? '<button class="btn sm white" data-act="close">Back to board</button><span class="gap"></span>' : '') +
+        '<button class="btn" data-act="round-start">Start ' + esc(teamName(rd.order[rd.turn])) + '’s turn</button>';
     }
-    if (tb.stage === 'live') {
+    if (rd.stage === 'live') {
       return '<button class="btn sm white" data-act="timer">' + (S.q.timer.running ? 'Pause timer' : 'Resume timer') + '</button>' +
-        '<button class="btn sm white" data-act="taboo-end">End turn</button><span class="gap"></span>' +
-        '<button class="btn" data-act="taboo-got">Got it!</button>' +
-        '<button class="btn red" data-act="taboo-pass">Pass</button>';
+        '<button class="btn sm white" data-act="round-end">End turn</button><span class="gap"></span>' +
+        '<button class="btn" data-act="round-got">Got it!</button>' +
+        '<button class="btn red" data-act="round-pass">Pass</button>';
     }
-    var a = tb.got[0], b = tb.got[1];
-    return '<span class="gap"></span>' +
-      '<button class="btn sm' + (a > b ? '' : ' white') + '" data-act="award" data-who="0">+' + p + ' ' + esc(teamName(0)) + '</button>' +
-      '<button class="btn sm' + (b > a ? '' : ' white') + '" data-act="award" data-who="1">+' + p + ' ' + esc(teamName(1)) + '</button>' +
-      '<button class="btn sm' + (a === b ? '' : ' white') + '" data-act="award" data-who="both">+' + p + ' each</button>' +
-      '<button class="btn sm white" data-act="award" data-who="-1">No points</button><span class="gap"></span>';
+    return '<p class="q-gains">' + [0, 1].map(function (i) {
+      return esc(teamName(i)) + ' <b>+' + rd.got[i] * p + '</b>';
+    }).join('<i></i>') + '</p><button class="btn" data-act="award" data-who="round">Add the points</button>';
   }
 
   views.question = function () {
     var q = S.q;
-    var taboo = !!q.taboo;
-    return '<section class="view v-q type-' + type(q.t).id + '">' + qHead() +
-      '<div class="q-card brush">' + ribbon(q) + (taboo ? tabooBody() : questionBody()) + '</div>' +
-      '<footer class="q-controls">' + (taboo ? tabooControls() : questionControls()) + '</footer>' +
+    var round = !!q.round;
+    return '<section class="view v-q type-' + type(q.c, q.t).id + '">' + qHead() +
+      '<div class="q-card brush">' + ribbon(q) + (round ? roundBody() : questionBody()) + '</div>' +
+      '<footer class="q-controls">' + (round ? roundControls() : questionControls()) + '</footer>' +
     '</section>';
   };
 
@@ -630,9 +684,9 @@
   function onPhoneTap(action) {
     if (action.type === 'pick') {
       if (S.phase === 'board' && S.phonePick && G.categories[action.c] && G.types[action.t]) openSquare(action.c, action.t);
-    } else if (action.type === 'taboo') {
-      var tb = S.q && S.q.taboo;
-      if (tb && tb.stage === 'live' && tb.order[tb.turn] === action.team) tabooMark(!!action.got, action.pos);
+    } else if (action.type === 'round') {
+      var rd = S.q && S.q.round;
+      if (rd && rd.stage === 'live' && rd.order[rd.turn] === action.team) roundMark(!!action.got, action.pos);
     }
   }
 
@@ -691,14 +745,14 @@
     el.textContent = 'Player screen offline. Trying again…';
   }
 
-  // Ask quickly during a Taboo turn, so a tap on the phone shows up fast.
+  // Ask quickly during a round, so a tap on the phone shows up fast.
   setInterval(function () {
-    var live = S.q && S.q.taboo && S.q.taboo.stage === 'live';
+    var live = S.q && S.q.round && S.q.round.stage === 'live';
     if (document.hidden && !live) return;
     talk();
   }, 1000);
   setInterval(function () {
-    if (S.q && S.q.taboo && S.q.taboo.stage === 'live') talk();
+    if (S.q && S.q.round && S.q.round.stage === 'live') talk();
   }, 350);
 
   // ---------- buttons and keys ----------
@@ -736,19 +790,24 @@
     end: function () { ui.confirmEnd = false; S.phase = 'final'; commit(); },
     close: closeQuestion,
     timer: function () {
-      var tb = S.q.taboo;
-      if (tb && tb.stage !== 'live') return;
+      var rd = S.q.round;
+      if (rd && rd.stage !== 'live') return;
       if (S.q.timer.running) timerPause(); else timerStart();
       commit();
     },
     elf: function () { S.q.elf = !S.q.elf; commit(); },
     swap: swapQuestion,
     reveal: function () { S.q.revealed = true; timerPause(); commit(); },
-    award: function (el) { award(el.dataset.who === 'both' ? 'both' : +el.dataset.who); },
-    'taboo-start': tabooStart,
-    'taboo-got': function () { tabooMark(true); },
-    'taboo-pass': function () { tabooMark(false); },
-    'taboo-end': tabooEndTurn,
+    award: function (el) { award(el.dataset.who === 'round' ? 'round' : +el.dataset.who); },
+    'round-start': roundStart,
+    'round-got': function () { roundMark(true); },
+    'round-pass': function () { roundMark(false); },
+    'round-end': roundEndTurn,
+    'round-adj': function (el) {
+      var got = S.q.round.got;
+      got[+el.dataset.team] = Math.max(0, got[+el.dataset.team] + +el.dataset.d);
+      commit();
+    },
     toboard: function () { S.phase = 'board'; commit(); },
     again: function () { S.phase = 'setup'; S.inGame = false; commit(); },
   };
@@ -781,7 +840,7 @@
     if (S.phase === 'slides') {
       if (k === 'ArrowRight' || k === ' ' || k === 'PageDown') { e.preventDefault(); slideNext(); }
       if (k === 'ArrowLeft' || k === 'PageUp') { e.preventDefault(); slidePrev(); }
-    } else if (S.phase === 'question' && !S.q.taboo) {
+    } else if (S.phase === 'question' && !S.q.round) {
       if (k === 't' || k === 'T') acts.timer();
       if ((k === 'a' || k === 'A') && !S.q.revealed) acts.reveal();
     }
