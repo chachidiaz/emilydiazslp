@@ -257,7 +257,44 @@ body.host { overflow: hidden; }
 .q-answer p.long { font: 700 36px/1.3 var(--body); }
 .type-trivia .q-card:has(.q-answer) .q-text { font-size: 40px; }
 .type-trivia .q-card:has(.q-answer) .q-text.long { font-size: 32px; }
-.type-scramble .q-card:has(.q-answer) .letters i { font-size: 60px; width: 72px; height: 88px; }
+
+/* The solved scramble: same tiles, in order, green. `.go` plays the letters hopping into place. */
+.letters.solved { gap: 16px 60px; }
+.letters .word { display: flex; gap: 12px; }
+.letters.solved i { transform: none; position: relative; background: var(--green); box-shadow: inset 0 -9px 0 var(--green-dark); }
+.letters.solved b { font: 700 96px/132px var(--display); color: var(--green); }
+.letters.go i { animation: hop .7s var(--wait, 0s) cubic-bezier(.45, .05, .3, 1) both; }
+.letters.go b { animation: appear .3s var(--end) both; }
+@keyframes hop {
+  0% { transform: translate(var(--dx, 0), var(--dy, 0)) rotate(-2deg); background: var(--deep); box-shadow: inset 0 -9px 0 var(--deep-dark); z-index: 0; }
+  50% { transform: translate(calc(var(--dx, 0px) * .5), calc(var(--dy, 0px) * .5 - 120px)) rotate(8deg) scale(1.2); z-index: 2; }
+  75% { background: var(--deep); box-shadow: inset 0 -9px 0 var(--deep-dark); }
+  85% { transform: translateY(8px) scale(1.06, .92); z-index: 2; }
+  100% { transform: none; background: var(--green); box-shadow: inset 0 -9px 0 var(--green-dark); z-index: 0; }
+}
+@keyframes appear { from { opacity: 0; } }
+
+/* A picked square growing to fill the screen. Drawn on its own copy of the stage, on top of everything. */
+.zoom { position: fixed; z-index: 60; left: 50%; top: 50%; width: 1920px; height: 1080px;
+  transform: translate(-50%, -50%) scale(var(--s)); }
+.zoom .v-board { pointer-events: none; }
+.zoom-block, .zoom-face { position: absolute; left: 50%; top: 50%; }
+.zoom-block { width: var(--w); height: var(--h); margin: calc(var(--h) / -2) 0 0 calc(var(--w) / -2); background: var(--deep); will-change: transform;
+  clip-path: polygon(.6% 3%, 9% .5%, 21% 3%, 34% 1%, 47% 3.5%, 60% .5%, 74% 3%, 87% 1%, 99.4% 3%, 98.8% 26%, 100% 49%, 98.9% 73%, 99.6% 96%,
+    88% 99.5%, 75% 97%, 62% 99.6%, 48% 97%, 35% 99.4%, 22% 97.4%, 10% 99.6%, .5% 97%, 1.1% 74%, 0 51%, 1% 27%);
+  animation: block-grow .62s cubic-bezier(.6, 0, .2, 1) both, zoom-out .35s 1.05s ease-in forwards; }
+.zoom-face { width: 1800px; margin: -260px 0 0 -900px; height: 520px; display: flex; flex-direction: column; align-items: center; justify-content: center;
+  color: var(--cream); will-change: transform; animation: face-grow .62s cubic-bezier(.6, 0, .2, 1) both, face-through .35s 1.05s ease-in forwards; }
+.zoom-face .tile-pts { font-size: 341px; }
+.zoom-face .tile-type { font-size: 88px; margin-top: 16px; }
+@keyframes block-grow { from { transform: translate(var(--dx), var(--dy)) scale(var(--sx), var(--sy)); } }
+@keyframes face-grow { from { transform: translate(var(--dx), var(--dy)) scale(.182); } }
+@keyframes zoom-out { to { opacity: 0; } }
+@keyframes face-through { to { opacity: 0; transform: scale(1.35); } }
+.arrive { animation: arrive .45s 1s cubic-bezier(.2, .7, .3, 1) both; }
+.arrive .ribbon.pop { animation-delay: 1.35s; }
+@keyframes arrive { from { transform: scale(.9); visibility: hidden; } } /* unseen until the block covers the screen */
+
 .ribbon { position: absolute; right: 50px; top: -18px; font: 700 62px/1 var(--display); text-transform: uppercase; letter-spacing: .05em;
   color: var(--cream); background: var(--red); padding: 14px 40px 22px; border-radius: 14px; transform: rotate(4deg);
   box-shadow: 0 8px 0 var(--red-dark); }

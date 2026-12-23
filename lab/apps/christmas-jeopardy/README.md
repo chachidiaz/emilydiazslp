@@ -18,6 +18,9 @@ green and red lettering) instead of the Emily Diaz SLP brand. No login: the 4-le
    and type the code. More than one phone can join the same game.
 4. **Start the game.** Click a square, or let the player pick one on the phone.
 
+A picked square grows to fill the screen before its question opens, and **Show answer** on a Word Scramble
+moves the letters into order. Both are skipped on a device set to reduce motion.
+
 On a question the host can start the timer, mark "Elf help" (half points), swap in a different
 question, show the answer and then give the points to either team or nobody. Three random Word Scramble
 squares are secretly a daily double; that shows when the square opens. The game is saved on the

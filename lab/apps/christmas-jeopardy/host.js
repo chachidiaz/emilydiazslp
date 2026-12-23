@@ -156,7 +156,9 @@
       S.q.elf = false;
     }
     S.phase = 'question';
+    var zoom = tileZoom(c, t);
     commit();
+    zoom();
   }
 
   function points() {
@@ -492,6 +494,80 @@
     return '<p class="letters">' + s.split('').map(function (ch) { return '<i>' + esc(ch) + '</i>'; }).join('') + '</p>';
   }
 
+  // The solved word, one group of tiles per word. data-from is where each letter sat in the scramble.
+  function solvedTiles(item) {
+    var left = item.s.toUpperCase().split('');
+    var words = item.a.split(' ').map(function (word) {
+      return '<span class="word">' + word.split('').map(function (ch) {
+        if (!/[a-z0-9]/i.test(ch)) return '<b>' + esc(ch) + '</b>';
+        var at = left.indexOf(ch.toUpperCase());
+        if (at >= 0) left[at] = '';
+        return '<i data-from="' + at + '">' + esc(ch.toUpperCase()) + '</i>';
+      }).join('') + '</span>';
+    }).join('');
+    return '<p class="letters solved" role="img" aria-label="' + esc(item.a) + '">' + words + '</p>';
+  }
+
+  // ---------- motion ----------
+  // Both of these read the old screen, then hand back a function to call once the new one is drawn.
+
+  var calm = window.matchMedia('(prefers-reduced-motion: reduce)');
+  var nothing = function () {};
+
+  // The picked square grows until it fills the screen, then opens onto its question.
+  function tileZoom(c, t) {
+    var board = stage.querySelector('.v-board');
+    var tile = board && board.querySelector('.tile[data-c="' + c + '"][data-t="' + t + '"]');
+    if (!tile || calm.matches) return nothing;
+    var frame = stage.getBoundingClientRect();
+    var s = frame.width / 1920;
+    var box = tile.getBoundingClientRect();
+    var w = window.innerWidth / s * 1.12, h = window.innerHeight / s * 1.12; // past the edges, so the torn border ends up off screen
+    var fx = document.createElement('div');
+    fx.className = 'zoom';
+    fx.setAttribute('aria-hidden', 'true');
+    fx.style.cssText = '--w:' + w + 'px;--h:' + h + 'px;--sx:' + box.width / s / w + ';--sy:' + box.height / s / h +
+      ';--dx:' + ((box.left + box.width / 2 - frame.left) / s - 960) + 'px;--dy:' + ((box.top + box.height / 2 - frame.top) / s - 540) + 'px';
+    fx.innerHTML = '<div class="zoom-block"></div><div class="zoom-face">' +
+      '<span class="tile-pts">' + type(c, t).points + '</span><span class="tile-type">' + esc(type(c, t).name) + '</span></div>';
+    return function () {
+      var old = document.querySelector('.zoom');
+      if (old) old.remove();
+      // Keep the board in view behind the growing block until the block covers it.
+      tile.style.visibility = 'hidden';
+      var modal = board.querySelector('.modal');
+      if (modal) modal.remove();
+      fx.insertBefore(board, fx.firstChild);
+      document.body.appendChild(fx);
+      stage.firstElementChild.classList.add('arrive');
+      setTimeout(function () { board.remove(); }, 700);
+      setTimeout(function () { fx.remove(); }, 1450);
+    };
+  }
+
+  // The scrambled letters hop, one at a time, to their places in the answer.
+  function unscramble() {
+    var from = [].map.call(stage.querySelectorAll('.letters:not(.solved) i'), function (el) {
+      return { x: el.offsetLeft, y: el.offsetTop };
+    });
+    if (!from.length || calm.matches) return nothing;
+    return function () {
+      var row = stage.querySelector('.letters.solved');
+      if (!row) return;
+      var tiles = row.querySelectorAll('i');
+      var step = Math.min(190, 2200 / tiles.length);
+      [].forEach.call(tiles, function (el, n) {
+        var at = from[+el.dataset.from];
+        if (!at) return;
+        el.style.setProperty('--dx', at.x - el.offsetLeft + 'px');
+        el.style.setProperty('--dy', at.y - el.offsetTop + 'px');
+        el.style.setProperty('--wait', 250 + n * step + 'ms');
+      });
+      row.style.setProperty('--end', 250 + tiles.length * step + 500 + 'ms');
+      row.classList.add('go');
+    };
+  }
+
   function questionBody() {
     var q = S.q;
     var ty = type(q.c, q.t);
@@ -502,13 +578,13 @@
     if (ty.id === 'trivia') {
       body += '<p class="q-text' + (item.q.length > 150 ? ' long' : '') + '">' + esc(item.q) + '</p>';
     } else if (ty.id === 'scramble') {
-      body += scrambleTiles(item.s) + '<p class="q-hint">Hint: ' + esc(item.hint) + '</p>';
+      body += (q.revealed ? solvedTiles(item) : scrambleTiles(item.s)) + '<p class="q-hint">Hint: ' + esc(item.hint) + '</p>';
     } else if (ty.id === 'charades') {
       body += '<p class="q-text">One player acts it out.</p><p class="q-sub">Actions only. No sounds, no words.</p>' + (q.revealed ? '' : phone);
     } else if (ty.id === 'reverse') {
       body += '<p class="q-text">The whole team acts it out.</p><p class="q-sub">Only one player answers. Guesser, no peeking at the phone!</p>' + (q.revealed ? '' : phone);
     }
-    if (q.revealed) {
+    if (q.revealed && ty.id !== 'scramble') {
       body += '<div class="q-answer"><span>Answer</span><p class="' + (item.a.length > 60 ? 'long' : '') + '">' + esc(item.a) + '</p></div>';
     }
     return body;
@@ -796,7 +872,13 @@
     },
     elf: function () { S.q.elf = !S.q.elf; commit(); },
     swap: swapQuestion,
-    reveal: function () { S.q.revealed = true; timerPause(); commit(); },
+    reveal: function () {
+      var play = unscramble();
+      S.q.revealed = true;
+      timerPause();
+      commit();
+      play();
+    },
     award: function (el) { award(el.dataset.who === 'round' ? 'round' : +el.dataset.who); },
     'round-start': roundStart,
     'round-got': function () { roundMark(true); },
