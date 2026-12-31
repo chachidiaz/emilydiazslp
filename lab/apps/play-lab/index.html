@@ -279,6 +279,20 @@ main.full{max-width:none}
 .iconbtn{border:1px solid var(--line);background:var(--surface);border-radius:6px;width:30px;height:30px;cursor:pointer;font-weight:700;line-height:1;flex:none;padding:0}
 .iconbtn:hover{border-color:var(--muted)}
 .iconbtn:disabled{opacity:.35;cursor:default}
+.xbtn{width:42px;height:42px;font-size:26px;font-weight:500;border-radius:8px;color:var(--ink)}
+.xbtn.sure{width:auto;padding:0 14px;font-size:15px;font-weight:700;border-color:var(--shut);color:var(--shut)}
+#drawDlg{width:min(1240px,calc(100vw - 12px));max-width:none;max-height:calc(100dvh - 12px)}
+.drawbody{display:flex;flex-direction:column;gap:10px;padding:12px 14px 14px}
+.drawbody header{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.drawbody h2{font-size:26px}
+.drawpad .thumb{display:block;width:100%}
+.drawpad svg{width:100%;height:auto;max-height:calc(100dvh - 236px);touch-action:none;cursor:crosshair;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;border-radius:8px}
+.drawbar{flex-wrap:wrap;gap:8px}
+.drawbar .sp{flex:1 1 12px}
+.drawbar input{flex:1 1 150px;min-width:120px;max-width:300px}
+.lwrap.flash{animation:lflash 1.6s ease-out 1}
+@keyframes lflash{0%,60%{box-shadow:0 0 0 3px var(--accent)}100%{box-shadow:0 0 0 0 transparent}}
+@media (prefers-reduced-motion:reduce){.lwrap.flash{animation:none;box-shadow:0 0 0 2px var(--accent)}}
 @media (max-width:860px){.bookgrid{grid-template-columns:minmax(0,1fr)}.seqbox{position:static;order:-1;max-height:none}}
 /* calling plays live, grading them, the log */
 #view-live{display:flex;flex-direction:column;gap:14px}
@@ -383,7 +397,7 @@ table.tally th{font-size:11px;letter-spacing:.1em;text-transform:uppercase;color
       <div class="row"><label style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="chkCenter"> The center can catch passes</label></div>
       <div class="row"><button class="btn small" id="btnMirror">Mirror the play</button><button class="btn small" id="btnClearRoutes">Clear all routes</button></div>
       <details><summary>How the grades work</summary>
-        <p>Every player runs at the same speed unless you mark someone fast or slow. Zone defenders do not jump a route at the snap. They back up about a yard and sit. A defender only goes with a receiver once he has watched him in his area for a moment (about half a second for young players, less for teens and adults), and everyone breaks on the ball once it is thrown. Man defenders follow their receiver and lose a step on every cut. A rusher starts 7 yards off the ball and ends the play when he gets home. A player marked Fake handoff is drawn with a dotted outline and no fill. The defense still covers him, but he is never graded as a throw. Bend this route turns every hard corner of a route into a curve, and the player runs the curve. Add note writes words on the play itself: drag a note anywhere, and change its words and size in the bar under the board. Notes show on the Call plays cards and the print sheet. The Use vs switch in the bar above the board turns a play off against one defense: once saved, it stays out of Call plays when you call against that defense. On Call plays, drag a play by its Move handle to put the list in your own order, and press Edit on a play to open it in the designer.</p>
+        <p>Every player runs at the same speed unless you mark someone fast or slow. Zone defenders do not jump a route at the snap. They back up about a yard and sit. A defender only goes with a receiver once he has watched him in his area for a moment (about half a second for young players, less for teens and adults), and everyone breaks on the ball once it is thrown. Man defenders follow their receiver and lose a step on every cut. A rusher starts 7 yards off the ball and ends the play when he gets home. A player marked Fake handoff is drawn with a dotted outline and no fill. The defense still covers him, but he is never graded as a throw. Bend this route turns every hard corner of a route into a curve, and the player runs the curve. Add note writes words on the play itself: drag a note anywhere, and change its words and size in the bar under the board. Notes show on the Call plays cards and the print sheet. The Use vs switch in the bar above the board turns a play off against one defense: once saved, it stays out of Call plays when you call against that defense. On Call plays, drag a play by its Move handle to put the list in your own order, and press Edit on a play to open it in the designer. Draw a play there opens a field with X, A, C, Z and Y on the line: draw with your finger, then save it as a play. Draw above the board does the same on the play you are designing.</p>
         <p>In a goal line situation the end zone is 10 yards deep. Preset routes are shortened to fit, the defense tightens up toward the goal line, and a catch that reaches the goal line is graded as a touchdown, which counts for more than the yards.</p>
         <p>Pre-snap motion: zone defenders hold their spots, so against zone a motion works like a formation change the defense had no time to answer. A man defender runs with his receiver and starts the play up to two yards behind him.</p>
         <p>A variation is a full copy of the play for one defense. Choose Only vs that defense above the board, and from then on everything you change stays with that defense only: routes, pre-snap motion, where players line up, the first option and the football marker. Changes to the base play do not reach a variation either. The yellow bar above the board always says which version you are editing. Call plays and the print sheet use the variation against its defense.</p>
@@ -397,6 +411,7 @@ table.tally th{font-size:11px;letter-spacing:.1em;text-transform:uppercase;color
         <select id="selGoal" aria-label="Situation"><option value="0">Open field</option><option value="15">Goal line: ball on the 15</option><option value="10">Goal line: ball on the 10</option><option value="5">Goal line: ball on the 5</option><option value="3">Goal line: ball on the 3</option></select>
         <button class="btn" id="btnBall" title="Mark where you want the ball thrown">Place football</button>
         <button class="btn" id="btnLabel" title="Write a note on the play. Drag it anywhere.">Add note</button>
+        <button class="btn" id="btnDraw" title="Draw on this play with your finger">Draw</button>
         <button class="btn" id="btnUndo" disabled title="Undo the last change (Ctrl+Z)">Undo</button>
       </div>
       <div class="defrow"><div class="chips" id="defChips" role="group" aria-label="Defense on the board"></div><button class="btn small" id="btnResetDef" hidden>Reset this defense</button></div>
@@ -443,6 +458,7 @@ table.tally th{font-size:11px;letter-spacing:.1em;text-transform:uppercase;color
     <div class="card">
       <div class="row">
         <div class="seg" role="group" aria-label="Call plays or see the log" id="liveMode"><button data-m="call" aria-pressed="true">Call plays</button><button data-m="log" aria-pressed="false">Game log</button></div>
+        <button class="btn primary" id="liveDraw" title="Draw a play with your finger and save it">Draw a play</button>
         <span class="note" id="liveNote" role="status"></span>
         <button class="btn small" id="liveUndo" hidden>Undo that</button>
       </div>
@@ -469,6 +485,22 @@ table.tally th{font-size:11px;letter-spacing:.1em;text-transform:uppercase;color
 
 
 <dialog id="callDlg" aria-labelledby="callTitle"><div class="callbody" id="callBody"></div></dialog>
+
+<dialog id="drawDlg" aria-labelledby="drawTitle">
+  <div class="drawbody">
+    <header><h2 id="drawTitle">Draw a play</h2><button class="iconbtn xbtn" id="drawX" aria-label="Close without saving" title="Close without saving">&times;</button></header>
+    <div class="drawpad" id="drawPad"></div>
+    <div class="row drawbar">
+      <button class="btn" id="drawUndo" disabled>Undo</button>
+      <button class="btn" id="drawClear" disabled>Clear</button>
+      <span class="note" id="drawHint">Start a line on a player and it takes that player's color and gets an arrow.</span>
+      <span class="sp"></span>
+      <label class="lab" for="drawName" id="drawNameLab">Name</label>
+      <input type="text" id="drawName" maxlength="60" autocomplete="off">
+      <button class="btn primary" id="drawSave" disabled>Save play</button>
+    </div>
+  </div>
+</dialog>
 
 <dialog id="printDlg" aria-labelledby="printTitle">
   <div class="dlg">
@@ -626,6 +658,49 @@ const cleanLabels = (a, hw, g, keepEmpty) => (Array.isArray(a) ? a : []).filter(
   .map(l => ({ t: lblText(l.t), x: r1(clamp(+l.x, -hw + 0.5, hw - 0.5)), y: r1(clamp(+l.y, YMIN + 0.5, topY(g) - 0.5)), s: clamp(+l.s || 1, LBL_SMALL, LBL_BIG) }));
 const esc = t => String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const ballMark = (x, y, k = 1, ring = true) => `<g transform="translate(${x},${y}) scale(${k})">${ring ? '<circle r="13.5" fill="none" stroke="#F2C230" stroke-width="1.2" stroke-dasharray="3 3"/>' : ''}<g transform="rotate(-32)"><ellipse rx="10" ry="6" fill="#8A4B22" stroke="#F3F1E7" stroke-width="1"/><path d="M-4,0H4M-2.4,-1.8V1.8M0,-1.8V1.8M2.4,-1.8V1.8" fill="none" stroke="#F3F1E7" stroke-width=".9" stroke-linecap="round"/></g></g>`;
+/* A freehand drawing on the play. play.ink is a list of strokes, each { c, p }: c is the player whose colour it takes ('' for chalk white),
+   p is the line as [x0, y0, x1, y1, ...] in yards. A stroke that starts on a player gets that player's colour and an arrow at its end.
+   One drawing per play: it shows the same against every defense. */
+const INK_MAX = 60, INK_PTS = 240;
+function cleanInk(a, hw, g) {
+  if (!Array.isArray(a)) return [];
+  const top = topY(g), out = [];
+  for (const k of a) {
+    if (out.length >= INK_MAX) break;
+    if (!k || !Array.isArray(k.p)) continue;
+    const p = [];
+    for (let i = 0; i + 1 < k.p.length && p.length < INK_PTS * 2; i += 2) { const x = +k.p[i], y = +k.p[i + 1]; if (isFinite(x) && isFinite(y)) p.push(r1(clamp(x, -hw, hw)), r1(clamp(y, YMIN, top))); }
+    if (p.length >= 4) out.push({ c: IDS.includes(k.c) ? k.c : '', p });
+  }
+  return out;
+}
+const inkPts = k => { const a = []; for (let i = 0; i + 1 < k.p.length; i += 2) a.push({ x: k.p[i], y: k.p[i + 1] }); return a; };
+/* A play that is only a drawing: no routes and no motion, so there is nothing for the app to grade. */
+const isSketch = p => !!(p && (p.ink || []).length && p.players.every(q => !q.route.length && !q.mo));
+/* One stroke as a smooth SVG path. X and Y turn yards into drawing units. */
+function inkPath(pts, X, Y) {
+  const q = pts.map(p => [+X(p.x), +Y(p.y)]), f = v => v.toFixed(1);
+  if (q.length < 3) return 'M' + q.map(p => f(p[0]) + ',' + f(p[1])).join(' L');
+  let d = `M${f(q[0][0])},${f(q[0][1])}`;
+  for (let i = 1; i < q.length - 1; i++) d += ` Q${f(q[i][0])},${f(q[i][1])} ${f((q[i][0] + q[i + 1][0]) / 2)},${f((q[i][1] + q[i + 1][1]) / 2)}`;
+  return d + ` L${f(q[q.length - 1][0])},${f(q[q.length - 1][1])}`;
+}
+/* Where a stroke ends and the point about a yard and a half back along it, which sets the way its arrow points. */
+function inkEnd(pts) {
+  const e = pts[pts.length - 1]; let a = pts[pts.length - 2];
+  for (let i = pts.length - 2; i >= 0; i--) { a = pts[i]; if (dist(a, e) >= 1.5) break; }
+  return { e, a };
+}
+function inkSvg(ink, X, Y, w, ah) {
+  let s = '';
+  for (const k of (ink || [])) {
+    const pts = inkPts(k), col = k.c ? `var(--p-${k.c})` : '#F3F1E7';
+    if (pts.length < 2) continue;
+    s += `<path class="ink" d="${inkPath(pts, X, Y)}" fill="none" stroke="${col}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round"/>`;
+    if (k.c) { const { e, a } = inkEnd(pts); s += `<path class="inkh" d="M0,0 L-10,-5.5 L-10,5.5 Z" fill="${col}" transform="translate(${(+X(e.x)).toFixed(1)},${(+Y(e.y)).toFixed(1)}) rotate(${(Math.atan2(Y(e.y) - Y(a.y), X(e.x) - X(a.x)) * 180 / Math.PI).toFixed(1)}) scale(${ah})"/>`; }
+  }
+  return s;
+}
 const hasVar = (play, d) => !!(play && play.vars && play.vars[d] && (play.players.some(p => play.vars[d][p.id] && !sameVer(play.vars[d][p.id], p)) || firstDiff(play, d) || ballDiff(play, d) || labelsDiff(play, d)));
 const starPts = (R, r = R * 0.54) => Array.from({ length: 10 }, (_, i) => { const a = -Math.PI / 2 + i * Math.PI / 5, q = i % 2 ? r : R; return [q * Math.cos(a), q * Math.sin(a)]; });
 const starPath = (R, r) => 'M' + starPts(R, r).map(p => p[0].toFixed(2) + ',' + p[1].toFixed(2)).join('L') + 'Z';
@@ -714,7 +789,7 @@ function blankPlay(form = 'spread', fw = state.fieldW) {
     const [x, y] = id === 'QB' ? [0, -5] : id === 'C' ? [0, 0] : f[id];
     return { id, x: snap(x * (id === 'QB' || id === 'C' ? 1 : k)), y, route: [], delay: 0, spd: 1, rn: 'Stay' };
   });
-  return { id: newId(), name: 'New play', players, fieldW: fw, goal: 0, vars: {}, first: null, vfirst: {}, ball: null, vball: {}, labels: [], vlabels: {}, off: [], tags: [], dnotes: {} };
+  return { id: newId(), name: 'New play', players, fieldW: fw, goal: 0, vars: {}, first: null, vfirst: {}, ball: null, vball: {}, labels: [], vlabels: {}, ink: [], off: [], tags: [], dnotes: {} };
 }
 function sideOf(p) { return p.x > 0.5 ? 1 : p.x < -0.5 ? -1 : 1; }
 function routePts(p, name, side, g = curGoal()) {
@@ -754,6 +829,7 @@ function rewiden(play, from, to) {
   }
   if (from && from !== to) for (const b of ballsOf(play)) b.x = snap(clampX(b.x * to / from, 0.5, to / 2));
   if (from && from !== to) for (const list of labelLists(play)) for (const l of list) l.x = r1(clampX(l.x * to / from, 0.5, to / 2));
+  if (from && from !== to) for (const k of (play.ink || [])) for (let i = 0; i < k.p.length; i += 2) k.p[i] = r1(clamp(k.p[i] * to / from, -to / 2, to / 2));
   play.fieldW = to; return play;
 }
 function scaleDefEdits(k) {
@@ -827,7 +903,7 @@ function cleanPlay(o) {
   for (const d in vars) { const v = o.vball && typeof o.vball === 'object' ? o.vball[d] : undefined; vball[d] = v === undefined ? (ball ? { ...ball } : null) : ptOf(v); }
   const labels = cleanLabels(o.labels, hw, g), vlabels = {};
   for (const d in vars) { const v = o.vlabels && typeof o.vlabels === 'object' ? o.vlabels[d] : undefined; vlabels[d] = v === undefined ? clone(labels) : cleanLabels(v, hw, g); }
-  return { id: typeof o.id === 'string' && /^[\w.~:@+-]{1,60}$/.test(o.id) ? o.id : newId(), name: String(o.name || 'Untitled play').slice(0, 60), players, updated: +o.updated || 0, fieldW: fw, goal: g, vars, first, vfirst, ball, vball, labels, vlabels, off: cleanOff(o.off), tags: cleanTags(o.tags), dnotes: cleanDNotes(o.dnotes, o.notes) };
+  return { id: typeof o.id === 'string' && /^[\w.~:@+-]{1,60}$/.test(o.id) ? o.id : newId(), name: String(o.name || 'Untitled play').slice(0, 60), players, updated: +o.updated || 0, fieldW: fw, goal: g, vars, first, vfirst, ball, vball, labels, vlabels, ink: cleanInk(o.ink, hw, g), off: cleanOff(o.off), tags: cleanTags(o.tags), dnotes: cleanDNotes(o.dnotes, o.notes) };
 }
 
 /* ---------- defense ---------- */
@@ -1110,6 +1186,8 @@ function buildScene(svg, sim, o) {
     if (!p.mo) continue;
     s += `<path class="mopath" stroke="var(--p-${p.id})" d="M${zigPts(bx(p.mo.x), by(p.mo.y), bx(p.x), by(p.y), 3.2 * ts, 9 * ts).map(q => q[0].toFixed(1) + ',' + q[1].toFixed(1)).join(' L')}"/>`;
   }
+  // the freehand drawing, under the routes and players
+  s += inkSvg(play.ink, bx, by, (2.6 * ts).toFixed(2), (0.9 * ts).toFixed(2));
   // routes
   for (const p of players) {
     if (!p.route.length) continue;
@@ -1602,6 +1680,7 @@ function setGoal(g) {
   }
   for (const b of ballsOf(pl)) b.y = clampPt(b, g).y;
   for (const list of labelLists(pl)) for (const l of list) l.y = r1(clamp(l.y, YMIN + 0.5, topY(g) - 0.5));
+  for (const k of (pl.ink || [])) for (let i = 1; i < k.p.length; i += 2) k.p[i] = r1(clamp(k.p[i], YMIN, topY(g)));
   pl.goal = g; state.sel = null; changedPlay();
   note(g ? `Ball on the ${g}. The end zone is 10 yards deep, and preset routes were shortened to fit.` : 'Back to the open field.');
 }
@@ -1612,6 +1691,7 @@ $('#btnMirror').addEventListener('click', () => {   // flips every version of th
   for (const p of state.play.players) for (const hd of [p, ...ovsOf(state.play, p.id)]) { if (hd.x !== undefined) hd.x = -hd.x || 0; hd.route = hd.route.map(q => ({ x: -q.x || 0, y: q.y })); if (hd.mo) hd.mo.x = -hd.mo.x || 0; }
   for (const b of ballsOf(state.play)) b.x = -b.x || 0;
   for (const list of labelLists(state.play)) for (const l of list) l.x = -l.x || 0;
+  for (const k of (state.play.ink || [])) for (let i = 0; i < k.p.length; i += 2) k.p[i] = -k.p[i] || 0;
   changedPlay();
 });
 $('#btnClearRoutes').addEventListener('click', () => {   // clears the version on the board only
@@ -1640,7 +1720,7 @@ function saveWork() { commit(); clearTimeout(workTimer); workTimer = setTimeout(
 /* Undo: every saved change to the play or the defense leaves the earlier version on a stack. Typing the name does not. */
 const hist = [];
 let lastSnap = null;
-const snapNow = () => { const pl = state.play; return { key: JSON.stringify([pl.id, pl.players, goalOf(pl), state.fieldW, state.defEdits, pl.vars || {}, pl.first || '', pl.vfirst || {}, pl.ball || null, pl.vball || {}, pl.labels || [], pl.vlabels || {}, pl.off || []]), play: clone(pl), defEdits: clone(state.defEdits), fieldW: state.fieldW }; };
+const snapNow = () => { const pl = state.play; return { key: JSON.stringify([pl.id, pl.players, goalOf(pl), state.fieldW, state.defEdits, pl.vars || {}, pl.first || '', pl.vfirst || {}, pl.ball || null, pl.vball || {}, pl.labels || [], pl.vlabels || {}, pl.off || [], pl.ink || []]), play: clone(pl), defEdits: clone(state.defEdits), fieldW: state.fieldW }; };
 function histSync() { lastSnap = snapNow(); }
 function commit() {
   if (!state.play) return;
@@ -1704,7 +1784,7 @@ const localPlays = () => (lsGet(LS_PLAYS) || []).map(cleanPlay).filter(Boolean);
 function saveLocal(p) { const all = localPlays().filter(q => q.id !== p.id); all.push(p); return lsSet(LS_PLAYS, all); }
 const chains = {};
 function chain(key, fn) { const p = (chains[key] || Promise.resolve()).catch(() => {}).then(fn); chains[key] = p; return p; }
-const docBody = (p, fw = state.fieldW, updated = Date.now()) => ({ name: p.name, tags: cleanTags(p.tags), dnotes: cleanDNotes(p.dnotes), players: clone(p.players), vars: clone(p.vars || {}), first: p.first || null, vfirst: clone(p.vfirst || {}), ball: p.ball || null, vball: clone(p.vball || {}), labels: clone((p.labels || []).filter(l => lblText(l.t).trim())), vlabels: clone(Object.fromEntries(Object.entries(p.vlabels || {}).map(([d, a]) => [d, (a || []).filter(l => lblText(l.t).trim())]))), off: cleanOff(p.off), fieldW: fw, goal: goalOf(p), updated });
+const docBody = (p, fw = state.fieldW, updated = Date.now()) => ({ name: p.name, tags: cleanTags(p.tags), dnotes: cleanDNotes(p.dnotes), players: clone(p.players), vars: clone(p.vars || {}), first: p.first || null, vfirst: clone(p.vfirst || {}), ball: p.ball || null, vball: clone(p.vball || {}), labels: clone((p.labels || []).filter(l => lblText(l.t).trim())), vlabels: clone(Object.fromEntries(Object.entries(p.vlabels || {}).map(([d, a]) => [d, (a || []).filter(l => lblText(l.t).trim())]))), ink: clone(p.ink || []), off: cleanOff(p.off), fieldW: fw, goal: goalOf(p), updated });
 async function savePlay() {
   const p = clone(state.play); p.updated = Date.now(); p.fieldW = state.fieldW;
   const vs = DEFENSES.filter(d => hasVar(p, d.id)).map(d => `vs ${d.name} (${varSummary(p, d.id)})`), tail = vs.length ? ` Variation${vs.length > 1 ? 's' : ''}: ${vs.join('; ')}.` : '';
@@ -1774,6 +1854,7 @@ function thumb(play, o = {}) {
     s += `<polyline points="${pts.map(q => X(q.x) + ',' + Y(q.y)).join(' ')}" fill="none" stroke="var(--p-${p.id})" stroke-width="${rw}" stroke-linecap="round" stroke-linejoin="round"/>`;
     s += `<path d="M0,0 L-10,-5.5 L-10,5.5 Z" fill="var(--p-${p.id})" transform="translate(${X(e.x)},${Y(e.y)}) rotate(${(Math.atan2(Y(e.y) - Y(a.y), X(e.x) - X(a.x)) * 180 / Math.PI).toFixed(1)}) scale(${ah})"/>`;
   }
+  s += inkSvg(play.ink, X, Y, call ? 1 : big ? 1.7 : 3.2, ah);   // the freehand drawing
   for (const p of play.players) {
     if (p.mo) s += `<circle cx="${X(p.x)}" cy="${Y(p.y)}" r="${call ? 3.6 : 6.5}" fill="#1C3B30" stroke="var(--p-${p.id})" stroke-width="${call ? 0.7 : big ? 1.2 : 2}" stroke-dasharray="${call ? '2 2' : '3 3'}"/>`;
     const at = p.mo || p;
@@ -2028,7 +2109,7 @@ function renderLive() {
   if (ldrag) { ldrag.stale = true; return; }   // never rebuild the list under a card that is being dragged
   const call = ui.mode !== 'log';
   $('#liveMode').querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', String((b.dataset.m === 'log') !== call)));
-  $('#liveFilters').hidden = !call; $('#liveGrid').hidden = !call; $('#liveLog').hidden = call;
+  $('#liveFilters').hidden = !call; $('#liveGrid').hidden = !call; $('#liveLog').hidden = call; $('#liveDraw').hidden = !call;
   const calls = callsSorted(), today = dayOf(Date.now()), todays = calls.filter(c => dayOf(c.t) === today);
   $('#liveMode').querySelector('[data-m="log"]').textContent = todays.length ? `Game log (${todays.length})` : 'Game log';
   if (!call) { renderLog(calls, todays); return; }
@@ -2067,7 +2148,7 @@ function renderLive() {
     items.forEach((x, i) => { x.n = i + 1; });
   }
   items.forEach(x => { x.o = outlook(x.p, ui.def); });
-  if (!seq && !ui.best) items.sort((a, b) => (b.o.w ? b.o.w.p : 0) - (a.o.w ? a.o.w.p : 0));
+  if (!seq && !ui.best) items.sort((a, b) => chanceOf(b.p, b.o) - chanceOf(a.p, a.o));
   if (!seq && !ui.best && ui.src === 'mine') {   // your own order; a play you have not placed yet goes after the ones you have
     const at = new Map(myOrder.ids.map((id, i) => [id, i]));
     items = items.map((x, i) => ({ x, i })).sort((a, b) => (at.has(a.x.p.id) ? at.get(a.x.p.id) : 1e6) - (at.has(b.x.p.id) ? at.get(b.x.p.id) : 1e6) || a.i - b.i).map(o => o.x);
@@ -2087,7 +2168,7 @@ function renderLive() {
       thumb(o.view, { big: true }),
       h('span', { class: 'ttl', text: p.name }),
       h('span', { class: 'meta' },
-        w ? h('span', { class: 'pill ' + rate(w.p) }, `${o.sim.first === w.rid ? 'First option ' : ''}${w.rid} ${routeName(o.sim.players.find(q => q.id === w.rid)).toLowerCase()} `, h('b', { class: 'num', text: pct(w.p) })) : h('span', { class: 'pill shut' }, 'No open throw'),
+        isSketch(p) ? h('span', { class: 'tag', text: 'Drawn play' }) : w ? h('span', { class: 'pill ' + rate(w.p) }, `${o.sim.first === w.rid ? 'First option ' : ''}${w.rid} ${routeName(o.sim.players.find(q => q.id === w.rid)).toLowerCase()} `, h('b', { class: 'num', text: pct(w.p) })) : h('span', { class: 'pill shut' }, 'No open throw'),
         ...(p.tags || []).map(t => h('span', { class: 'tag', text: t }))),
       mine.length ? h('span', { class: 'rec', text: `Today: ${tallyText(mine)}` }) : null);
     const wrap = h('div', { class: 'lwrap' + (isNext ? ' next' : ''), 'data-k': seq ? String(x.n - 1) : p.id }, card);
@@ -2104,6 +2185,8 @@ function renderLive() {
   if (canDrag) grid.append(h('p', { class: 'note', id: 'liveDragNote', text: seq ? 'Drag a play by its Move handle to change the order of this sequence.' : ui.src === 'mine' ? 'This is your order. Drag a play by its Move handle to change it.' : 'Drag a play by its Move handle to put the list in your own order.' }));
   offSay();
 }
+/* Where a play sorts in "best chance first". A drawn play has no throw to grade, so it goes after the graded ones. */
+const chanceOf = (p, o) => (isSketch(p) ? -1 : o.w ? o.w.p : 0);
 /* Opens a play from Call plays in the designer, against the defense being called. */
 function editFromCall(p) {
   const dlg = $('#callDlg'); if (dlg.open) dlg.close();
@@ -2116,6 +2199,149 @@ function editFromCall(p) {
   }
   note(`Opened ${p.name} from Call plays. Change it, press Save, then go back to Call plays.`);
 }
+/* ---------- draw a play with a finger ----------
+   One screen for both uses: a new play drawn from Call plays (saved straight to the playbook), and drawing on the play in the designer. */
+let drawS = null;
+/* Saves a play to the playbook, or on this device where there is none. Answers 'cloud', 'local' or false. */
+async function storePlay(p) {
+  if (db && cloudState !== 'local') {
+    try { await chain('plays/' + p.id, () => db.doc('plays/' + p.id).set(docBody(p, p.fieldW, p.updated))); return 'cloud'; } catch (e) { /* fall through to this device */ }
+  }
+  return saveLocal(p) ? 'local' : false;
+}
+/* The line-up for a drawn play: X, A, C, Z and Y across the line of scrimmage, the quarterback behind the center. */
+function sketchBase() {
+  const p = blankPlay(), hw = state.fieldW / 2, at = { X: -0.8, A: -0.4, C: 0, Z: 0.4, Y: 0.8 };
+  for (const q of p.players) { q.route = []; q.rn = 'Stay'; q.mo = null; if (q.id === 'QB') { q.x = 0; q.y = -5; } else { q.x = snap(at[q.id] * hw); q.y = 0; } }
+  const used = new Set(allSaved().map(q => q.name)); let n = 1;
+  while (used.has('Drawn play ' + n)) n++;
+  p.name = 'Drawn play ' + n;
+  return p;
+}
+function openDraw(o) {
+  const play = o.play, fw = play.fieldW || state.fieldW, g = goalOf(play), top = g ? g + EZ : 22;
+  drawS = { play, view: o.view || play, ink: clone(play.ink || []), hist: [], cur: null, onSave: o.onSave, sure: 0, busy: false,
+    geo: { hw: fw / 2, top, k: 4, lo: Math.max(YMIN, -8.5), hi: Math.min(top, topY(g)) } };
+  $('#drawTitle').textContent = o.title;
+  $('#drawSave').textContent = o.saveText;
+  const named = o.name !== undefined;
+  $('#drawName').hidden = !named; $('#drawNameLab').hidden = !named; $('#drawName').value = named ? o.name : '';
+  drawPaint();
+  $('#drawDlg').showModal();
+  $('#drawX').blur();
+}
+function drawPaint() {
+  const pad = $('#drawPad'), t = thumb({ ...drawS.view, ink: drawS.ink }, { big: true }), svg = t.querySelector('svg');
+  svg.setAttribute('aria-label', 'Drawing area. Draw with your finger.');
+  svg.addEventListener('pointerdown', drawDown);
+  svg.addEventListener('touchstart', e => { if (e.cancelable) e.preventDefault(); }, { passive: false });
+  pad.textContent = ''; pad.append(t); drawS.svg = svg;
+  const dirty = drawS.hist.length > 0;
+  $('#drawUndo').disabled = !dirty; $('#drawClear').disabled = !drawS.ink.length;
+  $('#drawSave').disabled = drawS.busy || !(drawS.ink.length || dirty);
+  drawUnsure();
+}
+function drawUnsure() { const x = $('#drawX'); clearTimeout(drawS && drawS.sure); if (drawS) drawS.sure = 0; x.classList.remove('sure'); x.textContent = '\u00d7'; }
+function drawAt(e) {
+  const m = drawS.svg.getScreenCTM(); if (!m) return null;
+  const q = new DOMPoint(e.clientX, e.clientY).matrixTransform(m.inverse()), G = drawS.geo;
+  return { x: clamp(q.x / G.k - G.hw, -G.hw, G.hw), y: clamp(G.top - q.y / G.k, G.lo, G.hi) };
+}
+const drawXY = () => { const G = drawS.geo; return [x => (x + G.hw) * G.k, y => (G.top - y) * G.k]; };
+function drawDown(e) {
+  if (!drawS || drawS.cur || drawS.busy || (e.pointerType === 'mouse' && e.button !== 0)) return;
+  const pt = drawAt(e); if (!pt) return;
+  e.preventDefault(); drawUnsure();
+  // a line that starts on a player belongs to that player
+  const near = drawS.view.players.map(p => ({ id: p.id, d: dist(p, pt) })).sort((a, b) => a.d - b.d)[0];
+  const c = near && near.d <= 2.6 ? near.id : '';
+  const el = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+  el.setAttribute('fill', 'none'); el.setAttribute('stroke', c ? `var(--p-${c})` : '#F3F1E7'); el.setAttribute('stroke-width', '1.7'); el.setAttribute('stroke-linecap', 'round'); el.setAttribute('stroke-linejoin', 'round');
+  drawS.svg.append(el);
+  drawS.cur = { pid: e.pointerId, c, pts: [pt], el };
+  try { drawS.svg.setPointerCapture(e.pointerId); } catch (_) {}
+  addEventListener('pointermove', drawMove, { passive: false }); addEventListener('pointerup', drawUp); addEventListener('pointercancel', drawUp);
+}
+function drawMove(e) {
+  const c = drawS && drawS.cur; if (!c || e.pointerId !== c.pid) return;
+  if (e.cancelable) e.preventDefault();
+  for (const ev of (e.getCoalescedEvents && e.getCoalescedEvents().length ? e.getCoalescedEvents() : [e])) {
+    const pt = drawAt(ev); if (pt && dist(pt, c.pts[c.pts.length - 1]) >= 0.12) c.pts.push(pt);
+  }
+  const [X, Y] = drawXY(); c.el.setAttribute('d', inkPath(c.pts, X, Y));
+}
+/* Drops the points a line does not need: the ones that sit within a few inches of the straight line between their neighbours. */
+function thin(pts, eps) {
+  if (pts.length < 3) return pts.slice();
+  const keep = new Uint8Array(pts.length), st = [[0, pts.length - 1]]; keep[0] = keep[pts.length - 1] = 1;
+  while (st.length) {
+    const [a, b] = st.pop(), A = pts[a], B = pts[b], dx = B.x - A.x, dy = B.y - A.y, L = Math.hypot(dx, dy) || 1e-9; let far = -1, fd = eps;
+    for (let i = a + 1; i < b; i++) { const d = Math.abs((pts[i].x - A.x) * dy - (pts[i].y - A.y) * dx) / L, dd = L < 1e-6 ? dist(pts[i], A) : d; if (dd > fd) { fd = dd; far = i; } }
+    if (far > 0) { keep[far] = 1; st.push([a, far], [far, b]); }
+  }
+  return pts.filter((_, i) => keep[i]);
+}
+function drawUp(e) {
+  const c = drawS && drawS.cur; if (!c || e.pointerId !== c.pid) return;
+  removeEventListener('pointermove', drawMove); removeEventListener('pointerup', drawUp); removeEventListener('pointercancel', drawUp);
+  drawS.cur = null;
+  let len = 0; for (let i = 1; i < c.pts.length; i++) len += dist(c.pts[i - 1], c.pts[i]);
+  if (len >= 0.8 && drawS.ink.length < INK_MAX) {   // a tap is not a line
+    let eps = 0.09, pts = thin(c.pts, eps);
+    while (pts.length > INK_PTS) { eps *= 1.5; pts = thin(c.pts, eps); }
+    drawS.hist.push(clone(drawS.ink));
+    drawS.ink.push({ c: c.c, p: pts.flatMap(q => [r1(q.x), r1(q.y)]) });
+  } else if (len >= 0.8) $('#drawHint').textContent = `A drawing holds ${INK_MAX} lines. Undo one to add another.`;
+  drawPaint();
+}
+function drawClose(force) {
+  if (!drawS) return;
+  if (!force && drawS.hist.length && !drawS.sure) {   // lines drawn and not saved: ask once before throwing them away
+    const x = $('#drawX'); x.classList.add('sure'); x.textContent = 'Discard?';
+    drawS.sure = setTimeout(drawUnsure, 3500);
+    return;
+  }
+  clearTimeout(drawS.sure); drawS = null;
+  $('#drawX').classList.remove('sure'); $('#drawX').textContent = '\u00d7';
+  $('#drawHint').textContent = "Start a line on a player and it takes that player's color and gets an arrow.";
+  if ($('#drawDlg').open) $('#drawDlg').close();
+}
+$('#drawX').addEventListener('click', () => drawClose(false));
+$('#drawDlg').addEventListener('cancel', e => { e.preventDefault(); drawClose(false); });
+$('#drawUndo').addEventListener('click', () => { if (drawS && drawS.hist.length) { drawS.ink = drawS.hist.pop(); drawPaint(); } });
+$('#drawClear').addEventListener('click', () => { if (drawS && drawS.ink.length) { drawS.hist.push(clone(drawS.ink)); drawS.ink = []; drawPaint(); } });
+$('#drawSave').addEventListener('click', async () => {
+  if (!drawS || drawS.busy) return;
+  drawS.busy = true; $('#drawSave').disabled = true;
+  const S0 = drawS, ink = cleanInk(S0.ink, S0.geo.hw, goalOf(S0.play));
+  await S0.onSave(ink, $('#drawName').value.trim().slice(0, 60));
+  if (drawS === S0) drawClose(true);
+});
+/* Call plays: draw a new play and save it to the playbook. */
+$('#liveDraw').addEventListener('click', () => {
+  const base = sketchBase();
+  openDraw({ play: base, title: 'Draw a play', saveText: 'Save play', name: base.name, onSave: async (ink, name) => {
+    const p = { ...base, name: name || base.name, ink, fieldW: state.fieldW, updated: Date.now() };
+    const how = await storePlay(p);
+    if (!how) { liveSay('Could not save the drawing. This browser is blocking storage.'); return; }
+    renderBook(); renderLive();
+    const find = () => [...$('#liveGrid').querySelectorAll('.lwrap')].find(w => w.querySelector(`[data-play="${p.id}"]`));
+    let w = find();
+    if (!w) { await new Promise(r => setTimeout(r, 350)); renderLive(); w = find(); }
+    const where = how === 'cloud' ? 'your playbook' : 'the playbook on this device';
+    if (w) { liveSay(`Saved ${p.name} to ${where}. Tap it to call it.`); w.classList.add('flash'); w.scrollIntoView({ block: 'center', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }); }
+    else liveSay(`Saved ${p.name} to ${where}. ${ui.def ? 'It is not in this list because of the filters above.' : 'Choose a defense to see it in the list.'}`);
+  } });
+});
+/* Designer: draw on the play that is on the board. */
+$('#btnDraw').addEventListener('click', () => {
+  const sim = boardSim();
+  openDraw({ play: state.play, view: { ...state.play, fieldW: state.fieldW, players: sim.players, first: sim.first, ball: sim.ball, labels: sim.labels }, title: 'Draw on ' + (state.play.name || 'this play'), saveText: 'Done', onSave: async ink => {
+    state.play.ink = ink; changedPlay();
+    note(ink.length ? 'Drawing kept on the play. Press Save to keep it in your playbook.' : 'Drawing cleared. Press Save to keep the change.');
+  } });
+});
+
 /* Dragging a card by its handle: the card follows your finger and a yellow line shows where it will land. Letting go keeps the new order.
    Nothing is moved in the page until you let go, so the finger never loses the card it is holding. */
 let ldrag = null;
@@ -2185,7 +2411,7 @@ async function keepLiveOrder(keys, focusKey) {
     const saved = allSaved(), ids = saved.map(p => p.id), at = new Map(myOrder.ids.map((id, i) => [id, i]));
     let full;
     if (ui.src === 'mine' && myOrder.ids.length) full = ids.map((id, i) => ({ id, i })).sort((a, b) => (at.has(a.id) ? at.get(a.id) : 1e6) - (at.has(b.id) ? at.get(b.id) : 1e6) || a.i - b.i).map(o => o.id);
-    else { const sc = new Map(saved.map(p => { const w = outlook(p, ui.def).w; return [p.id, w ? w.p : 0]; })); full = ids.slice().sort((a, b) => sc.get(b) - sc.get(a)); }
+    else { const sc = new Map(saved.map(p => [p.id, chanceOf(p, outlook(p, ui.def))])); full = ids.slice().sort((a, b) => sc.get(b) - sc.get(a)); }
     saveOrder(fit(full, keys));
     if (ui.src !== 'mine') { ui.src = 'mine'; saveUi(); }
     liveSay('Order kept. Choose "best chance first" under Plays to sort by the grades again.');
@@ -2199,10 +2425,10 @@ function openCall(p) {
   const o = outlook(p, ui.def), d = DEF_BY_ID[ui.def], body = $('#callBody'), dlg = $('#callDlg');
   body.textContent = '';
   const reads = o.two.map((w, j) => `${j + 1}. ${sayRead(w, o.play, ui.def)} ${pct(w.p)}`).join('   ');
-  body.append(h('header', null, h('div', null, h('h2', { id: 'callTitle', text: p.name }), h('span', { class: 'note', text: 'Called against ' + d.name })), h('div', { class: 'row' }, h('button', { class: 'btn small', id: 'callEdit', title: 'Open this play in the designer', onclick: () => editFromCall(p) }, 'Edit'), h('button', { class: 'btn small', onclick: () => dlg.close() }, 'Not called'))),
+  body.append(h('header', null, h('div', null, h('h2', { id: 'callTitle', text: p.name }), h('span', { class: 'note', text: 'Called against ' + d.name })), h('div', { class: 'row' }, h('button', { class: 'btn small', id: 'callEdit', title: 'Open this play in the designer', onclick: () => editFromCall(p) }, 'Edit'), h('button', { class: 'iconbtn xbtn', id: 'callX', 'aria-label': 'Close without logging a call', title: 'Close', onclick: () => dlg.close() }, '\u00d7'))),
     thumb(o.view, { big: true, call: true, defs: o.sim.rd }),
-    h('p', { class: 'cnote', text: noteFor(o.play, ui.def) || huddleFor(o.play, ui.def, o.two) }),
-    reads ? h('p', { class: 'note num', text: reads }) : null,
+    isSketch(p) && !noteFor(o.play, ui.def) ? null : h('p', { class: 'cnote', text: noteFor(o.play, ui.def) || huddleFor(o.play, ui.def, o.two) }),
+    reads && !isSketch(p) ? h('p', { class: 'note num', text: reads }) : null,
     h('h3', null, 'Who caught it? ', h('span', { class: 'note', text: 'Optional' })));
   let rec = '';
   const who = h('div', { class: 'chips', role: 'group', 'aria-label': 'Who caught the ball' });
@@ -2308,6 +2534,17 @@ function pdfField(doc, play, defId, B, o = {}) {
     for (let i = 0; i < z.length - 1; i++) doc.line(z[i][0], z[i][1], z[i + 1][0], z[i + 1][1]);
     doc.setFillColor('#FFFFFF'); doc.setLineDashPattern([1.5, 1.5], 0); doc.circle(X(p.x), Y(p.y), 5.5 * u, 'FD'); doc.setLineDashPattern([], 0);
   }
+  for (const k of (play.ink || [])) {   // the freehand drawing: player colours as printed, chalk lines in dark grey
+    const pts = inkPts(k), col = k.c ? PRINT_COL[k.c] : '#333333';
+    if (pts.length < 2) continue;
+    doc.setDrawColor(col); doc.setFillColor(col); doc.setLineWidth(1.5 * u); doc.setLineDashPattern([], 0); doc.setLineJoin('round');
+    doc.lines(pts.slice(1).map((q, i) => [X(q.x) - X(pts[i].x), Y(q.y) - Y(pts[i].y)]), X(pts[0].x), Y(pts[0].y), [1, 1], 'S', false);
+    if (k.c) {
+      const { e, a } = inkEnd(pts), ex = X(e.x), ey = Y(e.y), an = Math.atan2(ey - Y(a.y), ex - X(a.x)), L = 7 * u, Wd = 3.6 * u, cx = Math.cos(an), sy = Math.sin(an);
+      doc.triangle(ex, ey, ex - L * cx + Wd * sy, ey - L * sy - Wd * cx, ex - L * cx - Wd * sy, ey - L * sy + Wd * cx, 'F');
+    }
+  }
+  doc.setLineJoin('miter');
   for (const p of players) {
     if (!p.route.length) continue;
     const pts = routeLine(p), col = PRINT_COL[p.id];
@@ -2408,12 +2645,12 @@ function pdfRow(doc, play, R, n, k, cols) {
   doc.setLineDashPattern([], 0);
   doc.setFont('helvetica', 'bold'); doc.setFontSize(11.5 * k); doc.setTextColor('#111111');
   doc.text(doc.splitTextToSize(`${n}. ${play.name}${G ? '  (goal line, ball on the ' + G + ')' : ''}`, R.w)[0], R.x, R.y + 9.5 * k);
-  const tops = PRINT_VS.map(([id, short]) => ({ id, short, off: isOff(play, id), two: isOff(play, id) ? [] : topTwo(play, id) }));
-  const deep = Math.max(10, ...play.players.flatMap(p => [p, ...ovsOf(play, p.id)].flatMap(hd => hd.route.map(q => q.y)))), top = clamp(Math.ceil(deep + 3), 15, 24);
+  const tops = PRINT_VS.map(([id, short]) => ({ id, short, off: isOff(play, id), two: isOff(play, id) || isSketch(play) ? [] : topTwo(play, id) }));
+  const deep = Math.max(10, ...play.players.flatMap(p => [p, ...ovsOf(play, p.id)].flatMap(hd => hd.route.map(q => q.y))), ...(play.ink || []).flatMap(k => k.p.filter((_, i) => i % 2))), top = clamp(Math.ceil(deep + 3), 15, 24);
   const split = tops.some(t => !t.off && noteFor(play, t.id)), readsH = 21 * k, headH = 14 * k, labH = 11 * k;
   let noteSize = 7.2 * k, noteH = 0;
   if (split) {
-    const wrap = () => tops.forEach(t => { t.lines = t.off ? [] : (noteFor(play, t.id) || huddleFor(play, t.id, t.two)).split('\n').flatMap(x => doc.splitTextToSize(x, cw - 6 * k)); });
+    const wrap = () => tops.forEach(t => { t.lines = t.off ? [] : (noteFor(play, t.id) || (isSketch(play) ? '' : huddleFor(play, t.id, t.two))).split('\n').flatMap(x => doc.splitTextToSize(x, cw - 6 * k)); });
     doc.setFont('helvetica', 'bold'); doc.setFontSize(noteSize); wrap();
     if (tops.some(t => t.lines.length > 4)) { noteSize = 6.4 * k; doc.setFontSize(noteSize); wrap(); }
     tops.forEach(t => { if (t.lines.length > 6) { t.lines = t.lines.slice(0, 6); t.lines[5] = t.lines[5].replace(/.{0,3}$/, '...'); } });
@@ -2440,7 +2677,7 @@ function pdfRow(doc, play, R, n, k, cols) {
     }
     bottom = Math.max(bottom, f.top + f.fh);
   });
-  if (split) return;
+  if (split || (isSketch(play) && !tops.every(t => t.off))) return;
   doc.setFont('helvetica', 'bold'); doc.setFontSize(8.8 * k); doc.setTextColor('#111111');
   doc.text(doc.splitTextToSize('HUDDLE: ' + (tops.every(t => t.off) ? 'This play is turned off against every defense.' : huddleLine(play, tops.filter(t => !t.off))), R.w).slice(0, 2), R.x, bottom + readsH + 8 * k);
 }
@@ -2697,6 +2934,20 @@ function build3D(sim) {
     seg.position.set((p.mo.x + p.x) / 2, 0.03, -(p.mo.y + p.y) / 2); seg.rotation.y = Math.atan2(p.y - p.mo.y, p.x - p.mo.x); root.add(seg);
     const ring = new THREE.Mesh(new THREE.RingGeometry(0.75, 0.95, 28), new THREE.MeshBasicMaterial({ color: P_HEX[p.id], side: THREE.DoubleSide, transparent: true, opacity: 0.7 }));
     ring.rotation.x = -Math.PI / 2; ring.position.set(p.x, 0.03, -p.y); root.add(ring);
+  }
+  for (const k of (state.play.ink || [])) {   // the freehand drawing, painted on the grass
+    const all = inkPts(k), stepN = Math.max(1, Math.ceil(all.length / 60)), pts = all.filter((_, i) => i % stepN === 0 || i === all.length - 1);
+    const mat = new THREE.MeshBasicMaterial({ color: k.c ? P_HEX[k.c] : 0xF3F1E7 });
+    for (let i = 0; i < pts.length - 1; i++) {
+      const a = pts[i], b = pts[i + 1], len = dist(a, b); if (len < 0.05) continue;
+      const seg = new THREE.Mesh(new THREE.BoxGeometry(len + 0.18, 0.02, 0.2), mat);
+      seg.position.set((a.x + b.x) / 2, 0.03, -(a.y + b.y) / 2); seg.rotation.y = Math.atan2(b.y - a.y, b.x - a.x); root.add(seg);
+    }
+    if (k.c && all.length > 1) {
+      const { e, a } = inkEnd(all), len = dist(a, e) || 1, cone = new THREE.Mesh(new THREE.ConeGeometry(0.42, 1, 12), mat);
+      cone.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), new THREE.Vector3((e.x - a.x) / len, 0, -(e.y - a.y) / len));
+      cone.position.set(e.x, 0.25, -e.y); root.add(cone);
+    }
   }
   for (const p of (sim.players || state.play.players)) {
     if (!p.route.length) continue;
