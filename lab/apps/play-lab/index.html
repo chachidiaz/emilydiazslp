@@ -321,6 +321,7 @@ main.full{max-width:none}
 .fokey{display:inline-flex;align-items:center;gap:5px;margin-left:10px;white-space:nowrap}
 .fokey i{width:11px;height:11px;border-radius:3px;display:inline-block}
 body.calling > :not(dialog){filter:blur(7px);transition:filter .15s}
+#callFlip[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:#12221B}
 #callDlg::backdrop{background:rgba(5,10,8,.8)}
 @media (prefers-reduced-motion:reduce){body.calling > :not(dialog){transition:none}}
 .lfoot{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:0 8px 8px}
@@ -2046,7 +2047,7 @@ const cleanSeq = o => (o && typeof o === 'object' && idOk(o.id) ? { id: o.id, na
 const GRADES = [['bad', 'Bad', 'Negative or no gain'], ['okay', 'Okay', 'Minor gain'], ['great', 'Great', 'Accomplished the task'], ['td', 'Touchdown!', 'Scored'], ['na', 'N/A', 'Dropped pass and the like']];
 const GRADE_PTS = { bad: 0, okay: 1, great: 2, td: 3 };   // how a call counts toward the best plays of the day; N/A does not count
 const GRADE_WORD = Object.fromEntries(GRADES.map(g => [g[0], g[1]]));
-const cleanCall = o => (o && typeof o === 'object' && idOk(o.id) ? { id: o.id, t: +o.t || 0, playId: idOk(o.playId) ? o.playId : '', name: String(o.name || 'Play').slice(0, 60), def: DEF_BY_ID[o.def] ? o.def : '', grade: GRADE_WORD[o.grade] ? o.grade : 'na', tags: cleanTags(o.tags), rec: RECS.includes(o.rec) ? o.rec : '' } : null);
+const cleanCall = o => (o && typeof o === 'object' && idOk(o.id) ? { id: o.id, t: +o.t || 0, playId: idOk(o.playId) ? o.playId : '', name: String(o.name || 'Play').slice(0, 60), def: DEF_BY_ID[o.def] ? o.def : '', grade: GRADE_WORD[o.grade] ? o.grade : 'na', tags: cleanTags(o.tags), rec: RECS.includes(o.rec) ? o.rec : '', ...(o.flip === true ? { flip: true } : {}) } : null);
 const seqStore = makeStore('sequences', LS_SEQS, cleanSeq), callStore = makeStore('calls', LS_CALLS, cleanCall);
 const ui = Object.assign({ seq: null, def: null, tags: [], src: 'all', mode: 'call', logAll: false, best: false }, (() => { const o = lsGet(LS_LIVE); return o && typeof o === 'object' ? { seq: idOk(o.seq) ? o.seq : null, def: DEF_BY_ID[o.def] ? o.def : null, tags: cleanTags(o.tags), src: idOk(o.src) ? o.src : 'all', logAll: o.logAll === true, best: o.best === true } : {}; })());
 /* Your own order for the Call plays list. Kept on this device and, where there is a server, in settings/order so it follows you to your other devices. */
@@ -2511,11 +2512,33 @@ async function keepLiveOrder(keys, focusKey) {
   if (f && f.querySelector('.grip')) f.querySelector('.grip').focus({ preventScroll: true });
 }
 /* The called play, large, with the four grades under it. */
-function openCall(p) {
-  const o = outlook(p, ui.def), d = DEF_BY_ID[ui.def], body = $('#callBody'), dlg = $('#callDlg');
+/* Flip a play without moving anyone: every player stays where he lines up, and the routes cross to the other side.
+   X runs Y's routes and Y runs X's, Z and A trade, and C (and the quarterback) run their own in mirror image.
+   A route is carried over as steps from the player who ran it, so it still starts at the feet of the player who gets it. */
+const FLIP = { X: 'Y', Y: 'X', Z: 'A', A: 'Z', C: 'C', QB: 'QB' };
+function flipPlay(v) {
+  const by = Object.fromEntries(v.players.map(q => [q.id, q]));
+  const to = (pt, from, me) => ({ x: me.x - (pt.x - from.x), y: pt.y - from.y + me.y });
+  const players = v.players.map(me => {
+    const from = by[FLIP[me.id]] || me;
+    return { ...from, id: me.id, x: me.x, y: me.y, route: (from.route || []).map(q => to(q, from, me)), mo: from.mo ? to(from.mo, from, me) : null };
+  });
+  // anything pinned to the field follows the player it sits closest to, so the ball still lands on the same route
+  const near = pt => v.players.map(q => ({ q, d: Math.min(...[q, ...(q.route || [])].map(r => Math.hypot(r.x - pt.x, r.y - pt.y))) })).sort((a, b) => a.d - b.d)[0];
+  const ball = v.ball ? (() => { const n = near(v.ball), me = by[FLIP[n.q.id]] || n.q; return n.d < 6 ? { ...v.ball, ...to(v.ball, n.q, me) } : { ...v.ball, x: -v.ball.x || 0 }; })() : null;
+  const ink = (v.ink || []).map(k => {
+    const from = k.c && by[k.c], me = from && by[FLIP[k.c]], p = k.p.slice();
+    for (let i = 0; i < p.length; i += 2) { if (from && me) { const t = to({ x: p[i], y: p[i + 1] }, from, me); p[i] = t.x; p[i + 1] = t.y; } else p[i] = -p[i] || 0; }
+    return { c: k.c ? FLIP[k.c] || k.c : '', p };
+  });
+  return { ...v, id: v.id + '~flip', players, first: v.first ? FLIP[v.first] || v.first : null, ball, ink, labels: (v.labels || []).map(l => ({ ...l, x: -l.x || 0 })),
+    vars: {}, vfirst: {}, vball: {}, vlabels: {}, dnotes: {} };
+}
+function openCall(p, flip = false) {
+  const o = flip ? outlook(flipPlay(outlook(p, ui.def).view), ui.def) : outlook(p, ui.def), d = DEF_BY_ID[ui.def], body = $('#callBody'), dlg = $('#callDlg');
   body.textContent = '';
   const reads = o.two.map((w, j) => `${j + 1}. ${sayRead(w, o.play, ui.def)} ${pct(w.p)}`).join('   ');
-  body.append(h('header', null, h('div', null, h('h2', { id: 'callTitle', text: p.name }), h('span', { class: 'note', text: 'Called against ' + d.name })), h('div', { class: 'row' }, h('button', { class: 'btn small', id: 'callEdit', title: 'Open this play in the designer', onclick: () => editFromCall(p) }, 'Edit'), h('button', { class: 'iconbtn xbtn', id: 'callX', 'aria-label': 'Close without logging a call', title: 'Close', onclick: () => dlg.close() }, '\u00d7'))),
+  body.append(h('header', null, h('div', null, h('h2', { id: 'callTitle', text: p.name }), h('span', { class: 'note', text: 'Called against ' + d.name + (flip ? ' · Flipped: X and Y trade routes, Z and A trade routes, C mirrors' : '') })), h('div', { class: 'row' }, h('button', { class: 'btn small', id: 'callFlip', 'aria-pressed': String(flip), title: 'Players stay put. X and Y trade routes, Z and A trade routes, and C runs his in mirror image.', onclick: () => openCall(p, !flip) }, flip ? 'Flipped' : 'Flip this play'), h('button', { class: 'btn small', id: 'callEdit', title: 'Open this play in the designer', onclick: () => editFromCall(p) }, 'Edit'), h('button', { class: 'iconbtn xbtn', id: 'callX', 'aria-label': 'Close without logging a call', title: 'Close', onclick: () => dlg.close() }, '\u00d7'))),
     thumb(o.view, { big: true, call: true, defs: o.sim.rd }),
     isSketch(p) && !noteFor(o.play, ui.def) ? null : h('p', { class: 'cnote', text: noteFor(o.play, ui.def) || huddleFor(o.play, ui.def, o.two) }),
     reads && !isSketch(p) ? h('p', { class: 'note num', text: reads }) : null,
@@ -2530,14 +2553,15 @@ function openCall(p) {
   body.append(who, h('h3', { text: 'How did it go?' }));
   const row = h('div', { class: 'grades' });
   [...GRADES].sort((a, b) => (b[0] === 'td') - (a[0] === 'td')).forEach(([id, word, what]) => row.append(h('button', { class: 'gbtn g-' + id, 'data-grade': id, onclick: async () => {
-    const c = { id: newId(), t: Date.now(), playId: p.id, name: p.name, def: ui.def, grade: id, tags: (p.tags || []).slice(), rec };
+    const c = { id: newId(), t: Date.now(), playId: p.id, name: p.name, def: ui.def, grade: id, tags: (p.tags || []).slice(), rec, ...(flip ? { flip: true } : {}) };
     dlg.close();
     await callStore.put(c);
-    liveSay(`Logged ${p.name} against ${d.name}: ${word}${rec ? ', caught by ' + rec : ''}.`, c.id);
+    liveSay(`Logged ${p.name}${flip ? ', flipped,' : ''} against ${d.name}: ${word}${rec ? ', caught by ' + rec : ''}.`, c.id);
     renderLive();
   } }, h('b', { text: word }), h('span', { text: what }))));
   body.append(row);
-  if (dlg.showModal) dlg.showModal(); else dlg.setAttribute('open', '');
+  if (dlg.open) { const f = $('#callFlip'); if (f) f.focus(); }
+  else if (dlg.showModal) dlg.showModal(); else dlg.setAttribute('open', '');
   document.body.classList.add('calling');   // the page behind blurs and darkens so the play is all you read
 }
 function renderLog(calls, todays) {
@@ -2570,7 +2594,7 @@ function renderLog(calls, todays) {
     const whoSel = h('select', { 'aria-label': 'Who caught it, ' + c.name, onchange: async e => { await callStore.put({ ...c, rec: e.target.value }); renderLive(); } }, h('option', { value: '' }, 'No catch marked'), ...RECS.map(id => { const op = h('option', { value: id }, 'Caught by ' + id); if (id === c.rec) op.selected = true; return op; }));
     const del = h('button', { class: 'iconbtn', 'aria-label': 'Remove this call from the log', title: 'Remove', onclick: async () => { if (!del.dataset.sure) { del.dataset.sure = '1'; del.textContent = '?'; del.title = 'Tap again to remove'; setTimeout(() => { delete del.dataset.sure; del.textContent = '\u00d7'; }, 3000); return; } await callStore.del(c.id); renderLive(); } }, '\u00d7');
     ul.append(h('li', { class: 'g-' + c.grade }, h('span', { class: 'what' }, h('b', { text: `${list.length - i}. ${c.name}` }),
-      h('small', { text: [new Date(c.t).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' }), c.def ? 'vs ' + DEF_BY_ID[c.def].name : '', ...(c.tags || [])].filter(Boolean).join(' · ') })), whoSel, sel, del));
+      h('small', { text: [new Date(c.t).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' }), c.def ? 'vs ' + DEF_BY_ID[c.def].name : '', c.flip ? 'Flipped' : '', ...(c.tags || [])].filter(Boolean).join(' · ') })), whoSel, sel, del));
   });
   const clear = h('button', { class: 'btn small', onclick: async () => { if (!clear.dataset.sure) { clear.dataset.sure = '1'; clear.textContent = `Really clear ${list.length} call${list.length > 1 ? 's' : ''}?`; setTimeout(() => { delete clear.dataset.sure; clear.textContent = ui.logAll ? 'Clear the whole log' : 'Clear today'; }, 3000); return; } for (const c of list) await callStore.del(c.id); liveSay(''); renderLive(); } }, ui.logAll ? 'Clear the whole log' : 'Clear today');
   box.append(h('div', { class: 'card' }, h('header', null, h('h3', { text: 'Every call, newest first' }), clear), ul));
