@@ -283,10 +283,13 @@ main.full{max-width:none}
 .xbtn.sure{width:auto;padding:0 14px;font-size:15px;font-weight:700;border-color:var(--shut);color:var(--shut)}
 #drawDlg{width:min(1240px,calc(100vw - 12px));max-width:none;max-height:calc(100dvh - 12px)}
 .drawbody{display:flex;flex-direction:column;gap:10px;padding:12px 14px 14px}
-.drawbody header{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.drawbody header{display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:8px 16px}
+.drawbody header .row{min-width:0;gap:8px}
+@media (max-width:820px){.drawbody header{grid-template-columns:1fr auto}.drawbody header .row{grid-column:1 / -1;grid-row:2}}
+#drawDefNote{margin:0}
 .drawbody h2{font-size:26px}
 .drawpad .thumb{display:block;width:100%}
-.drawpad svg{width:100%;height:auto;max-height:calc(100dvh - 236px);touch-action:none;cursor:crosshair;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;border-radius:8px}
+.drawpad svg{width:100%;height:auto;max-height:calc(100dvh - 266px);touch-action:none;cursor:crosshair;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;border-radius:8px}
 .drawbar{flex-wrap:wrap;gap:8px}
 .drawbar .sp{flex:1 1 12px}
 .drawbar input{flex:1 1 150px;min-width:120px;max-width:300px}
@@ -397,7 +400,7 @@ table.tally th{font-size:11px;letter-spacing:.1em;text-transform:uppercase;color
       <div class="row"><label style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="chkCenter"> The center can catch passes</label></div>
       <div class="row"><button class="btn small" id="btnMirror">Mirror the play</button><button class="btn small" id="btnClearRoutes">Clear all routes</button></div>
       <details><summary>How the grades work</summary>
-        <p>Every player runs at the same speed unless you mark someone fast or slow. Zone defenders do not jump a route at the snap. They back up about a yard and sit. A defender only goes with a receiver once he has watched him in his area for a moment (about half a second for young players, less for teens and adults), and everyone breaks on the ball once it is thrown. Man defenders follow their receiver and lose a step on every cut. A rusher starts 7 yards off the ball and ends the play when he gets home. A player marked Fake handoff is drawn with a dotted outline and no fill. The defense still covers him, but he is never graded as a throw. Bend this route turns every hard corner of a route into a curve, and the player runs the curve. Add note writes words on the play itself: drag a note anywhere, and change its words and size in the bar under the board. Notes show on the Call plays cards and the print sheet. The Use vs switch in the bar above the board turns a play off against one defense: once saved, it stays out of Call plays when you call against that defense. On Call plays, drag a play by its Move handle to put the list in your own order, and press Edit on a play to open it in the designer. Draw a play there opens a field with X, A, C, Z and Y on the line: draw with your finger, then save it as a play. Draw above the board does the same on the play you are designing.</p>
+        <p>Every player runs at the same speed unless you mark someone fast or slow. Zone defenders do not jump a route at the snap. They back up about a yard and sit. A defender only goes with a receiver once he has watched him in his area for a moment (about half a second for young players, less for teens and adults), and everyone breaks on the ball once it is thrown. Man defenders follow their receiver and lose a step on every cut. A rusher starts 7 yards off the ball and ends the play when he gets home. A player marked Fake handoff is drawn with a dotted outline and no fill. The defense still covers him, but he is never graded as a throw. Bend this route turns every hard corner of a route into a curve, and the player runs the curve. Add note writes words on the play itself: drag a note anywhere, and change its words and size in the bar under the board. Notes show on the Call plays cards and the print sheet. The Use vs switch in the bar above the board turns a play off against one defense: once saved, it stays out of Call plays when you call against that defense. On Call plays, drag a play by its Move handle to put the list in your own order, and press Edit on a play to open it in the designer. Draw a play there opens a field with X, A, C, Z and Y on the line: draw with your finger, then save it as a play. Choose a defense at the top of that screen to see where its defenders line up, their zones and the soft spots between them. Draw above the board does the same on the play you are designing.</p>
         <p>In a goal line situation the end zone is 10 yards deep. Preset routes are shortened to fit, the defense tightens up toward the goal line, and a catch that reaches the goal line is graded as a touchdown, which counts for more than the yards.</p>
         <p>Pre-snap motion: zone defenders hold their spots, so against zone a motion works like a formation change the defense had no time to answer. A man defender runs with his receiver and starts the play up to two yards behind him.</p>
         <p>A variation is a full copy of the play for one defense. Choose Only vs that defense above the board, and from then on everything you change stays with that defense only: routes, pre-snap motion, where players line up, the first option and the football marker. Changes to the base play do not reach a variation either. The yellow bar above the board always says which version you are editing. Call plays and the print sheet use the variation against its defense.</p>
@@ -488,8 +491,9 @@ table.tally th{font-size:11px;letter-spacing:.1em;text-transform:uppercase;color
 
 <dialog id="drawDlg" aria-labelledby="drawTitle">
   <div class="drawbody">
-    <header><h2 id="drawTitle">Draw a play</h2><button class="iconbtn xbtn" id="drawX" aria-label="Close without saving" title="Close without saving">&times;</button></header>
+    <header><h2 id="drawTitle">Draw a play</h2><div class="row"><span class="lab">Defense</span><div class="chips" id="drawDefs" role="group" aria-label="Defense to draw against"></div></div><button class="iconbtn xbtn" id="drawX" aria-label="Close without saving" title="Close without saving">&times;</button></header>
     <div class="drawpad" id="drawPad"></div>
+    <p class="note" id="drawDefNote" hidden></p>
     <div class="row drawbar">
       <button class="btn" id="drawUndo" disabled>Undo</button>
       <button class="btn" id="drawClear" disabled>Clear</button>
@@ -1846,6 +1850,7 @@ function thumb(play, o = {}) {
   if (big) for (let v = 5; v < (g || top); v += 5) s += `<line x1="0" x2="${W}" y1="${Y(v)}" y2="${Y(v)}" stroke="#F3F1E7" stroke-opacity=".12" stroke-width=".6"/>`;
   s += `<line x1="0" x2="${W}" y1="${Y(0)}" y2="${Y(0)}" stroke="#F2C230" stroke-opacity=".8" stroke-width="${big ? 0.8 : 1.5}"/>`;
   // the defense is only a faint reminder of where they line up: the offense is the picture
+  if (o.under) s += o.under(X, Y, k);
   for (const d of (o.defs || [])) s += `<g class="tdef" opacity=".24" transform="translate(${X(d.x)},${Y(d.y)})"><rect x="-7.5" y="-7.5" width="15" height="15" rx="3" fill="none" stroke="#F3F1E7" stroke-width=".7"/><text text-anchor="middle" dominant-baseline="central" font-size="${defLabel(d).length > 1 ? 7 : 8.5}" font-weight="600" fill="#F3F1E7">${defLabel(d)}</text></g>`;
   for (const p of play.players) {
     if (p.mo) s += `<path d="M${zigPts(+X(p.mo.x), +Y(p.mo.y), +X(p.x), +Y(p.y), call ? 1.5 : 2, call ? 4.5 : 5.5).map(q => q[0].toFixed(1) + ',' + q[1].toFixed(1)).join(' L')}" fill="none" stroke="var(--p-${p.id})" stroke-width="${call ? 0.7 : big ? 1.2 : 2}" stroke-linejoin="round" stroke-linecap="round"/>`;
@@ -2209,6 +2214,67 @@ async function storePlay(p) {
   }
   return saveLocal(p) ? 'local' : false;
 }
+/* The soft spots of a zone defense: the patches of grass farthest from every zone defender once he has dropped a yard and sat.
+   A deep defender (and a corner who carries his third deep) owns the grass behind him, so depth behind him counts for much less.
+   Answers up to six spots, each { x, y, r } in yards, r being how far the nearest defender is. */
+const DRAW_DEEP = 20;   // how far downfield the draw screen looks for soft spots
+function softSpots(rd, zones, hw, top) {
+  const ds = rd.map((d, i) => ({ d, z: zones[i] })).filter(o => o.z && ['under', 'mid', 'deep'].includes(o.d.asg))
+    .map(o => ({ x: o.d.x, y: o.d.y + 1, back: o.d.asg === 'deep' || o.z.open ? 0.4 : 1 }));
+  if (ds.length < 3) return [];
+  const reach = (x, y) => Math.min(...ds.map(d => Math.hypot(x - d.x, (y - d.y) * (y > d.y ? d.back : 1))));
+  const cells = [], yTop = Math.min(top - 2, DRAW_DEEP, LEVELS[state.level].d1 - 7);   // no deeper than this age group can throw from five yards back
+  for (let y = 4; y <= yTop; y += 1) for (let x = -hw + 2; x <= hw - 2; x += 1) cells.push({ x, y, r: Math.min(reach(x, y), hw - Math.abs(x) + 2.5) });
+  cells.sort((a, b) => b.r - a.r || a.y - b.y);
+  const out = [], clear = c => out.every(o => Math.hypot(o.x - c.x, o.y - c.y) >= 8);
+  for (const c of cells) {
+    if (c.r < 4.5 || out.length >= 6) break;
+    if (!clear(c)) continue;
+    // a defense that lines up the same on both sides gets its soft spots in matching pairs, never one side alone
+    const m = Math.abs(c.x) >= 4 ? cells.find(q => q.x === -c.x && q.y === c.y) : null;
+    if (m && Math.abs(m.r - c.r) < 0.4 && clear(m)) { if (out.length <= 4) out.push(c, m); }
+    else out.push(c);
+  }
+  return out;
+}
+/* What the chosen defense looks like on the draw screen: zones, soft spots and where each defender lines up. */
+function drawDefense(defId) {
+  if (!defId || !DEF_BY_ID[defId] || !drawS) return null;
+  const G = drawS.geo, base = cleanPlay(drawS.play), sim = simulate(rewiden(base, base.fieldW, state.fieldW), defId);
+  const zone = sim.rd.some(d => ['under', 'mid', 'deep'].includes(d.asg)) && sim.rd.filter(d => d.asg === 'man').length < 3;
+  return { id: defId, rd: sim.rd, zones: sim.zones, zone, spots: zone ? softSpots(sim.rd, sim.zones, G.hw, G.top) : [] };
+}
+function drawUnder(D) {
+  return (X, Y, k) => {
+    const G = drawS.geo; let s = '<defs><radialGradient id="softg"><stop offset="0" stop-color="#F2C230" stop-opacity=".5"/><stop offset=".55" stop-color="#F2C230" stop-opacity=".22"/><stop offset="1" stop-color="#F2C230" stop-opacity="0"/></radialGradient></defs>';
+    if (D.zone) D.rd.forEach((d, i) => {
+      const z = D.zones[i]; if (!z) return;
+      const y0 = Math.max(z.y0, z.kind === 'under' ? 0.3 : z.y0), y1 = Math.min(z.y1, G.top), col = z.kind === 'deep' ? '#F2C230' : z.kind === 'mid' ? '#8FD0FF' : '#F3F1E7';
+      if (y1 - y0 < 0.6) return;
+      s += `<rect class="dzone" x="${(+X(z.x0) + 1).toFixed(1)}" y="${(+Y(y1) + 1).toFixed(1)}" width="${Math.max(0, (z.x1 - z.x0) * k - 2).toFixed(1)}" height="${Math.max(0, (y1 - y0) * k - 2).toFixed(1)}" rx="3" fill="${col}" fill-opacity=".035" stroke="${col}" stroke-opacity=".3" stroke-width=".5" stroke-dasharray="2 2"/>`;
+      s += `<text x="${X((z.x0 + z.x1) / 2)}" y="${(+Y(y1) + 5.4).toFixed(1)}" text-anchor="middle" font-size="3.1" font-weight="700" letter-spacing=".4" fill="#F3F1E7" fill-opacity=".42">${z.name}</text>`;
+    });
+    for (const c of D.spots) {
+      const r = clamp(c.r * 0.9, 3.5, 8) * k;
+      s += `<circle class="soft" cx="${X(c.x)}" cy="${Y(c.y)}" r="${r.toFixed(1)}" fill="url(#softg)"/><text class="softl" x="${X(c.x)}" y="${Y(c.y)}" text-anchor="middle" dominant-baseline="central" font-size="3.6" font-weight="700" letter-spacing=".5" fill="#F2C230" fill-opacity=".95">SOFT</text>`;
+    }
+    for (const d of D.rd) s += `<g class="ddef" opacity=".85" transform="translate(${X(d.x)},${Y(d.y)})"><rect x="-6.5" y="-6.5" width="13" height="13" rx="2.6" fill="#12221B" stroke="#F3F1E7" stroke-width=".8"/><text text-anchor="middle" dominant-baseline="central" font-size="${defLabel(d).length > 1 ? 6 : 7.4}" font-weight="700" fill="#F3F1E7">${defLabel(d)}</text></g>`;
+    return s;
+  };
+}
+const LS_DRAWDEF = 'ffpl.drawdef';
+function drawDefChips() {
+  const box = $('#drawDefs'); box.textContent = '';
+  const cur = drawS.def ? drawS.def.id : '';
+  const pick = id => { lsSet(LS_DRAWDEF, id ? 'follow' : 'none'); drawS.def = drawDefense(id); drawPaint(); };
+  box.append(h('button', { class: 'chip', 'data-def': '', 'aria-pressed': String(!cur), onclick: () => pick('') }, 'None'),
+    ...DEFENSES.map(d => h('button', { class: 'chip', 'data-def': d.id, 'aria-pressed': String(cur === d.id), title: d.note, onclick: () => pick(d.id) }, d.name)));
+  const n = $('#drawDefNote'), D = drawS.def;
+  n.hidden = !D;
+  if (D) n.textContent = !D.zone ? `${DEF_BY_ID[D.id].name}: every M follows one of your players, so there are no zones to find a hole in. Cross two players or run away from the safety.`
+    : D.spots.length ? `${DEF_BY_ID[D.id].name}: the yellow glow marks the soft spots, the grass farthest from any defender. Dashed boxes are each defender's zone.`
+    : `${DEF_BY_ID[D.id].name}: dashed boxes are each defender's zone. No big hole stands out in this line-up.`;
+}
 /* The line-up for a drawn play: X, A, C, Z and Y across the line of scrimmage, the quarterback behind the center. */
 function sketchBase() {
   const p = blankPlay(), hw = state.fieldW / 2, at = { X: -0.8, A: -0.4, C: 0, Z: 0.4, Y: 0.8 };
@@ -2222,6 +2288,7 @@ function openDraw(o) {
   const play = o.play, fw = play.fieldW || state.fieldW, g = goalOf(play), top = g ? g + EZ : 22;
   drawS = { play, view: o.view || play, ink: clone(play.ink || []), hist: [], cur: null, onSave: o.onSave, sure: 0, busy: false,
     geo: { hw: fw / 2, top, k: 4, lo: Math.max(YMIN, -8.5), hi: Math.min(top, topY(g)) } };
+  drawS.def = lsGet(LS_DRAWDEF) === 'none' ? null : drawDefense(o.def || '');
   $('#drawTitle').textContent = o.title;
   $('#drawSave').textContent = o.saveText;
   const named = o.name !== undefined;
@@ -2231,7 +2298,8 @@ function openDraw(o) {
   $('#drawX').blur();
 }
 function drawPaint() {
-  const pad = $('#drawPad'), t = thumb({ ...drawS.view, ink: drawS.ink }, { big: true }), svg = t.querySelector('svg');
+  const pad = $('#drawPad'), t = thumb({ ...drawS.view, ink: drawS.ink }, { big: true, under: drawS.def ? drawUnder(drawS.def) : null }), svg = t.querySelector('svg');
+  drawDefChips();
   svg.setAttribute('aria-label', 'Drawing area. Draw with your finger.');
   svg.addEventListener('pointerdown', drawDown);
   svg.addEventListener('touchstart', e => { if (e.cancelable) e.preventDefault(); }, { passive: false });
@@ -2320,7 +2388,7 @@ $('#drawSave').addEventListener('click', async () => {
 /* Call plays: draw a new play and save it to the playbook. */
 $('#liveDraw').addEventListener('click', () => {
   const base = sketchBase();
-  openDraw({ play: base, title: 'Draw a play', saveText: 'Save play', name: base.name, onSave: async (ink, name) => {
+  openDraw({ play: base, title: 'Draw a play', saveText: 'Save play', name: base.name, def: ui.def, onSave: async (ink, name) => {
     const p = { ...base, name: name || base.name, ink, fieldW: state.fieldW, updated: Date.now() };
     const how = await storePlay(p);
     if (!how) { liveSay('Could not save the drawing. This browser is blocking storage.'); return; }
@@ -2336,7 +2404,7 @@ $('#liveDraw').addEventListener('click', () => {
 /* Designer: draw on the play that is on the board. */
 $('#btnDraw').addEventListener('click', () => {
   const sim = boardSim();
-  openDraw({ play: state.play, view: { ...state.play, fieldW: state.fieldW, players: sim.players, first: sim.first, ball: sim.ball, labels: sim.labels }, title: 'Draw on ' + (state.play.name || 'this play'), saveText: 'Done', onSave: async ink => {
+  openDraw({ play: state.play, view: { ...state.play, fieldW: state.fieldW, players: sim.players, first: sim.first, ball: sim.ball, labels: sim.labels }, title: 'Draw on ' + (state.play.name || 'this play'), saveText: 'Done', def: state.defShow ? state.defId : '', onSave: async ink => {
     state.play.ink = ink; changedPlay();
     note(ink.length ? 'Drawing kept on the play. Press Save to keep it in your playbook.' : 'Drawing cleared. Press Save to keep the change.');
   } });
