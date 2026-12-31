@@ -284,13 +284,25 @@ main.full{max-width:none}
 #view-live{display:flex;flex-direction:column;gap:14px}
 .live-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(250px,100%),1fr));gap:12px}
 .lcard{display:flex;flex-direction:column;gap:7px;text-align:left;border:1px solid var(--line);background:var(--surface);border-radius:10px;padding:10px;cursor:pointer;min-width:0;position:relative}
-.lcard:hover{border-color:var(--muted)}
+.lwrap{display:flex;flex-direction:column;min-width:0;border:1px solid var(--line);background:var(--surface);border-radius:10px;position:relative}
+.lwrap:hover{border-color:var(--muted)}
+.lwrap > .lcard{border:0;background:none;flex:1 1 auto;border-radius:10px 10px 0 0}
+.lwrap.next{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent)}
+.lwrap.dragging{border-color:var(--accent);box-shadow:0 0 0 2px var(--accent),0 12px 28px rgba(0,0,0,.32);z-index:5;opacity:.94;transition:none}
+.lwrap.drop-a::after,.lwrap.drop-b::after{content:"";position:absolute;top:0;bottom:0;width:4px;border-radius:2px;background:var(--accent);pointer-events:none}
+.lwrap.drop-b::after{left:-9px} .lwrap.drop-a::after{right:-9px}
+.onecol > .lwrap.drop-a::after,.onecol > .lwrap.drop-b::after{left:0;right:0;width:auto;height:4px;top:auto;bottom:auto}
+.onecol > .lwrap.drop-b::after{top:-9px} .onecol > .lwrap.drop-a::after{bottom:-9px}
+.lfoot{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:0 8px 8px}
+.grip{display:inline-flex;align-items:center;gap:7px;min-height:36px;padding:4px 12px 4px 8px;border:1px dashed var(--line);border-radius:8px;background:none;color:var(--muted);font-weight:600;font-size:13.5px;cursor:grab;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+.grip:active{cursor:grabbing}
+.grip svg{flex:none}
+.live-grid > p{grid-column:1 / -1}
 .lcard .thumb,.callbody .thumb{width:100%}
 .lcard .ttl{font-family:var(--font-display);font-weight:800;font-size:20px;letter-spacing:.03em;text-transform:uppercase;line-height:1.05;overflow-wrap:anywhere}
 .lcard .meta{display:flex;flex-wrap:wrap;gap:5px;align-items:center}
 .lcard .rec{font-size:12.5px;color:var(--muted)}
 .lcard .ord{position:absolute;top:6px;left:6px;z-index:1;background:var(--accent);color:#12221B;font-family:var(--font-display);font-weight:800;font-size:16px;border-radius:999px;min-width:26px;height:26px;display:grid;place-items:center;padding:0 6px}
-.lcard.next{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent)}
 .lcard.done{opacity:.6}
 #callDlg{width:min(760px,calc(100vw - 16px));max-height:calc(100dvh - 16px)}
 .callbody{display:flex;flex-direction:column;gap:12px;padding:16px}
@@ -371,7 +383,7 @@ table.tally th{font-size:11px;letter-spacing:.1em;text-transform:uppercase;color
       <div class="row"><label style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="chkCenter"> The center can catch passes</label></div>
       <div class="row"><button class="btn small" id="btnMirror">Mirror the play</button><button class="btn small" id="btnClearRoutes">Clear all routes</button></div>
       <details><summary>How the grades work</summary>
-        <p>Every player runs at the same speed unless you mark someone fast or slow. Zone defenders do not jump a route at the snap. They back up about a yard and sit. A defender only goes with a receiver once he has watched him in his area for a moment (about half a second for young players, less for teens and adults), and everyone breaks on the ball once it is thrown. Man defenders follow their receiver and lose a step on every cut. A rusher starts 7 yards off the ball and ends the play when he gets home. A player marked Fake handoff is drawn with a dotted outline and no fill. The defense still covers him, but he is never graded as a throw. Bend this route turns every hard corner of a route into a curve, and the player runs the curve. Add note writes words on the play itself: drag a note anywhere, and change its words and size in the bar under the board. Notes show on the Call plays cards and the print sheet. The Use vs switch in the bar above the board turns a play off against one defense: once saved, it stays out of Call plays when you call against that defense.</p>
+        <p>Every player runs at the same speed unless you mark someone fast or slow. Zone defenders do not jump a route at the snap. They back up about a yard and sit. A defender only goes with a receiver once he has watched him in his area for a moment (about half a second for young players, less for teens and adults), and everyone breaks on the ball once it is thrown. Man defenders follow their receiver and lose a step on every cut. A rusher starts 7 yards off the ball and ends the play when he gets home. A player marked Fake handoff is drawn with a dotted outline and no fill. The defense still covers him, but he is never graded as a throw. Bend this route turns every hard corner of a route into a curve, and the player runs the curve. Add note writes words on the play itself: drag a note anywhere, and change its words and size in the bar under the board. Notes show on the Call plays cards and the print sheet. The Use vs switch in the bar above the board turns a play off against one defense: once saved, it stays out of Call plays when you call against that defense. On Call plays, drag a play by its Move handle to put the list in your own order, and press Edit on a play to open it in the designer.</p>
         <p>In a goal line situation the end zone is 10 yards deep. Preset routes are shortened to fit, the defense tightens up toward the goal line, and a catch that reaches the goal line is graded as a touchdown, which counts for more than the yards.</p>
         <p>Pre-snap motion: zone defenders hold their spots, so against zone a motion works like a formation change the defense had no time to answer. A man defender runs with his receiver and starts the play up to two yards behind him.</p>
         <p>A variation is a full copy of the play for one defense. Choose Only vs that defense above the board, and from then on everything you change stays with that defense only: routes, pre-snap motion, where players line up, the first option and the football marker. Changes to the base play do not reach a variation either. The yellow bar above the board always says which version you are editing. Call plays and the print sheet use the variation against its defense.</p>
@@ -1862,7 +1874,9 @@ async function initCloud() {
     /* Your saved defense line-ups. On your own server they can arrive later, with the first sync, so listen for them too. */
     const s = await db.doc('settings/defenses').get();
     takeDefDoc(s.exists && !s.metadata.fromCache ? s.data() : null);
-    if (window.playSync) db.collection('settings').onSnapshot(snap => { const d = snap.docs.find(x => x.id === 'defenses'); if (d) takeDefDoc(d.data()); }, () => {});
+    if (window.playSync) db.collection('settings').onSnapshot(snap => { const d = snap.docs.find(x => x.id === 'defenses'); if (d) takeDefDoc(d.data()); const od = snap.docs.find(x => x.id === 'order'); if (od) takeOrderDoc(od.data()); }, () => {});
+    const od = await db.doc('settings/order').get();
+    if (od.exists) takeOrderDoc(od.data());
   } catch (_) {}
 }
 let defDocSeen = 0;
@@ -1936,6 +1950,20 @@ const GRADE_WORD = Object.fromEntries(GRADES.map(g => [g[0], g[1]]));
 const cleanCall = o => (o && typeof o === 'object' && idOk(o.id) ? { id: o.id, t: +o.t || 0, playId: idOk(o.playId) ? o.playId : '', name: String(o.name || 'Play').slice(0, 60), def: DEF_BY_ID[o.def] ? o.def : '', grade: GRADE_WORD[o.grade] ? o.grade : 'na', tags: cleanTags(o.tags), rec: RECS.includes(o.rec) ? o.rec : '' } : null);
 const seqStore = makeStore('sequences', LS_SEQS, cleanSeq), callStore = makeStore('calls', LS_CALLS, cleanCall);
 const ui = Object.assign({ seq: null, def: null, tags: [], src: 'all', mode: 'call', logAll: false, best: false }, (() => { const o = lsGet(LS_LIVE); return o && typeof o === 'object' ? { seq: idOk(o.seq) ? o.seq : null, def: DEF_BY_ID[o.def] ? o.def : null, tags: cleanTags(o.tags), src: idOk(o.src) ? o.src : 'all', logAll: o.logAll === true, best: o.best === true } : {}; })());
+/* Your own order for the Call plays list. Kept on this device and, where there is a server, in settings/order so it follows you to your other devices. */
+const LS_ORDER = 'ffpl.order';
+const cleanOrder = o => (o && typeof o === 'object' && Array.isArray(o.ids) ? { ids: [...new Set(o.ids.filter(idOk))].slice(0, 500), updated: +o.updated || 0 } : null);
+let myOrder = cleanOrder(lsGet(LS_ORDER)) || { ids: [], updated: 0 };
+function saveOrder(ids) {
+  myOrder = cleanOrder({ ids, updated: Date.now() }); lsSet(LS_ORDER, myOrder);
+  if (db) chain('settings/order', () => db.doc('settings/order').set(clone(myOrder))).catch(() => {});
+}
+function takeOrderDoc(data) {
+  const o = cleanOrder(data);
+  if (!o || o.updated <= myOrder.updated) return;
+  myOrder = o; lsSet(LS_ORDER, myOrder);
+  if (state.tab === 'live') renderLive();
+}
 const saveUi = () => lsSet(LS_LIVE, { seq: ui.seq, def: ui.def, tags: ui.tags, src: ui.src, logAll: ui.logAll, best: ui.best });
 const seqsByName = () => seqStore.all().sort((a, b) => a.name.localeCompare(b.name) || a.id.localeCompare(b.id));
 
@@ -1997,6 +2025,7 @@ function tallyText(list) { return GRADES.map(g => [g, list.filter(c => c.grade =
 let lastCall = null;
 function liveSay(msg, undoId) { $('#liveNote').textContent = msg; lastCall = undoId || null; $('#liveUndo').hidden = !lastCall; }
 function renderLive() {
+  if (ldrag) { ldrag.stale = true; return; }   // never rebuild the list under a card that is being dragged
   const call = ui.mode !== 'log';
   $('#liveMode').querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', String((b.dataset.m === 'log') !== call)));
   $('#liveFilters').hidden = !call; $('#liveGrid').hidden = !call; $('#liveLog').hidden = call;
@@ -2004,7 +2033,7 @@ function renderLive() {
   $('#liveMode').querySelector('[data-m="log"]').textContent = todays.length ? `Game log (${todays.length})` : 'Game log';
   if (!call) { renderLog(calls, todays); return; }
   const saved = allSaved(), seqs = seqsByName();
-  if (ui.src !== 'all' && !seqs.some(q => q.id === ui.src)) ui.src = 'all';
+  if (ui.src !== 'all' && ui.src !== 'mine' && !seqs.some(q => q.id === ui.src)) ui.src = 'all';
   const defs = $('#liveDefs'); defs.textContent = '';
   DEFENSES.forEach(d => defs.append(h('button', { class: 'chip', 'aria-pressed': String(ui.def === d.id), onclick: () => { ui.def = d.id; saveUi(); liveSay(''); renderLive(); } }, d.name)));
   const tg = $('#liveTags'); tg.textContent = '';
@@ -2016,8 +2045,8 @@ function renderLive() {
   qk.append(h('button', { class: 'chip', id: 'chipBest', 'aria-pressed': String(!!ui.best), onclick: () => { ui.best = !ui.best; saveUi(); renderLive(); } }, 'Best plays today'));
   $('#liveQuickNote').textContent = ui.best ? 'Plays graded today, best average first. Touchdown counts most, then Great, Okay, Bad. N/A is left out.' : '';
   const src = $('#liveSrc'); src.textContent = '';
-  $('#liveSrcRow').hidden = !seqs.length || ui.best;
-  src.append(h('option', { value: 'all' }, 'All saved plays, best chance first'), ...seqs.map(q => h('option', { value: q.id }, `Sequence: ${q.name} (${q.plays.length})`)));
+  $('#liveSrcRow').hidden = ui.best;
+  src.append(h('option', { value: 'all' }, 'All saved plays, best chance first'), h('option', { value: 'mine' }, 'All saved plays, my order'), ...seqs.map(q => h('option', { value: q.id }, `Sequence: ${q.name} (${q.plays.length})`)));
   src.value = ui.src;
   const grid = $('#liveGrid'); grid.textContent = '';
   const say = t => grid.append(h('p', { class: 'empty', text: t }));
@@ -2039,6 +2068,11 @@ function renderLive() {
   }
   items.forEach(x => { x.o = outlook(x.p, ui.def); });
   if (!seq && !ui.best) items.sort((a, b) => (b.o.w ? b.o.w.p : 0) - (a.o.w ? a.o.w.p : 0));
+  if (!seq && !ui.best && ui.src === 'mine') {   // your own order; a play you have not placed yet goes after the ones you have
+    const at = new Map(myOrder.ids.map((id, i) => [id, i]));
+    items = items.map((x, i) => ({ x, i })).sort((a, b) => (at.has(a.x.p.id) ? at.get(a.x.p.id) : 1e6) - (at.has(b.x.p.id) ? at.get(b.x.p.id) : 1e6) || a.i - b.i).map(o => o.x);
+  }
+  const canDrag = !ui.best && items.length > 1;
   // in a sequence, each spot is done once it has been called today; the first one not yet called is next
   const left = new Map();
   todays.forEach(c => left.set(c.playId, (left.get(c.playId) || 0) + 1));
@@ -2056,16 +2090,116 @@ function renderLive() {
         w ? h('span', { class: 'pill ' + rate(w.p) }, `${o.sim.first === w.rid ? 'First option ' : ''}${w.rid} ${routeName(o.sim.players.find(q => q.id === w.rid)).toLowerCase()} `, h('b', { class: 'num', text: pct(w.p) })) : h('span', { class: 'pill shut' }, 'No open throw'),
         ...(p.tags || []).map(t => h('span', { class: 'tag', text: t }))),
       mine.length ? h('span', { class: 'rec', text: `Today: ${tallyText(mine)}` }) : null);
-    grid.append(card);
+    const wrap = h('div', { class: 'lwrap' + (isNext ? ' next' : ''), 'data-k': seq ? String(x.n - 1) : p.id }, card);
+    const grip = canDrag ? h('button', { class: 'grip', type: 'button', title: 'Drag to move this play. Arrow keys work too.', 'aria-label': `Move ${p.name}. Drag, or use the arrow keys.` }) : h('span');
+    if (canDrag) {
+      grip.innerHTML = '<svg width="10" height="16" viewBox="0 0 10 16" aria-hidden="true" fill="currentColor"><circle cx="2" cy="2" r="1.6"/><circle cx="8" cy="2" r="1.6"/><circle cx="2" cy="8" r="1.6"/><circle cx="8" cy="8" r="1.6"/><circle cx="2" cy="14" r="1.6"/><circle cx="8" cy="14" r="1.6"/></svg>Move';
+      grip.addEventListener('pointerdown', e => gripDown(e, wrap));
+      grip.addEventListener('touchstart', e => { if (e.cancelable) e.preventDefault(); }, { passive: false });
+      grip.addEventListener('keydown', e => gripKey(e, wrap));
+    }
+    wrap.append(h('div', { class: 'lfoot' }, grip, h('button', { class: 'btn small', 'data-edit': p.id, title: 'Open this play in the designer', onclick: () => editFromCall(p) }, 'Edit')));
+    grid.append(wrap);
   });
+  if (canDrag) grid.append(h('p', { class: 'note', id: 'liveDragNote', text: seq ? 'Drag a play by its Move handle to change the order of this sequence.' : ui.src === 'mine' ? 'This is your order. Drag a play by its Move handle to change it.' : 'Drag a play by its Move handle to put the list in your own order.' }));
   offSay();
+}
+/* Opens a play from Call plays in the designer, against the defense being called. */
+function editFromCall(p) {
+  const dlg = $('#callDlg'); if (dlg.open) dlg.close();
+  if (state.play && state.play.id === p.id) {   // already on the board: keep it as it is, unsaved changes included
+    if (ui.def) pickDef(ui.def);
+    state.sel = null; stop(); setTab('design'); setTime(0, true); renderDesign();
+  } else {
+    if (ui.def) pickDef(ui.def);
+    loadPlay(cleanPlay(p));
+  }
+  note(`Opened ${p.name} from Call plays. Change it, press Save, then go back to Call plays.`);
+}
+/* Dragging a card by its handle: the card follows your finger and a yellow line shows where it will land. Letting go keeps the new order.
+   Nothing is moved in the page until you let go, so the finger never loses the card it is holding. */
+let ldrag = null;
+const liveKeys = () => [...$('#liveGrid').querySelectorAll('.lwrap')].map(w => w.dataset.k);
+function gripDown(e, wrap) {
+  if (ldrag || (e.pointerType === 'mouse' && e.button !== 0)) return;
+  e.preventDefault();
+  ldrag = { pid: e.pointerId, wrap, grip: e.currentTarget, x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY, s0: scrollY, to: null, stale: false, raf: 0 };
+  wrap.classList.add('dragging');
+  try { ldrag.grip.setPointerCapture(e.pointerId); } catch (_) {}
+  addEventListener('pointermove', gripMove, { passive: false }); addEventListener('pointerup', gripUp); addEventListener('pointercancel', gripUp);
+  const step = () => {   // near the top or bottom edge, the page scrolls so a long list can be crossed in one drag
+    if (!ldrag) return;
+    const dy = ldrag.y < 70 ? -14 : ldrag.y > innerHeight - 70 ? 14 : 0;
+    if (dy) { scrollBy(0, dy); gripAim(); }
+    ldrag.raf = requestAnimationFrame(step);
+  };
+  ldrag.raf = requestAnimationFrame(step);
+}
+/* Moves the held card with the pointer and works out which card it would land beside. */
+function gripAim() {
+  const d = ldrag, grid = $('#liveGrid');
+  d.wrap.style.transform = `translate(${d.x - d.x0}px, ${d.y - d.y0 + scrollY - d.s0}px) scale(1.02)`;
+  grid.querySelectorAll('.drop-a,.drop-b').forEach(w => w.classList.remove('drop-a', 'drop-b'));
+  d.to = null;
+  const others = [...grid.querySelectorAll('.lwrap')].filter(w => w !== d.wrap);
+  const hit = others.map(w => ({ w, r: w.getBoundingClientRect() })).find(o => d.x >= o.r.left - 6 && d.x <= o.r.right + 6 && d.y >= o.r.top - 6 && d.y <= o.r.bottom + 6);
+  if (!hit) return;
+  const one = hit.r.width > grid.getBoundingClientRect().width * 0.6;   // a single column: aim by height, not by side
+  const after = one ? d.y > hit.r.top + hit.r.height / 2 : d.x > hit.r.left + hit.r.width / 2;
+  grid.classList.toggle('onecol', one);
+  hit.w.classList.add(after ? 'drop-a' : 'drop-b');
+  d.to = { k: hit.w.dataset.k, after };
+}
+function gripMove(e) { if (!ldrag || e.pointerId !== ldrag.pid) return; if (e.cancelable) e.preventDefault(); ldrag.x = e.clientX; ldrag.y = e.clientY; gripAim(); }
+function gripUp(e) {
+  if (!ldrag || e.pointerId !== ldrag.pid) return;
+  const d = ldrag; ldrag = null;
+  cancelAnimationFrame(d.raf); d.wrap.classList.remove('dragging'); d.wrap.style.transform = '';
+  $('#liveGrid').querySelectorAll('.drop-a,.drop-b').forEach(w => w.classList.remove('drop-a', 'drop-b'));
+  removeEventListener('pointermove', gripMove); removeEventListener('pointerup', gripUp); removeEventListener('pointercancel', gripUp);
+  const was = liveKeys(), me = d.wrap.dataset.k;
+  if (e.type === 'pointercancel' || !d.to) { if (d.stale) renderLive(); return; }
+  const keys = was.filter(k => k !== me), at = keys.indexOf(d.to.k);
+  keys.splice(at + (d.to.after ? 1 : 0), 0, me);
+  if (keys.join('|') === was.join('|')) { if (d.stale) renderLive(); return; }
+  keepLiveOrder(keys, me);
+}
+function gripKey(e, wrap) {
+  const dir = e.key === 'ArrowLeft' || e.key === 'ArrowUp' ? -1 : e.key === 'ArrowRight' || e.key === 'ArrowDown' ? 1 : 0;
+  if (!dir) return;
+  e.preventDefault();
+  const keys = liveKeys(), i = keys.indexOf(wrap.dataset.k), j = i + dir;
+  if (i < 0 || j < 0 || j >= keys.length) return;
+  keys.splice(j, 0, keys.splice(i, 1)[0]);
+  keepLiveOrder(keys, wrap.dataset.k);
+}
+/* Keeps the order now on screen. Plays that are filtered out or turned off against this defense keep their places in the full list. */
+async function keepLiveOrder(keys, focusKey) {
+  const fit = (full, shown) => { const set = new Set(shown); let n = 0; return full.map(k => (set.has(k) ? shown[n++] : k)); };
+  const seq = seqsByName().find(q => q.id === ui.src);
+  if (seq) {
+    const order = fit(seq.plays.map((_, i) => String(i)), keys);
+    await seqStore.put({ ...seq, plays: order.map(i => seq.plays[+i]), updated: Date.now() });
+    liveSay('Sequence order changed.');
+  } else {
+    const saved = allSaved(), ids = saved.map(p => p.id), at = new Map(myOrder.ids.map((id, i) => [id, i]));
+    let full;
+    if (ui.src === 'mine' && myOrder.ids.length) full = ids.map((id, i) => ({ id, i })).sort((a, b) => (at.has(a.id) ? at.get(a.id) : 1e6) - (at.has(b.id) ? at.get(b.id) : 1e6) || a.i - b.i).map(o => o.id);
+    else { const sc = new Map(saved.map(p => { const w = outlook(p, ui.def).w; return [p.id, w ? w.p : 0]; })); full = ids.slice().sort((a, b) => sc.get(b) - sc.get(a)); }
+    saveOrder(fit(full, keys));
+    if (ui.src !== 'mine') { ui.src = 'mine'; saveUi(); }
+    liveSay('Order kept. Choose "best chance first" under Plays to sort by the grades again.');
+  }
+  renderSeq(); renderLive();
+  const f = [...$('#liveGrid').querySelectorAll('.lwrap')].find(w => w.dataset.k === focusKey);
+  if (f && f.querySelector('.grip')) f.querySelector('.grip').focus({ preventScroll: true });
 }
 /* The called play, large, with the four grades under it. */
 function openCall(p) {
   const o = outlook(p, ui.def), d = DEF_BY_ID[ui.def], body = $('#callBody'), dlg = $('#callDlg');
   body.textContent = '';
   const reads = o.two.map((w, j) => `${j + 1}. ${sayRead(w, o.play, ui.def)} ${pct(w.p)}`).join('   ');
-  body.append(h('header', null, h('div', null, h('h2', { id: 'callTitle', text: p.name }), h('span', { class: 'note', text: 'Called against ' + d.name })), h('button', { class: 'btn small', onclick: () => dlg.close() }, 'Not called')),
+  body.append(h('header', null, h('div', null, h('h2', { id: 'callTitle', text: p.name }), h('span', { class: 'note', text: 'Called against ' + d.name })), h('div', { class: 'row' }, h('button', { class: 'btn small', id: 'callEdit', title: 'Open this play in the designer', onclick: () => editFromCall(p) }, 'Edit'), h('button', { class: 'btn small', onclick: () => dlg.close() }, 'Not called'))),
     thumb(o.view, { big: true, call: true, defs: o.sim.rd }),
     h('p', { class: 'cnote', text: noteFor(o.play, ui.def) || huddleFor(o.play, ui.def, o.two) }),
     reads ? h('p', { class: 'note num', text: reads }) : null,
