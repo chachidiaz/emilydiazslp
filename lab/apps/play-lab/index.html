@@ -310,6 +310,17 @@ main.full{max-width:none}
 .lwrap.drop-b::after{left:-9px} .lwrap.drop-a::after{right:-9px}
 .onecol > .lwrap.drop-a::after,.onecol > .lwrap.drop-b::after{left:0;right:0;width:auto;height:4px;top:auto;bottom:auto}
 .onecol > .lwrap.drop-b::after{top:-9px} .onecol > .lwrap.drop-a::after{bottom:-9px}
+.lwrap.fo{background:color-mix(in srgb,var(--fo) 17%,var(--surface));border-color:color-mix(in srgb,var(--fo) 62%,var(--line));border-left-width:6px;border-left-color:var(--fo)}
+.lwrap.fo.next{border-color:var(--accent);border-left-color:var(--fo)}
+.lwrap.fo .tag,.lwrap.fo .lfoot .btn{background:var(--surface)}
+.kind{display:inline-flex;align-items:center;padding:2px 10px;border-radius:5px;font-family:var(--font-display);font-weight:800;font-size:14px;letter-spacing:.09em;text-transform:uppercase;line-height:1.45}
+.kind.pass{background:#0B6E78;color:#fff}
+.kind.run{background:#F2C230;color:#12221B}
+.fokey{display:inline-flex;align-items:center;gap:5px;margin-left:10px;white-space:nowrap}
+.fokey i{width:11px;height:11px;border-radius:3px;display:inline-block}
+body.calling > :not(dialog){filter:blur(7px);transition:filter .15s}
+#callDlg::backdrop{background:rgba(5,10,8,.8)}
+@media (prefers-reduced-motion:reduce){body.calling > :not(dialog){transition:none}}
 .lfoot{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:0 8px 8px}
 .grip{display:inline-flex;align-items:center;gap:7px;min-height:36px;padding:4px 12px 4px 8px;border:1px dashed var(--line);border-radius:8px;background:none;color:var(--muted);font-weight:600;font-size:13.5px;cursor:grab;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 .grip:active{cursor:grabbing}
@@ -2173,10 +2184,13 @@ function renderLive() {
       thumb(o.view, { big: true }),
       h('span', { class: 'ttl', text: p.name }),
       h('span', { class: 'meta' },
-        isSketch(p) ? h('span', { class: 'tag', text: 'Drawn play' }) : w ? h('span', { class: 'pill ' + rate(w.p) }, `${o.sim.first === w.rid ? 'First option ' : ''}${w.rid} ${routeName(o.sim.players.find(q => q.id === w.rid)).toLowerCase()} `, h('b', { class: 'num', text: pct(w.p) })) : h('span', { class: 'pill shut' }, 'No open throw'),
-        ...(p.tags || []).map(t => h('span', { class: 'tag', text: t }))),
+        ...['Pass', 'Run'].filter(t => (p.tags || []).includes(t)).map(t => h('span', { class: 'kind ' + t.toLowerCase(), text: t })),
+        isSketch(p) ? h('span', { class: 'tag', text: 'Drawn play' }) : null,
+        ...(p.tags || []).filter(t => t !== 'Pass' && t !== 'Run').map(t => h('span', { class: 'tag', text: t }))),
       mine.length ? h('span', { class: 'rec', text: `Today: ${tallyText(mine)}` }) : null);
-    const wrap = h('div', { class: 'lwrap' + (isNext ? ' next' : ''), 'data-k': seq ? String(x.n - 1) : p.id }, card);
+    const fo = RECS.includes(o.sim.first) ? o.sim.first : '';   // the card takes the colour of the play's first option against this defense
+    const wrap = h('div', { class: 'lwrap' + (isNext ? ' next' : '') + (fo ? ' fo' : ''), 'data-k': seq ? String(x.n - 1) : p.id, 'data-fo': fo }, card);
+    if (fo) { wrap.style.setProperty('--fo', `var(--p-${fo})`); card.setAttribute('aria-label', `${p.name}. First option ${fo}.`); }
     const grip = canDrag ? h('button', { class: 'grip', type: 'button', title: 'Drag to move this play. Arrow keys work too.', 'aria-label': `Move ${p.name}. Drag, or use the arrow keys.` }) : h('span');
     if (canDrag) {
       grip.innerHTML = '<svg width="10" height="16" viewBox="0 0 10 16" aria-hidden="true" fill="currentColor"><circle cx="2" cy="2" r="1.6"/><circle cx="8" cy="2" r="1.6"/><circle cx="2" cy="8" r="1.6"/><circle cx="8" cy="8" r="1.6"/><circle cx="2" cy="14" r="1.6"/><circle cx="8" cy="14" r="1.6"/></svg>Move';
@@ -2187,11 +2201,17 @@ function renderLive() {
     wrap.append(h('div', { class: 'lfoot' }, grip, h('button', { class: 'btn small', 'data-edit': p.id, title: 'Open this play in the designer', onclick: () => editFromCall(p) }, 'Edit')));
     grid.append(wrap);
   });
+  if (grid.querySelector('.lwrap.fo')) {
+    const key = h('p', { class: 'note', id: 'liveKey' }, 'Card color is the first option: ');
+    RECS.filter(id => grid.querySelector(`.lwrap[data-fo="${id}"]`)).forEach(id => { const i = h('i'); i.style.background = `var(--p-${id})`; key.append(h('span', { class: 'fokey' }, i, id)); });
+    grid.append(key);
+  }
   if (canDrag) grid.append(h('p', { class: 'note', id: 'liveDragNote', text: seq ? 'Drag a play by its Move handle to change the order of this sequence.' : ui.src === 'mine' ? 'This is your order. Drag a play by its Move handle to change it.' : 'Drag a play by its Move handle to put the list in your own order.' }));
   offSay();
 }
 /* Where a play sorts in "best chance first". A drawn play has no throw to grade, so it goes after the graded ones. */
 const chanceOf = (p, o) => (isSketch(p) ? -1 : o.w ? o.w.p : 0);
+$('#callDlg').addEventListener('close', () => document.body.classList.remove('calling'));
 /* Opens a play from Call plays in the designer, against the defense being called. */
 function editFromCall(p) {
   const dlg = $('#callDlg'); if (dlg.open) dlg.close();
@@ -2516,6 +2536,7 @@ function openCall(p) {
   } }, h('b', { text: word }), h('span', { text: what }))));
   body.append(row);
   if (dlg.showModal) dlg.showModal(); else dlg.setAttribute('open', '');
+  document.body.classList.add('calling');   // the page behind blurs and darkens so the play is all you read
 }
 function renderLog(calls, todays) {
   const box = $('#liveLog'); box.textContent = '';
