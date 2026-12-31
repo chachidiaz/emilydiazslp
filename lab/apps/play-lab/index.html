@@ -310,7 +310,9 @@ main.full{max-width:none}
 .lwrap.drop-b::after{left:-9px} .lwrap.drop-a::after{right:-9px}
 .onecol > .lwrap.drop-a::after,.onecol > .lwrap.drop-b::after{left:0;right:0;width:auto;height:4px;top:auto;bottom:auto}
 .onecol > .lwrap.drop-b::after{top:-9px} .onecol > .lwrap.drop-a::after{bottom:-9px}
-.lwrap.fo{background:color-mix(in srgb,var(--fo) 17%,var(--surface));border-color:color-mix(in srgb,var(--fo) 62%,var(--line));border-left-width:6px;border-left-color:var(--fo)}
+:root{--c-X:#FF8A1F;--c-C:#9AA3A0;--c-Z:#2FCB5F;--c-A:#1769FF;--c-Y:#BE2CE0}   /* card colors: blue and purple pulled apart so a glance tells them apart */
+.fob{display:inline-grid;place-items:center;width:30px;height:30px;border-radius:50%;background:var(--fo);color:#fff;font-family:var(--font-display);font-weight:800;font-size:19px;line-height:1;margin-right:8px;vertical-align:-4px;text-shadow:0 1px 1px rgba(0,0,0,.35)}
+.lwrap.fo{background:color-mix(in srgb,var(--fo) 24%,var(--surface));border-color:color-mix(in srgb,var(--fo) 62%,var(--line));border-left-width:6px;border-left-color:var(--fo)}
 .lwrap.fo.next{border-color:var(--accent);border-left-color:var(--fo)}
 .lwrap.fo .tag,.lwrap.fo .lfoot .btn{background:var(--surface)}
 .kind{display:inline-flex;align-items:center;padding:2px 10px;border-radius:5px;font-family:var(--font-display);font-weight:800;font-size:14px;letter-spacing:.09em;text-transform:uppercase;line-height:1.45}
@@ -2182,7 +2184,7 @@ function renderLive() {
     const card = h('button', { class: 'lcard' + (isNext ? ' next' : '') + (done ? ' done' : ''), 'data-play': p.id, onclick: () => openCall(p) },
       x.n ? h('span', { class: 'ord num', text: isNext ? `${x.n} · next` : String(x.n) }) : null,
       thumb(o.view, { big: true }),
-      h('span', { class: 'ttl', text: p.name }),
+      h('span', { class: 'ttl' }, RECS.includes(o.sim.first) ? h('b', { class: 'fob', 'aria-hidden': 'true', text: o.sim.first }) : null, h('span', { class: 'ttx', text: p.name })),
       h('span', { class: 'meta' },
         ...['Pass', 'Run'].filter(t => (p.tags || []).includes(t)).map(t => h('span', { class: 'kind ' + t.toLowerCase(), text: t })),
         isSketch(p) ? h('span', { class: 'tag', text: 'Drawn play' }) : null,
@@ -2190,7 +2192,7 @@ function renderLive() {
       mine.length ? h('span', { class: 'rec', text: `Today: ${tallyText(mine)}` }) : null);
     const fo = RECS.includes(o.sim.first) ? o.sim.first : '';   // the card takes the colour of the play's first option against this defense
     const wrap = h('div', { class: 'lwrap' + (isNext ? ' next' : '') + (fo ? ' fo' : ''), 'data-k': seq ? String(x.n - 1) : p.id, 'data-fo': fo }, card);
-    if (fo) { wrap.style.setProperty('--fo', `var(--p-${fo})`); card.setAttribute('aria-label', `${p.name}. First option ${fo}.`); }
+    if (fo) { wrap.style.setProperty('--fo', `var(--c-${fo})`); card.setAttribute('aria-label', `${p.name}. First option ${fo}.`); }
     const grip = canDrag ? h('button', { class: 'grip', type: 'button', title: 'Drag to move this play. Arrow keys work too.', 'aria-label': `Move ${p.name}. Drag, or use the arrow keys.` }) : h('span');
     if (canDrag) {
       grip.innerHTML = '<svg width="10" height="16" viewBox="0 0 10 16" aria-hidden="true" fill="currentColor"><circle cx="2" cy="2" r="1.6"/><circle cx="8" cy="2" r="1.6"/><circle cx="2" cy="8" r="1.6"/><circle cx="8" cy="8" r="1.6"/><circle cx="2" cy="14" r="1.6"/><circle cx="8" cy="14" r="1.6"/></svg>Move';
@@ -2203,7 +2205,7 @@ function renderLive() {
   });
   if (grid.querySelector('.lwrap.fo')) {
     const key = h('p', { class: 'note', id: 'liveKey' }, 'Card color is the first option: ');
-    RECS.filter(id => grid.querySelector(`.lwrap[data-fo="${id}"]`)).forEach(id => { const i = h('i'); i.style.background = `var(--p-${id})`; key.append(h('span', { class: 'fokey' }, i, id)); });
+    RECS.filter(id => grid.querySelector(`.lwrap[data-fo="${id}"]`)).forEach(id => { const i = h('i'); i.style.background = `var(--c-${id})`; key.append(h('span', { class: 'fokey' }, i, id)); });
     grid.append(key);
   }
   if (canDrag) grid.append(h('p', { class: 'note', id: 'liveDragNote', text: seq ? 'Drag a play by its Move handle to change the order of this sequence.' : ui.src === 'mine' ? 'This is your order. Drag a play by its Move handle to change it.' : 'Drag a play by its Move handle to put the list in your own order.' }));
