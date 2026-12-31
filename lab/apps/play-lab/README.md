@@ -4,7 +4,7 @@ Flag football play designer and sideline play caller for a 6 v 6 team. Design pl
 four defenses, keep a playbook, call plays during a game and grade each one into a game log.
 Built to run on an iPad from the Home Screen, with or without service.
 
-The Game plan tab holds the roster, game dates and a substitution chart for each game (four ten-minute
+The Game plan tab holds the roster, game dates and a substitution chart for each game, offense and defense (four ten-minute
 blocks, six positions) with each player's share of the game. Like plays, it is stored on the device and in
 the server's `data/` folder (`settings/gameplan`), never in this repository.
 

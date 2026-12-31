@@ -279,7 +279,8 @@ main.full{max-width:none}
 table.plan{width:100%;border-collapse:separate;border-spacing:5px;table-layout:fixed}
 table.plan th{font-family:var(--font-display);font-weight:800;letter-spacing:.06em;text-transform:uppercase;font-size:15px;text-align:center;padding:2px}
 table.plan thead th small,table.plan tfoot th small{display:block;font-family:var(--font-body);font-weight:600;letter-spacing:0;text-transform:none;font-size:12px;color:var(--muted)}
-table.plan th.pos{width:64px;white-space:nowrap}
+table.plan th.pos{width:68px;white-space:nowrap}
+#planSide{align-self:flex-start}
 table.plan th.pos i{display:inline-block;width:12px;height:12px;border-radius:50%;margin-right:6px;vertical-align:-1px}
 .pcell{position:relative;display:flex;align-items:center;justify-content:center;width:100%;min-height:48px;padding:6px 26px 6px 8px;border:1.5px dashed var(--line);border-radius:9px;background:var(--bg);color:var(--muted);font:inherit;font-weight:700;font-size:15px;cursor:pointer;overflow-wrap:anywhere;text-align:center}
 .pcell.full{border-style:solid;background:var(--surface);color:var(--ink);cursor:grab;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
@@ -2097,7 +2098,7 @@ const ui = Object.assign({ seq: null, def: null, tags: [], src: 'all', mode: 'ca
 /* ---------- game plan: roster, game dates and a substitution chart for each game ----------
    A game is four blocks of ten minutes. Each block has the six positions, and a boy can hold one position in a block.
    Kept on this device and, where there is a server, in settings/gameplan so it follows you to your other devices. Names never leave those two places. */
-const LS_PLAN = 'ffpl.plan', LS_PLANUI = 'ffpl.planui', POS = ['QB', 'C', 'X', 'Y', 'Z', 'A'], BLOCKS = 4, BLOCK_MIN = 10;
+const LS_PLAN = 'ffpl.plan', LS_PLANUI = 'ffpl.planui', POS = ['QB', 'C', 'X', 'Y', 'Z', 'A'], DPOS = ['R', 'LB1', 'LB2', 'CB1', 'CB2', 'S'], DPOS_NAME = { R: 'rusher', LB1: 'linebacker 1', LB2: 'linebacker 2', CB1: 'corner 1', CB2: 'corner 2', S: 'safety' }, BLOCKS = 4, BLOCK_MIN = 10;
 function cleanPlan(o) {
   if (!o || typeof o !== 'object') return null;
   const roster = [], seen = new Set(), games = [], gs = new Set();
@@ -2107,17 +2108,19 @@ function cleanPlan(o) {
   }
   for (const g of Array.isArray(o.games) ? o.games : []) {
     if (!g || !idOk(g.id) || gs.has(g.id)) continue; gs.add(g.id);
-    const chart = Array.from({ length: BLOCKS }, (_, b) => {
-      const src = Array.isArray(g.chart) && g.chart[b] && typeof g.chart[b] === 'object' ? g.chart[b] : {}, row = {}, used = new Set();
-      for (const p of POS) { const v = src[p]; if (seen.has(v) && !used.has(v)) { row[p] = v; used.add(v); } }
+    const rows = (c, list) => Array.from({ length: BLOCKS }, (_, b) => {
+      const src = Array.isArray(c) && c[b] && typeof c[b] === 'object' ? c[b] : {}, row = {}, used = new Set();
+      for (const p of list) { const v = src[p]; if (seen.has(v) && !used.has(v)) { row[p] = v; used.add(v); } }
       return row;
     });
-    games.push({ id: g.id, date: /^\d{4}-\d\d-\d\d$/.test(g.date) ? g.date : '', opp: typeof g.opp === 'string' ? g.opp.slice(0, 40) : '', chart }); if (games.length >= 80) break;
+    const chart = rows(g.chart, POS), dchart = rows(g.dchart, DPOS);
+    games.push({ id: g.id, date: /^\d{4}-\d\d-\d\d$/.test(g.date) ? g.date : '', opp: typeof g.opp === 'string' ? g.opp.slice(0, 40) : '', chart, dchart }); if (games.length >= 80) break;
   }
   return { roster, games, updated: +o.updated || 0 };
 }
 let plan = cleanPlan(lsGet(LS_PLAN)) || { roster: [], games: [], updated: 0 };
-const planUi = Object.assign({ game: null, edit: false }, (() => { const o = lsGet(LS_PLANUI); return o && typeof o === 'object' ? { game: idOk(o.game) ? o.game : null } : {}; })());
+const planUi = Object.assign({ game: null, edit: false, side: 'off' }, (() => { const o = lsGet(LS_PLANUI); return o && typeof o === 'object' ? { game: idOk(o.game) ? o.game : null, side: o.side === 'def' ? 'def' : 'off' } : {}; })());
+const isDef = () => planUi.side === 'def', curPos = () => (isDef() ? DPOS : POS), curChart = g => (isDef() ? g.dchart : g.chart);
 let planPick = null, pdrag = null, planNoClick = 0, planMsg = '';
 function savePlan() {
   plan = cleanPlan({ ...plan, updated: Date.now() }); lsSet(LS_PLAN, plan);
@@ -2138,17 +2141,24 @@ function planGame() {
   return g || null;
 }
 const planName = id => (plan.roster.find(r => r.id === id) || { name: '' }).name;
-const planBlocks = (g, id) => (g ? g.chart.filter(row => POS.some(p => row[p] === id)).length : 0);
+/* A player's share of a game. With both charts in use a block is half offense and half defense, so playing both ways all game is 100%.
+   If only one chart has names in it, the share is counted on that chart alone. */
+function planShare(g, id) {
+  if (!g) return { o: 0, d: 0, pct: 0, both: false };
+  const cnt = (c, list) => c.filter(row => list.some(p => row[p] === id)).length, used = c => c.some(row => Object.keys(row).length);
+  const o = cnt(g.chart, POS), d = cnt(g.dchart, DPOS), uo = used(g.chart), ud = used(g.dchart), both = uo && ud;
+  return { o, d, both, pct: Math.round((both ? (o + d) / (2 * BLOCKS) : (ud ? d : o) / BLOCKS) * 100) };
+}
 const blockSpan = b => `${b * BLOCK_MIN}–${(b + 1) * BLOCK_MIN} min`;
 /* Puts a boy in a position. He leaves any other position in that block; dropped onto a taken spot from the same block, the two trade places. */
 function planPlace(g, id, b, pos, from) {
-  const row = g.chart[b], was = row[pos];
+  const row = curChart(g)[b], was = row[pos];
   if (from && from.b === b && from.pos === pos) return;
-  for (const p of POS) if (row[p] === id) delete row[p];
+  for (const p of curPos()) if (row[p] === id) delete row[p];
   if (from && from.b === b && was && was !== id) row[from.pos] = was;
-  else if (from && from.b !== b) delete g.chart[from.b][from.pos];
+  else if (from && from.b !== b) delete curChart(g)[from.b][from.pos];
   row[pos] = id;
-  planMsg = `${planName(id)} plays ${pos} in block ${b + 1}.`;
+  planMsg = `${planName(id)} plays ${pos} in block ${b + 1}${isDef() ? ' on defense' : ''}.`;
   savePlan();
 }
 function planAddNames(text) {
@@ -2161,7 +2171,7 @@ function planAddNames(text) {
 }
 function renderPlan(focusSel) {
   const box = $('#view-plan'), g = planGame(); box.textContent = '';
-  lsSet(LS_PLANUI, { game: planUi.game });
+  lsSet(LS_PLANUI, { game: planUi.game, side: planUi.side });
   const sure = (btn, text, fn) => () => { if (!btn.dataset.sure) { const t = btn.textContent; btn.dataset.sure = '1'; btn.textContent = text; setTimeout(() => { if (btn.isConnected) { delete btn.dataset.sure; btn.textContent = t; } }, 3000); return; } fn(); };
   /* roster */
   const nameIn = h('input', { class: 'pin', id: 'planName', type: 'text', maxlength: '120', placeholder: 'Name, or several with commas', 'aria-label': 'Player name', autocomplete: 'off', enterkeyhint: 'done' });
@@ -2181,8 +2191,8 @@ function renderPlan(focusSel) {
   else {
     const chips = h('div', { class: 'chips', id: 'planChips' });
     plan.roster.forEach(r => {
-      const n = planBlocks(g, r.id), picked = planPick && !planPick.from && planPick.id === r.id;
-      const c = h('button', { class: 'pchip' + (g && !n ? ' zero' : ''), 'data-pid': r.id, 'aria-pressed': String(!!picked), title: 'Drag into the chart, or tap and then tap a spot' }, r.name, g ? h('small', { class: 'num', text: Math.round(n / BLOCKS * 100) + '%' }) : null);
+      const sh = planShare(g, r.id), n = sh.o + sh.d, picked = planPick && !planPick.from && planPick.id === r.id;
+      const c = h('button', { class: 'pchip' + (g && !n ? ' zero' : ''), 'data-pid': r.id, 'aria-pressed': String(!!picked), title: 'Drag into the chart, or tap and then tap a spot' }, r.name, g ? h('small', { class: 'num', text: sh.pct + '%' }) : null);
       c.addEventListener('pointerdown', e => planDown(e, r.id, null));
       c.addEventListener('click', () => { if (Date.now() - planNoClick < 120) return; planPick = picked ? null : { id: r.id, from: null }; planMsg = picked ? '' : g ? `${r.name} picked. Tap a spot in the chart.` : 'Add a game first.'; renderPlan(`.pchip[data-pid="${r.id}"]`); });
       chips.append(c);
@@ -2191,7 +2201,7 @@ function renderPlan(focusSel) {
   }
   /* games */
   const dateIn = h('input', { class: 'pin', id: 'planDate', type: 'date', value: today(), 'aria-label': 'Game date' }), oppIn = h('input', { class: 'pin', id: 'planOpp', type: 'text', maxlength: '40', placeholder: 'Opponent (optional)', 'aria-label': 'Opponent', autocomplete: 'off' });
-  const addGame = () => { if (plan.games.length >= 80) { planMsg = 'That is the most games this can hold. Delete an old one first.'; renderPlan(); return; } const ng = { id: newId(), date: /^\d{4}-\d\d-\d\d$/.test(dateIn.value) ? dateIn.value : today(), opp: oppIn.value.trim(), chart: Array.from({ length: BLOCKS }, () => ({})) }; plan.games.push(ng); planUi.game = ng.id; savePlan(); planMsg = `Game added: ${gameLabel(ng)}.`; renderPlan('#planDate'); };
+  const addGame = () => { if (plan.games.length >= 80) { planMsg = 'That is the most games this can hold. Delete an old one first.'; renderPlan(); return; } const ng = { id: newId(), date: /^\d{4}-\d\d-\d\d$/.test(dateIn.value) ? dateIn.value : today(), opp: oppIn.value.trim(), chart: Array.from({ length: BLOCKS }, () => ({})), dchart: Array.from({ length: BLOCKS }, () => ({})) }; plan.games.push(ng); planUi.game = ng.id; savePlan(); planMsg = `Game added: ${gameLabel(ng)}.`; renderPlan('#planDate'); };
   oppIn.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); addGame(); } });
   const games = h('div', { class: 'card', id: 'planGames' }, h('header', null, h('h3', { text: `Games (${plan.games.length})` })), h('div', { class: 'pform' }, dateIn, oppIn, h('button', { class: 'btn primary', id: 'planAddGame', onclick: addGame }, 'Add game')));
   if (plan.games.length) {
@@ -2201,25 +2211,26 @@ function renderPlan(focusSel) {
   } else games.append(h('p', { class: 'empty', text: 'No games yet. Pick a date and press Add game.' }));
   /* substitution chart */
   const chart = h('div', { class: 'card', id: 'planChart' });
-  if (!g) chart.append(h('header', null, h('h3', { text: 'Substitution chart' })), h('p', { class: 'empty', text: 'Add a game on the left and its chart shows here: four blocks of ten minutes, six positions in each.' }));
+  if (!g) chart.append(h('header', null, h('h3', { text: 'Substitution chart' })), h('p', { class: 'empty', text: 'Add a game on the left and its chart shows here: four blocks of ten minutes, six positions in each, for offense and for defense.' }));
   else {
     const gd = h('input', { class: 'pin', id: 'planGameDate', type: 'date', value: g.date, 'aria-label': 'Date of this game' }), go = h('input', { class: 'pin', id: 'planGameOpp', type: 'text', maxlength: '40', value: g.opp, placeholder: 'Opponent (optional)', 'aria-label': 'Opponent for this game', autocomplete: 'off' });
     gd.addEventListener('change', () => { if (/^\d{4}-\d\d-\d\d$/.test(gd.value)) { g.date = gd.value; savePlan(); } renderPlan('#planGameDate'); });
     go.addEventListener('change', () => { g.opp = go.value.trim(); savePlan(); renderPlan('#planGameOpp'); });
-    const clr = h('button', { class: 'btn small', id: 'planClear' }, 'Clear chart'), del = h('button', { class: 'btn small', id: 'planDelGame' }, 'Delete game');
-    clr.addEventListener('click', sure(clr, 'Really clear?', () => { g.chart = Array.from({ length: BLOCKS }, () => ({})); savePlan(); planMsg = 'Chart cleared.'; renderPlan(); }));
+    const clr = h('button', { class: 'btn small', id: 'planClear' }, isDef() ? 'Clear defense' : 'Clear offense'), del = h('button', { class: 'btn small', id: 'planDelGame' }, 'Delete game');
+    clr.addEventListener('click', sure(clr, 'Really clear?', () => { g[isDef() ? 'dchart' : 'chart'] = Array.from({ length: BLOCKS }, () => ({})); savePlan(); planMsg = (isDef() ? 'Defense' : 'Offense') + ' chart cleared.'; renderPlan(); }));
     del.addEventListener('click', sure(del, 'Really delete?', () => { plan.games = plan.games.filter(x => x.id !== g.id); planUi.game = null; savePlan(); planMsg = 'Game deleted.'; renderPlan(); }));
-    chart.append(h('header', null, h('h3', { text: 'Substitution chart: ' + gameLabel(g) }), h('div', { class: 'row' }, clr, del)), h('div', { class: 'pform' }, gd, go));
+    chart.append(h('header', null, h('h3', { text: 'Substitution chart: ' + gameLabel(g) }), h('div', { class: 'row' }, clr, del)), h('div', { class: 'pform' }, gd, go),
+      h('div', { class: 'seg', id: 'planSide', role: 'group', 'aria-label': 'Offense or defense chart' }, ...[['off', 'Offense'], ['def', 'Defense']].map(([k, w]) => h('button', { 'data-side': k, 'aria-pressed': String(planUi.side === k), onclick: () => { planUi.side = k; planPick = null; planMsg = ''; renderPlan(`#planSide [data-side="${k}"]`); } }, w))));
     const tb = h('table', { class: 'plan', id: 'planTable' }), hr = h('tr', null, h('th', { class: 'pos', scope: 'col', text: 'Pos' }));
     for (let b = 0; b < BLOCKS; b++) hr.append(h('th', { scope: 'col' }, 'Block ' + (b + 1), h('small', { text: blockSpan(b) })));
     tb.append(h('thead', null, hr));
     const body = h('tbody');
-    POS.forEach(pos => {
-      const dot = h('i'); dot.style.background = `var(--p-${pos})`;
+    curPos().forEach(pos => {
+      const dot = isDef() ? null : h('i'); if (dot) dot.style.background = `var(--p-${pos})`;
       const tr = h('tr', null, h('th', { class: 'pos', scope: 'row' }, dot, pos === 'QB' ? 'Q' : pos));
       for (let b = 0; b < BLOCKS; b++) {
-        const id = g.chart[b][pos], picked = planPick && planPick.from && planPick.from.b === b && planPick.from.pos === pos;
-        const cell = h('button', { class: 'pcell' + (id ? ' full' : '') + (planPick && !picked ? ' can' : '') + (picked ? ' picked' : ''), 'data-b': String(b), 'data-pos': pos, 'aria-label': `Block ${b + 1}, ${pos === 'QB' ? 'quarterback' : pos}: ${id ? planName(id) : 'open'}` }, id ? planName(id) : '+');
+        const id = curChart(g)[b][pos], picked = planPick && planPick.from && planPick.from.b === b && planPick.from.pos === pos;
+        const cell = h('button', { class: 'pcell' + (id ? ' full' : '') + (planPick && !picked ? ' can' : '') + (picked ? ' picked' : ''), 'data-b': String(b), 'data-pos': pos, 'aria-label': `Block ${b + 1}, ${isDef() ? 'defense, ' + DPOS_NAME[pos] : pos === 'QB' ? 'quarterback' : pos}: ${id ? planName(id) : 'open'}` }, id ? planName(id) : '+');
         if (id) cell.addEventListener('pointerdown', e => planDown(e, id, { b, pos }));
         cell.addEventListener('click', () => {
           if (Date.now() - planNoClick < 120) return;
@@ -2230,7 +2241,7 @@ function renderPlan(focusSel) {
           renderPlan(`.pcell[data-b="${b}"][data-pos="${pos}"]`);
         });
         const td = h('td', { class: 'pc' }, cell);
-        if (id) td.append(h('button', { class: 'pclear', 'aria-label': `Take ${planName(id)} out of block ${b + 1}, ${pos}`, title: 'Take out', onclick: () => { delete g.chart[b][pos]; planPick = null; savePlan(); planMsg = `${planName(id)} taken out of block ${b + 1}.`; renderPlan(`.pcell[data-b="${b}"][data-pos="${pos}"]`); } }, '\u00d7'));
+        if (id) td.append(h('button', { class: 'pclear', 'aria-label': `Take ${planName(id)} out of block ${b + 1}, ${pos}`, title: 'Take out', onclick: () => { delete curChart(g)[b][pos]; planPick = null; savePlan(); planMsg = `${planName(id)} taken out of block ${b + 1}.`; renderPlan(`.pcell[data-b="${b}"][data-pos="${pos}"]`); } }, '\u00d7'));
         tr.append(td);
       }
       body.append(tr);
@@ -2238,8 +2249,8 @@ function renderPlan(focusSel) {
     tb.append(body);
     const fr = h('tr', null, h('th', { class: 'pos', scope: 'row' }, 'Sits'));
     for (let b = 0; b < BLOCKS; b++) {
-      const on = new Set(POS.map(p => g.chart[b][p]).filter(Boolean)), sit = plan.roster.filter(r => !on.has(r.id)).map(r => r.name);
-      fr.append(h('td', { 'data-sit': String(b) }, h('b', { text: `${on.size} of ${POS.length} set` }), sit.length ? sit.join(', ') : plan.roster.length ? 'Nobody sits' : ''));
+      const on = new Set(curPos().map(p => curChart(g)[b][p]).filter(Boolean)), sit = plan.roster.filter(r => !on.has(r.id)).map(r => r.name);
+      fr.append(h('td', { 'data-sit': String(b) }, h('b', { text: `${on.size} of ${curPos().length} set` }), sit.length ? sit.join(', ') : plan.roster.length ? 'Nobody sits' : ''));
     }
     tb.append(h('tfoot', null, fr));
     chart.append(h('div', { class: 'tablewrap' }, tb));
@@ -2248,13 +2259,13 @@ function renderPlan(focusSel) {
   const time = h('div', { class: 'card', id: 'planTime' }, h('header', null, h('h3', { text: 'Playing time' })));
   if (!g || !plan.roster.length) time.append(h('p', { class: 'empty', text: 'Each player\'s share of the game shows here once you have a roster and a game.' }));
   else {
-    const rows = plan.roster.map(r => ({ r, n: planBlocks(g, r.id) })), pcts = rows.map(x => Math.round(x.n / BLOCKS * 100));
-    const t = h('table', { class: 'ptime' }, h('thead', null, h('tr', null, h('th', { text: 'Player' }), h('th', { text: 'Blocks' }), h('th', { text: 'Minutes' }), h('th', { text: 'Share of game' }), h('th', { 'aria-hidden': 'true' }))));
+    const rows = plan.roster.map(r => { const sh = planShare(g, r.id); return { r, sh, n: sh.o + sh.d }; }), pcts = rows.map(x => x.sh.pct), both = rows[0].sh.both;
+    const t = h('table', { class: 'ptime' }, h('thead', null, h('tr', null, h('th', { text: 'Player' }), h('th', { text: 'Offense' }), h('th', { text: 'Defense' }), h('th', { text: 'Minutes' }), h('th', { text: 'Share of game' }), h('th', { 'aria-hidden': 'true' }))));
     const tbd = h('tbody');
-    rows.forEach((x, i) => { const bar = h('i'); bar.style.width = pcts[i] + '%'; tbd.append(h('tr', { class: x.n ? '' : 'zero', 'data-pid': x.r.id }, h('td', { text: x.r.name }), h('td', { class: 'n', text: `${x.n} of ${BLOCKS}` }), h('td', { class: 'n', text: String(x.n * BLOCK_MIN) }), h('td', { class: 'n pct', text: pcts[i] + '%' }), h('td', { class: 'bar' }, h('div', { class: 'pbar' }, bar)))); });
+    rows.forEach((x, i) => { const bar = h('i'); bar.style.width = pcts[i] + '%'; tbd.append(h('tr', { class: x.n ? '' : 'zero', 'data-pid': x.r.id }, h('td', { text: x.r.name }), h('td', { class: 'n off', text: `${x.sh.o} of ${BLOCKS}` }), h('td', { class: 'n def', text: `${x.sh.d} of ${BLOCKS}` }), h('td', { class: 'n min', text: String(Math.round(pcts[i] / 100 * BLOCKS * BLOCK_MIN)) }), h('td', { class: 'n pct', text: pcts[i] + '%' }), h('td', { class: 'bar' }, h('div', { class: 'pbar' }, bar)))); });
     t.append(tbd);
     const lo = Math.min(...pcts), hi = Math.max(...pcts), out = rows.filter(x => !x.n).map(x => x.r.name);
-    time.append(h('p', { class: 'note', id: 'planSpread', text: `${BLOCKS} blocks of ${BLOCK_MIN} minutes, ${BLOCKS * BLOCK_MIN} minutes in all. ` + (lo === hi ? `Everyone plays ${lo}% of the game.` : `Shares run from ${lo}% to ${hi}%.`) + (out.length ? ` Not in the chart yet: ${out.join(', ')}.` : '') }), h('div', { class: 'tablewrap' }, t));
+    time.append(h('p', { class: 'note', id: 'planSpread', text: `${BLOCKS} blocks of ${BLOCK_MIN} minutes, ${BLOCKS * BLOCK_MIN} minutes in all. ` + (both ? 'Each block counts half for offense and half for defense, so playing both ways all game is 100%. ' : '') + (lo === hi ? `Everyone plays ${lo}% of the game.` : `Shares run from ${lo}% to ${hi}%.`) + (out.length ? ` Not in the chart yet: ${out.join(', ')}.` : '') }), h('div', { class: 'tablewrap' }, t));
   }
   const say = h('p', { class: 'note', id: 'planSay', role: 'status', text: planMsg });
   box.append(h('div', { class: 'side' }, roster, games, say), h('div', { class: 'mainc' }, chart, time));
@@ -2286,7 +2297,7 @@ function planUp(e) {
   d.ghost.remove(); document.body.classList.remove('pdragging'); planNoClick = Date.now(); planPick = null;
   const g = planGame(), c = e.type === 'pointerup' ? planCellAt(e) : null;
   if (g && c) planPlace(g, d.id, +c.dataset.b, c.dataset.pos, d.from);
-  else if (g && d.from && e.type === 'pointerup') { delete g.chart[d.from.b][d.from.pos]; savePlan(); planMsg = `${planName(d.id)} taken out of block ${d.from.b + 1}.`; }
+  else if (g && d.from && e.type === 'pointerup') { delete curChart(g)[d.from.b][d.from.pos]; savePlan(); planMsg = `${planName(d.id)} taken out of block ${d.from.b + 1}.`; }
   renderPlan(c ? `.pcell[data-b="${c.dataset.b}"][data-pos="${c.dataset.pos}"]` : null);
 }
 /* Your own order for the Call plays list. Kept on this device and, where there is a server, in settings/order so it follows you to your other devices. */
