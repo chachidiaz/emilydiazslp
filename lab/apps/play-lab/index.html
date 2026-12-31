@@ -84,9 +84,12 @@ claude-header,.top{display:flex;align-items:center;gap:14px;flex-wrap:wrap;paddi
 #saveNote{font-size:13px;color:var(--muted);flex-basis:100%;min-height:19px}
 
 main{max-width:1180px;margin:0 auto;padding:12px 16px 40px}
-.design{display:grid;grid-template-columns:minmax(0,520px) minmax(300px,1fr);gap:22px;align-items:start}
+.design{display:grid;grid-template-columns:minmax(0,520px) minmax(300px,1fr);grid-template-rows:auto 1fr;gap:14px 22px;align-items:start}
+.design > .boardcol{grid-column:1;grid-row:1 / span 2}
+.design > #cardSetup{grid-column:2;grid-row:1}
+.design > .side{grid-column:2;grid-row:2}
 .design.wide{grid-template-columns:minmax(0,760px) minmax(300px,1fr)}
-@media (max-width:860px){.design,.design.wide{grid-template-columns:minmax(0,1fr)}}
+@media (max-width:860px){.design,.design.wide{grid-template-columns:minmax(0,1fr)}.design,.design.wide{grid-template-rows:none}.design > .boardcol,.design > #cardSetup,.design > .side{grid-column:1;grid-row:auto}}
 .boardcol{display:flex;flex-direction:column;gap:10px;min-width:0}
 .board{background:var(--board);border-radius:10px;overflow:hidden;border:1px solid var(--board-deep);box-shadow:inset 0 0 60px rgba(0,0,0,.28)}
 .board svg{display:block;width:100%;height:auto;touch-action:pan-y pinch-zoom;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
@@ -126,6 +129,11 @@ main{max-width:1180px;margin:0 auto;padding:12px 16px 40px}
 .halo.tight{stroke:var(--b-tight);opacity:1}
 .halo.shut{stroke:var(--b-shut);opacity:.9}
 .selring{fill:none;stroke:var(--accent);stroke-width:2;stroke-dasharray:3 3}
+.tk.lbl text{fill:var(--chalk);font-weight:600;paint-order:stroke;stroke:var(--board-deep);stroke-width:3px;stroke-linejoin:round}
+.tk.lbl .ph{opacity:.55;font-style:italic}
+.lblbar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:8px 10px;border:1px solid var(--line);border-left:4px solid var(--accent);border-radius:8px;background:var(--surface)}
+.lblbar textarea{flex:1 1 220px;min-width:0;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);font:600 16px/1.3 var(--font-body);resize:none}
+.lblbar .seg button{min-width:44px}
 .wp{fill:var(--board-deep);stroke-width:2;cursor:grab;touch-action:none}
 .mopath{fill:none;stroke-width:calc(1.5px * var(--ts,1));stroke-linejoin:round;opacity:.9}
 .moghost{fill:var(--board-deep);fill-opacity:.7;stroke-width:1.6;stroke-dasharray:3 2.5}
@@ -168,6 +176,19 @@ main{max-width:1180px;margin:0 auto;padding:12px 16px 40px}
 
 /* side panel */
 .side{display:flex;flex-direction:column;gap:14px;min-width:0}
+details.fold{font-size:inherit;color:inherit;padding:0;gap:0;display:block}
+details.fold > summary{display:flex;align-items:baseline;gap:10px;padding:11px 14px;list-style:none;cursor:pointer;border-radius:10px}
+details.fold > summary::-webkit-details-marker{display:none}
+details.fold > summary::before{content:"";flex:none;align-self:center;width:7px;height:7px;border-right:2px solid var(--muted);border-bottom:2px solid var(--muted);transform:rotate(-45deg);transition:transform .15s}
+details.fold[open] > summary::before{transform:rotate(45deg)}
+details.fold > summary .note{margin-left:auto;text-align:right;font-size:12.5px}
+details.fold[open] > summary .note{display:none}
+details.fold > .row,details.fold > details{margin:0 14px 12px}
+.defrow{display:flex;align-items:center;gap:4px 10px;flex-wrap:wrap;margin:-4px 0}
+.defrow .chips{gap:0 2px}
+.defrow .chip{border:0;background:none;border-radius:0;padding:9px 8px 7px;font-size:11.5px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:var(--muted);border-bottom:2px solid transparent}
+.defrow .chip[aria-pressed="true"]{background:none;color:var(--ink);border-bottom-color:var(--accent)}
+.defrow .btn{margin-left:auto}
 .card{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:14px;display:flex;flex-direction:column;gap:10px;min-width:0}
 .card > header{display:flex;align-items:baseline;justify-content:space-between;gap:8px;flex-wrap:wrap}
 .chips{display:flex;flex-wrap:wrap;gap:6px}
@@ -190,26 +211,12 @@ select{padding:6px 8px;border:1px solid var(--line);border-radius:8px;background
 .sel-title small{font-weight:500;color:var(--muted)}
 
 /* reads */
-.reads{display:flex;flex-direction:column;gap:2px}
-.read{display:grid;grid-template-columns:24px minmax(0,1fr) auto;gap:4px 10px;align-items:center;padding:7px 6px;border-radius:8px;border:0;background:none;text-align:left;cursor:pointer;width:100%}
-.read:hover{background:var(--bg)}
-.read .what{min-width:0;overflow-wrap:anywhere}
-.read .what b{font-weight:700}
-.read .what span{color:var(--muted);font-size:13px}
 .pill{display:inline-flex;align-items:center;gap:6px;font-weight:700;font-size:13.5px;padding:3px 9px;border-radius:999px;white-space:nowrap;border:1px solid transparent}
 .pill::before{content:"";width:8px;height:8px;border-radius:50%;background:currentColor}
 .pill.open{color:var(--open);border-color:color-mix(in srgb,var(--open) 45%,transparent);background:color-mix(in srgb,var(--open) 12%,transparent)}
 .pill.tight{color:var(--tight);border-color:color-mix(in srgb,var(--tight) 50%,transparent);background:color-mix(in srgb,var(--tight) 13%,transparent)}
 .pill.shut{color:var(--shut);border-color:color-mix(in srgb,var(--shut) 45%,transparent);background:color-mix(in srgb,var(--shut) 11%,transparent)}
 .pill b{color:var(--ink);font-weight:700}
-.strip{grid-column:2 / -1;height:9px;border-radius:5px;position:relative;background:var(--line);overflow:hidden}
-.strip i{position:absolute;top:0;bottom:0;width:2px;background:var(--ink);left:calc(var(--ph,0) * 100%);transform:translateX(-1px)}
-.axis{display:flex;justify-content:space-between;font-size:11px;color:var(--muted);margin-left:34px;padding:0 6px 0 0}
-.legend{display:flex;gap:12px;flex-wrap:wrap;font-size:12.5px;color:var(--muted)}
-.legend span::before{content:"";display:inline-block;width:9px;height:9px;border-radius:2px;margin-right:5px;vertical-align:baseline}
-.legend .lo::before{background:var(--open)} .legend .lt::before{background:var(--tight)} .legend .ls::before{background:var(--shut)}
-.headline{font-size:15px;margin:0}
-.headline b{font-weight:700}
 details{font-size:13.5px;color:var(--muted)}
 details summary{cursor:pointer;font-weight:600;color:var(--ink)}
 details p{margin:8px 0 0;max-width:65ch}
@@ -245,6 +252,11 @@ dialog::backdrop{background:rgba(10,18,14,.55)}
 .varbar .note{flex:1 1 220px}
 .varbar.on{background:color-mix(in srgb,var(--accent) 16%,var(--surface));border-color:var(--accent)}
 .varbar.on .note{color:var(--ink);font-weight:600}
+.varbar.isoff{border-left-color:var(--shut)}
+.varbar .switch{padding:4px 10px 4px 6px;font-size:14px}
+.otag{display:inline-block;margin-left:6px;padding:0 5px;border-radius:4px;background:var(--shut);color:#fff;font-size:10px;font-weight:700;letter-spacing:.06em;vertical-align:middle}
+.defrow .chip.isoff{text-decoration:line-through;text-decoration-thickness:1.5px}
+.defrow .chip.isoff .otag,.defrow .chip.isoff .vtag{text-decoration:none}
 .vtag{display:inline-block;margin-left:6px;padding:0 5px;border-radius:4px;background:var(--accent);color:#12221B;font-size:10px;font-weight:700;letter-spacing:.06em;vertical-align:middle}
 .empty{color:var(--muted);font-size:14px;margin:0}
 /* the playbook tab: every play across the full width, with the sequence builder beside them */
@@ -348,17 +360,44 @@ table.tally th{font-size:11px;letter-spacing:.1em;text-transform:uppercase;color
 
 <main>
   <section id="view-design" class="design">
+    <details class="card fold" id="cardSetup">
+      <summary><h3>Setup</h3><span class="note" id="setupSum"></span></summary>
+      <div class="row"><span class="lab">Formation</span><div class="chips" id="formChips"></div></div>
+      <div class="row"><label class="lab" for="selLevel">Players</label>
+        <select id="selLevel"><option value="youth">Youth, under 12</option><option value="teen">Teens</option><option value="adult">Adults</option></select>
+        <label class="lab" for="selWidth" style="min-width:0">Field width</label>
+        <select id="selWidth"><option value="25">25 yd</option><option value="30">30 yd</option><option value="35">35 yd</option><option value="40">40 yd</option><option value="45">45 yd</option><option value="50">50 yd</option></select>
+      </div>
+      <div class="row"><label style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="chkCenter"> The center can catch passes</label></div>
+      <div class="row"><button class="btn small" id="btnMirror">Mirror the play</button><button class="btn small" id="btnClearRoutes">Clear all routes</button></div>
+      <details><summary>How the grades work</summary>
+        <p>Every player runs at the same speed unless you mark someone fast or slow. Zone defenders do not jump a route at the snap. They back up about a yard and sit. A defender only goes with a receiver once he has watched him in his area for a moment (about half a second for young players, less for teens and adults), and everyone breaks on the ball once it is thrown. Man defenders follow their receiver and lose a step on every cut. A rusher starts 7 yards off the ball and ends the play when he gets home. A player marked Fake handoff is drawn with a dotted outline and no fill. The defense still covers him, but he is never graded as a throw. Bend this route turns every hard corner of a route into a curve, and the player runs the curve. Add note writes words on the play itself: drag a note anywhere, and change its words and size in the bar under the board. Notes show on the Call plays cards and the print sheet. The Use vs switch in the bar above the board turns a play off against one defense: once saved, it stays out of Call plays when you call against that defense.</p>
+        <p>In a goal line situation the end zone is 10 yards deep. Preset routes are shortened to fit, the defense tightens up toward the goal line, and a catch that reaches the goal line is graded as a touchdown, which counts for more than the yards.</p>
+        <p>Pre-snap motion: zone defenders hold their spots, so against zone a motion works like a formation change the defense had no time to answer. A man defender runs with his receiver and starts the play up to two yards behind him.</p>
+        <p>A variation is a full copy of the play for one defense. Choose Only vs that defense above the board, and from then on everything you change stays with that defense only: routes, pre-snap motion, where players line up, the first option and the football marker. Changes to the base play do not reach a variation either. The yellow bar above the board always says which version you are editing. Call plays and the print sheet use the variation against its defense.</p>
+        <p>For each moment of the play, the lab asks how much room a receiver would have when the ball arrives, how long the throw is, and whether a defender sits in the throwing lane. That becomes a completion chance. It is a geometry model, so treat it as a way to compare routes and spot soft areas. It cannot know your quarterback's arm or the other team's athletes.</p>
+      </details>
+    </details>
     <div class="boardcol">
       <div class="boardbar">
         <button class="switch" id="btnDefToggle" aria-pressed="true"><i></i>Show defense</button>
         <div class="seg" role="group" aria-label="View"><button id="btn2d" aria-pressed="true">2D</button><button id="btn3d" aria-pressed="false">3D</button></div>
         <select id="selGoal" aria-label="Situation"><option value="0">Open field</option><option value="15">Goal line: ball on the 15</option><option value="10">Goal line: ball on the 10</option><option value="5">Goal line: ball on the 5</option><option value="3">Goal line: ball on the 3</option></select>
         <button class="btn" id="btnBall" title="Mark where you want the ball thrown">Place football</button>
+        <button class="btn" id="btnLabel" title="Write a note on the play. Drag it anywhere.">Add note</button>
         <button class="btn" id="btnUndo" disabled title="Undo the last change (Ctrl+Z)">Undo</button>
       </div>
+      <div class="defrow"><div class="chips" id="defChips" role="group" aria-label="Defense on the board"></div><button class="btn small" id="btnResetDef" hidden>Reset this defense</button></div>
       <div class="chips" id="camChips" hidden></div>
       <div class="varbar" id="varBar" hidden></div>
       <div class="board"><svg id="mainBoard" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Play diagram"></svg><canvas id="board3d" hidden aria-label="3D view of the play"></canvas></div>
+      <div class="lblbar" id="lblBar" hidden>
+        <label class="lab" for="lblText">Note</label>
+        <textarea id="lblText" rows="1" maxlength="120" placeholder="Type your note" autocomplete="off" autocapitalize="sentences"></textarea>
+        <div class="seg" role="group" aria-label="Text size"><button id="lblSmaller" aria-label="Smaller text">A−</button><button id="lblBigger" aria-label="Bigger text">A+</button></div>
+        <button class="btn small" id="lblDelete">Delete</button>
+        <button class="btn small" id="lblDone">Done</button>
+      </div>
       <div id="transportHome"></div>
       <p class="hint" id="boardHint"></p>
       <div class="card" id="cardNotes">
@@ -368,32 +407,11 @@ table.tally th{font-size:11px;letter-spacing:.1em;text-transform:uppercase;color
       </div>
     </div>
     <div class="side">
-      <div class="card" id="cardDefense">
-        <header><h3>Defense on the board</h3><button class="btn small" id="btnResetDef" hidden>Reset this defense</button></header>
-        <div class="chips" id="defChips"></div>
-        <p class="note" id="defNote"></p>
-        <div class="row" id="varRow" hidden></div>
-        <div id="defEditor" hidden></div>
-      </div>
+      <p class="note" id="sideHint">Tap a player to change his route, timing, motion and more. Tap a defender to change his job.</p>
       <div class="card" id="cardPlayer"></div>
-      <div class="card" id="cardReads"></div>
-      <div class="card" id="cardSetup">
-        <header><h3>Setup</h3></header>
-        <div class="row"><span class="lab">Formation</span><div class="chips" id="formChips"></div></div>
-        <div class="row"><label class="lab" for="selLevel">Players</label>
-          <select id="selLevel"><option value="youth">Youth, under 12</option><option value="teen">Teens</option><option value="adult">Adults</option></select>
-          <label class="lab" for="selWidth" style="min-width:0">Field width</label>
-          <select id="selWidth"><option value="25">25 yd</option><option value="30">30 yd</option><option value="35">35 yd</option><option value="40">40 yd</option><option value="45">45 yd</option><option value="50">50 yd</option></select>
-        </div>
-        <div class="row"><label style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="chkCenter"> The center can catch passes</label></div>
-        <div class="row"><button class="btn small" id="btnMirror">Mirror the play</button><button class="btn small" id="btnClearRoutes">Clear all routes</button></div>
-        <details><summary>How the grades work</summary>
-          <p>Every player runs at the same speed unless you mark someone fast or slow. Zone defenders do not jump a route at the snap. They back up about a yard and sit. A defender only goes with a receiver once he has watched him in his area for a moment (about half a second for young players, less for teens and adults), and everyone breaks on the ball once it is thrown. Man defenders follow their receiver and lose a step on every cut. A rusher starts 7 yards off the ball and ends the play when he gets home. A player marked Fake handoff is drawn with a dotted outline and no fill. The defense still covers him, but he is never graded as a throw. Bend this route turns every hard corner of a route into a curve, and the player runs the curve.</p>
-          <p>In a goal line situation the end zone is 10 yards deep. Preset routes are shortened to fit, the defense tightens up toward the goal line, and a catch that reaches the goal line is graded as a touchdown, which counts for more than the yards.</p>
-          <p>Pre-snap motion: zone defenders hold their spots, so against zone a motion works like a formation change the defense had no time to answer. A man defender runs with his receiver and starts the play up to two yards behind him.</p>
-          <p>A variation is a full copy of the play for one defense. Choose Only vs that defense above the board, and from then on everything you change stays with that defense only: routes, pre-snap motion, where players line up, the first option and the football marker. Changes to the base play do not reach a variation either. The yellow bar above the board always says which version you are editing. Call plays and the print sheet use the variation against its defense.</p>
-          <p>For each moment of the play, the lab asks how much room a receiver would have when the ball arrives, how long the throw is, and whether a defender sits in the throwing lane. That becomes a completion chance. It is a geometry model, so treat it as a way to compare routes and spot soft areas. It cannot know your quarterback's arm or the other team's athletes.</p>
-        </details>
+      <div class="card" id="cardDefense" hidden>
+        <header><h3>Defender</h3><button class="btn small" id="btnDefDone">Done</button></header>
+        <div id="defEditor" hidden></div>
       </div>
     </div>
   </section>
@@ -537,7 +555,6 @@ const snap = v => Math.round(v * 2) / 2;
 const clone = o => JSON.parse(JSON.stringify(o));
 const pct = p => Math.round(p * 100) + '%';
 const rate = p => p >= 0.6 ? 'open' : p >= 0.36 ? 'tight' : 'shut';
-const RATE_WORD = { open: 'Open', tight: 'Contested', shut: 'Covered' };
 const newId = () => 'p' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
 function h(tag, props, ...kids) {
   const e = document.createElement(tag);
@@ -570,8 +587,6 @@ const defKey = (id, g = curGoal()) => (g ? id + '@' + g : id);
 const defKeyOk = k => { const a = String(k).split('@'); return !!DEF_BY_ID[a[0]] && (a.length === 1 || (a.length === 2 && GOALS.includes(+a[1]) && +a[1] > 0)); };
 const clampX = (x, pad = 1, hw = halfW()) => clamp(x, -hw + pad, hw - pad);
 const clampPt = (p, g = curGoal(), hw = halfW()) => ({ x: snap(clampX(p.x, 0.5, hw)), y: snap(clamp(p.y, YMIN + 0.5, maxPtY(g))) });
-const gainText = w => (w.td ? 'a touchdown' : `${Math.round(w.yards)} yd`);
-const gainShort = w => (w.td ? 'TD' : `${Math.round(w.yards)} yd`);
 
 /* Variations: play.vars[defenseId][playerId] = { route, rn, delay, x, y, mo, fake, bend } is that player's own copy against that defense:
    his route and whether it bends, where he lines up, his pre-snap motion and whether he fakes the handoff. Nothing in it follows the base play and nothing done to it reaches the base play. */
@@ -584,8 +599,22 @@ const ballOf = (play, d) => (play.vars && play.vars[d] && play.vball && play.vba
 const sameBall = (a, b) => (!a && !b) || (!!a && !!b && a.x === b.x && a.y === b.y);
 const ballDiff = (play, d) => !!(play.vars && play.vars[d] && play.vball && play.vball[d] !== undefined && !sameBall(play.vball[d], play.ball));
 const ballsOf = play => [play.ball, ...Object.values(play.vball || {})].filter(Boolean);
+/* A play can be turned off against a defense: play.off lists those defense ids. It then stays out of Call plays against that defense. */
+const isOff = (play, d) => !!(play && Array.isArray(play.off) && play.off.includes(d));
+const cleanOff = a => [...new Set((Array.isArray(a) ? a : []).filter(d => typeof d === 'string' && DEF_BY_ID[d]))];
+/* Text notes written on the play itself. play.labels is the base play's list, play.vlabels[defenseId] is that variation's own
+   list. Each note is { t, x, y, s }: the words (up to 4 lines), the spot in yards, and the size (1 is normal). */
+const LBL_MAX = 12, LBL_SMALL = 0.5, LBL_BIG = 4, LBL_STEP = 1.2;
+const r1 = v => Math.round(v * 10) / 10;
+const lblText = t => String(t == null ? '' : t).replace(/\r/g, '').split('\n').slice(0, 4).join('\n').slice(0, 120);
+const labelsOf = (play, d) => (play.vars && play.vars[d] && play.vlabels && play.vlabels[d] !== undefined ? play.vlabels[d] : play.labels) || [];
+const labelsDiff = (play, d) => !!(play.vars && play.vars[d] && play.vlabels && play.vlabels[d] !== undefined && JSON.stringify(play.vlabels[d]) !== JSON.stringify(play.labels || []));
+const labelLists = play => [play.labels || [], ...Object.values(play.vlabels || {})].filter(Array.isArray);
+const cleanLabels = (a, hw, g, keepEmpty) => (Array.isArray(a) ? a : []).filter(l => l && typeof l === 'object' && isFinite(l.x) && isFinite(l.y) && (keepEmpty || lblText(l.t).trim())).slice(0, LBL_MAX)
+  .map(l => ({ t: lblText(l.t), x: r1(clamp(+l.x, -hw + 0.5, hw - 0.5)), y: r1(clamp(+l.y, YMIN + 0.5, topY(g) - 0.5)), s: clamp(+l.s || 1, LBL_SMALL, LBL_BIG) }));
+const esc = t => String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const ballMark = (x, y, k = 1, ring = true) => `<g transform="translate(${x},${y}) scale(${k})">${ring ? '<circle r="13.5" fill="none" stroke="#F2C230" stroke-width="1.2" stroke-dasharray="3 3"/>' : ''}<g transform="rotate(-32)"><ellipse rx="10" ry="6" fill="#8A4B22" stroke="#F3F1E7" stroke-width="1"/><path d="M-4,0H4M-2.4,-1.8V1.8M0,-1.8V1.8M2.4,-1.8V1.8" fill="none" stroke="#F3F1E7" stroke-width=".9" stroke-linecap="round"/></g></g>`;
-const hasVar = (play, d) => !!(play && play.vars && play.vars[d] && (play.players.some(p => play.vars[d][p.id] && !sameVer(play.vars[d][p.id], p)) || firstDiff(play, d) || ballDiff(play, d)));
+const hasVar = (play, d) => !!(play && play.vars && play.vars[d] && (play.players.some(p => play.vars[d][p.id] && !sameVer(play.vars[d][p.id], p)) || firstDiff(play, d) || ballDiff(play, d) || labelsDiff(play, d)));
 const starPts = (R, r = R * 0.54) => Array.from({ length: 10 }, (_, i) => { const a = -Math.PI / 2 + i * Math.PI / 5, q = i % 2 ? r : R; return [q * Math.cos(a), q * Math.sin(a)]; });
 const starPath = (R, r) => 'M' + starPts(R, r).map(p => p[0].toFixed(2) + ',' + p[1].toFixed(2)).join('L') + 'Z';
 const ovsOf = (play, id) => (play && play.vars ? Object.values(play.vars).map(v => v[id]).filter(Boolean) : []);
@@ -616,6 +645,8 @@ function fillVar(play, d) {
   if (play.vfirst[d] === undefined) play.vfirst[d] = play.first || '';
   play.vball = play.vball || {};
   if (play.vball[d] === undefined) play.vball[d] = play.ball ? { x: play.ball.x, y: play.ball.y } : null;
+  play.vlabels = play.vlabels || {};
+  if (play.vlabels[d] === undefined) play.vlabels[d] = clone(play.labels || []);
 }
 /* What edits are written to: the player himself, or his own copy in the variation against defense d. */
 function handleFor(play, p, d) {
@@ -634,18 +665,20 @@ function handleFor(play, p, d) {
 const hp = p => handleFor(state.play, p, varActive());
 const curPlayers = () => { const d = varActive(); return d ? effPlayers(state.play, d) : state.play.players; };   // the version on the board
 function pruneVars(play) {
-  if (!play.vars) { play.vars = {}; play.vfirst = {}; play.vball = {}; return; }
+  if (!play.vars) { play.vars = {}; play.vfirst = {}; play.vball = {}; play.vlabels = {}; return; }
   for (const d in play.vars) {
     const v = play.vars[d];
     for (const id in v) if (!play.players.some(q => q.id === id)) delete v[id];
     // a variation that matches the base play in everything is no variation
-    if (!Object.keys(v).length || (play.players.every(p => !v[p.id] || sameVer(v[p.id], p)) && !firstDiff(play, d) && !ballDiff(play, d))) { delete play.vars[d]; continue; }
+    if (!Object.keys(v).length || (play.players.every(p => !v[p.id] || sameVer(v[p.id], p)) && !firstDiff(play, d) && !ballDiff(play, d) && !labelsDiff(play, d))) { delete play.vars[d]; continue; }
     fillVar(play, d);
   }
   play.vfirst = play.vfirst || {};
   for (const d in play.vfirst) if (!play.vars[d]) delete play.vfirst[d];
   play.vball = play.vball || {};
   for (const d in play.vball) if (!play.vars[d]) delete play.vball[d];
+  play.vlabels = play.vlabels || {};
+  for (const d in play.vlabels) if (!play.vars[d]) delete play.vlabels[d];
 }
 function varSummary(play, d) {
   const v = (play.vars && play.vars[d]) || {};
@@ -660,7 +693,8 @@ function varSummary(play, d) {
     if (!sameBend(o, p)) bits.push(o.bend ? 'bends his route' : 'hard cuts');
     return `${p.id} ${bits.join(' and ') || 'changed'}`;
   }).concat(firstDiff(play, d) ? [play.vfirst[d] ? 'first option ' + play.vfirst[d] : 'no first option'] : [])
-    .concat(ballDiff(play, d) ? [play.vball[d] ? (play.ball ? 'football moved' : 'football added') : 'no football'] : []).join(', ');
+    .concat(ballDiff(play, d) ? [play.vball[d] ? (play.ball ? 'football moved' : 'football added') : 'no football'] : [])
+    .concat(labelsDiff(play, d) ? ['its own notes'] : []).join(', ');
 }
 function blankPlay(form = 'spread', fw = state.fieldW) {
   const k = fw / 30, f = FORMS[form].pos;
@@ -668,7 +702,7 @@ function blankPlay(form = 'spread', fw = state.fieldW) {
     const [x, y] = id === 'QB' ? [0, -5] : id === 'C' ? [0, 0] : f[id];
     return { id, x: snap(x * (id === 'QB' || id === 'C' ? 1 : k)), y, route: [], delay: 0, spd: 1, rn: 'Stay' };
   });
-  return { id: newId(), name: 'New play', players, fieldW: fw, goal: 0, vars: {}, first: null, vfirst: {}, ball: null, vball: {}, tags: [], dnotes: {} };
+  return { id: newId(), name: 'New play', players, fieldW: fw, goal: 0, vars: {}, first: null, vfirst: {}, ball: null, vball: {}, labels: [], vlabels: {}, off: [], tags: [], dnotes: {} };
 }
 function sideOf(p) { return p.x > 0.5 ? 1 : p.x < -0.5 ? -1 : 1; }
 function routePts(p, name, side, g = curGoal()) {
@@ -707,6 +741,7 @@ function rewiden(play, from, to) {
     }
   }
   if (from && from !== to) for (const b of ballsOf(play)) b.x = snap(clampX(b.x * to / from, 0.5, to / 2));
+  if (from && from !== to) for (const list of labelLists(play)) for (const l of list) l.x = r1(clampX(l.x * to / from, 0.5, to / 2));
   play.fieldW = to; return play;
 }
 function scaleDefEdits(k) {
@@ -778,7 +813,9 @@ function cleanPlay(o) {
   const ptOf = b => (b && typeof b === 'object' && isFinite(b.x) && isFinite(b.y) ? clampPt({ x: +b.x, y: +b.y }, g, hw) : null);
   const ball = ptOf(o.ball), vball = {};
   for (const d in vars) { const v = o.vball && typeof o.vball === 'object' ? o.vball[d] : undefined; vball[d] = v === undefined ? (ball ? { ...ball } : null) : ptOf(v); }
-  return { id: typeof o.id === 'string' && /^[\w.~:@+-]{1,60}$/.test(o.id) ? o.id : newId(), name: String(o.name || 'Untitled play').slice(0, 60), players, updated: +o.updated || 0, fieldW: fw, goal: g, vars, first, vfirst, ball, vball, tags: cleanTags(o.tags), dnotes: cleanDNotes(o.dnotes, o.notes) };
+  const labels = cleanLabels(o.labels, hw, g), vlabels = {};
+  for (const d in vars) { const v = o.vlabels && typeof o.vlabels === 'object' ? o.vlabels[d] : undefined; vlabels[d] = v === undefined ? clone(labels) : cleanLabels(v, hw, g); }
+  return { id: typeof o.id === 'string' && /^[\w.~:@+-]{1,60}$/.test(o.id) ? o.id : newId(), name: String(o.name || 'Untitled play').slice(0, 60), players, updated: +o.updated || 0, fieldW: fw, goal: g, vars, first, vfirst, ball, vball, labels, vlabels, off: cleanOff(o.off), tags: cleanTags(o.tags), dnotes: cleanDNotes(o.dnotes, o.notes) };
 }
 
 /* ---------- defense ---------- */
@@ -1012,7 +1049,7 @@ function simulate(play, defId, base, vd) {
     if (bw && (!best || bw.score > best.score)) best = bw;
   }
   const dur = clamp(Math.max(tEnd, best ? best.tCatch + 0.6 : 0), 2, 6.5);
-  return { defId, players, pps, rd, zones, frames, pressure, tEnd, reads, best, dur, goal: G, first: src ? firstOf(play, src) : play.first || null, ball: (src ? ballOf(play, src) : play.ball) || null };
+  return { defId, players, pps, rd, zones, frames, pressure, tEnd, reads, best, dur, goal: G, first: src ? firstOf(play, src) : play.first || null, ball: (src ? ballOf(play, src) : play.ball) || null, labels: (src ? labelsOf(play, src) : play.labels) || [] };
 }
 let sims = {};
 let simVer = 0;
@@ -1095,6 +1132,16 @@ function buildScene(svg, sim, o) {
   }
   // the football: where the coach wants the ball thrown. Drawn over the route handles so it can always be picked up
   if (sim.ball) s += `<g class="tk fbm"${o.design ? ' data-hit="ball"' : ''} transform="translate(${bx(sim.ball.x)},${by(sim.ball.y)}) scale(${ts})"><circle r="17" fill="transparent"/>${ballMark(0, 0)}</g>`;
+  // text notes written on the play. Drawn last among the things you can pick up, so a note is never stuck under a player
+  (sim.labels || []).forEach((l, i) => {
+    const on = !!(o.design && state.sel && state.sel.kind === 'lbl' && state.sel.idx === i), empty = !l.t.trim();
+    if (empty && !on) return;
+    const lines = empty ? ['Type your note'] : l.t.split('\n'), fs = 12 * l.s, lh = fs * 1.22;
+    const wd = Math.max(40, Math.max(...lines.map(x => x.length)) * fs * 0.56 + 12), ht = Math.max(30, lines.length * lh + 8);
+    s += `<g class="tk lbl"${o.design ? ` data-hit="lbl" data-idx="${i}"` : ''} transform="translate(${bx(l.x)},${by(clamp(l.y, YMIN + 0.5, top - 0.5))}) scale(${ts})"><rect x="${(-wd / 2).toFixed(1)}" y="${(-ht / 2).toFixed(1)}" width="${wd.toFixed(1)}" height="${ht.toFixed(1)}" fill="transparent"/>`
+      + (on ? `<rect class="selring" x="${(-wd / 2).toFixed(1)}" y="${(-ht / 2).toFixed(1)}" width="${wd.toFixed(1)}" height="${ht.toFixed(1)}" rx="5"/>` : '')
+      + `<text${empty ? ' class="ph"' : ''} font-size="${fs.toFixed(1)}">${lines.map((x, j) => `<tspan x="0" y="${((j - (lines.length - 1) / 2) * lh).toFixed(1)}">${esc(x) || ' '}</tspan>`).join('')}</text></g>`;
+  });
   // best read marker, drawn above the players
   const b = sim.rd.length ? sim.best : null;
   if (b) {
@@ -1160,45 +1207,26 @@ function setSceneTime(scene, t) {
   } else scene.ball.setAttribute('visibility', 'hidden');
 }
 
-/* ---------- strips ---------- */
-function stripBg(series, dur) {
-  const cols = { open: 'var(--open)', tight: 'var(--tight)', shut: 'var(--shut)', none: 'transparent' };
-  const n = Math.round(dur / DT), stops = [];
-  let last = null, start = 0;
-  for (let k = 0; k <= n; k++) {
-    const v = series[k], c = v == null ? 'none' : rate(v);
-    if (c !== last) { if (last != null) stops.push(`${cols[last]} ${(start / n * 100).toFixed(1)}% ${(k / n * 100).toFixed(1)}%`); last = c; start = k; }
-  }
-  stops.push(`${cols[last]} ${(start / n * 100).toFixed(1)}% 100%`);
-  return `linear-gradient(to right, ${stops.join(', ')})`;
-}
-function makeStrip(sim, rid) {
-  const d = h('div', { class: 'strip', title: 'Green when this receiver is open, yellow when contested, red when covered' }, h('i'));
-  d.style.backgroundImage = stripBg(sim.reads[rid].series, sim.dur);
-  d.dataset.dur = sim.dur;
-  return d;
-}
-function updatePlayheads() {
-  document.querySelectorAll('.strip').forEach(e => e.style.setProperty('--ph', clamp(state.t / (+e.dataset.dur || 1), 0, 1)));
-}
-
 /* ---------- design view ---------- */
 const mainSvg = $('#mainBoard');
 let mainScene = null;
 function routeName(p) { return p.route.length ? (p.rn || 'Custom') : 'Stay'; }
-function describe(w, sim) {
-  const p = sim.players.find(q => q.id === w.rid);
-  return `${w.rid} on the ${routeName(p).toLowerCase()}`;
-}
 function pickDef(id) { const keep = state.varD === id && state.defId === id; state.defId = id; state.defShow = true; state.varD = keep || hasVar(state.play, id) ? id : null; }
 function setVar(d) { state.varD = d; state.sel = null; stop(); setTime(0, true); renderDesign(); saveWork(); }
+/* Turns the play on the board off (or back on) against one defense. */
+function setOff(d, off) {
+  const cur = cleanOff(state.play.off);
+  state.play.off = off ? [...cur.filter(x => x !== d), d] : cur.filter(x => x !== d);
+  changedPlay();
+  note(off ? `Turned off against ${DEF_BY_ID[d].name}. Press Save, and it stays out of Call plays against that defense.` : `Back on against ${DEF_BY_ID[d].name}. Press Save to keep it.`);
+}
 function renderVarBar() {
   const d = state.defId, name = DEF_BY_ID[d].name, has = hasVar(state.play, d), on = !!varActive(), sum = varSummary(state.play, d);
   const join = a => (a.length < 2 ? a.join('') : a.slice(0, -1).join(', ') + ' and ' + a[a.length - 1]);
   const own = DEFENSES.filter(x => hasVar(state.play, x.id)).map(x => x.name);
-  $('#varRow').hidden = true;
-  const box = $('#varBar'); box.textContent = ''; box.hidden = false; box.classList.toggle('on', on);
-  const text = on ? `Everything you change now stays with ${name} only: routes, bends, motion, fakes, where players line up, the first option and the football. ${sum ? `Different from the base play: ${sum}.` : 'Nothing is different yet.'}`
+  const off = isOff(state.play, d);
+  const box = $('#varBar'); box.textContent = ''; box.hidden = false; box.classList.toggle('on', on); box.classList.toggle('isoff', off);
+  const text = off ? `This play is turned off against ${name}. It will not show up in Call plays when you call against ${name}, and the print sheet marks it not used.` : on ? `Everything you change now stays with ${name} only: routes, bends, motion, fakes, where players line up, the first option, the football and the notes on the play. ${sum ? `Different from the base play: ${sum}.` : 'Nothing is different yet.'}`
     : has ? `This is the base play. Against ${name} your players run their own variation (${sum}), which changes here do not touch.`
     : own.length ? `Changes here apply against every defense except ${join(own)}, which ${own.length > 1 ? 'have their' : 'has its'} own variation.`
     : `Changes here apply against every defense. Choose Only vs ${name} to change the play against this defense alone.`;
@@ -1206,13 +1234,13 @@ function renderVarBar() {
       h('button', { 'aria-pressed': String(!on), onclick: () => setVar(null) }, 'Base play'),
       h('button', { 'aria-pressed': String(on), onclick: () => setVar(d) }, 'Only vs ' + name)),
     h('span', { class: 'note', text }),
+    h('button', { class: 'switch', id: 'btnUseVs', 'aria-pressed': String(!off), title: `Turn this play on or off against ${name}`, onclick: () => setOff(d, !off) }, h('i'), 'Use vs ' + name),
     ...(has ? [h('button', { class: 'btn small', onclick: () => { delete state.play.vars[d]; state.varD = null; changedPlay(); note(`Variation against ${name} removed.`); } }, 'Remove variation')] : []));
 }
 function renderDefChips() {
   const box = $('#defChips'); box.textContent = '';
-  const mk = (id, name) => box.append(h('button', { class: 'chip', 'aria-pressed': String(state.defId === id), onclick: () => { pickDef(id); state.sel = null; setTime(0, true); renderDesign(); saveWork(); } }, name, state.defEdits[defKey(id)] ? h('span', { class: 'dot', title: 'You changed this defense' }) : null, hasVar(state.play, id) ? h('span', { class: 'vtag', title: 'This play has a variation against this defense', text: 'VAR' }) : null));
+  const mk = (id, name) => box.append(h('button', { class: 'chip' + (isOff(state.play, id) ? ' isoff' : ''), title: (isOff(state.play, id) ? 'This play is turned off against this defense. ' : '') + DEF_BY_ID[id].note, 'aria-pressed': String(state.defId === id), onclick: () => { pickDef(id); state.sel = null; setTime(0, true); renderDesign(); saveWork(); } }, name, state.defEdits[defKey(id)] ? h('span', { class: 'dot', title: 'You changed this defense' }) : null, isOff(state.play, id) ? h('span', { class: 'otag', text: 'OFF' }) : null, hasVar(state.play, id) ? h('span', { class: 'vtag', title: 'This play has a variation against this defense', text: 'VAR' }) : null));
   DEFENSES.forEach(d => mk(d.id, d.name));
-  $('#defNote').textContent = (state.defShow ? '' : 'Hidden while you design. Turn on Show defense to bring it back. ') + DEF_BY_ID[state.defId].note + (state.defShow ? ' Drag a defender to match how your opponents line up, or tap one to change his job.' : '');
   $('#btnResetDef').hidden = !state.defEdits[defKey(state.defId)];
   $('#selGoal').value = String(curGoal());
   $('#view-design').classList.toggle('wide', state.fieldW >= 40);
@@ -1220,10 +1248,12 @@ function renderDefChips() {
 }
 function renderDefEditor() {
   const box = $('#defEditor'), sel = state.sel;
-  if (!sel || sel.kind !== 'def' || !state.defShow) { box.hidden = true; box.textContent = ''; return; }
+  const card = $('#cardDefense');
+  $('#sideHint').hidden = !!sel;
+  if (!sel || sel.kind !== 'def' || !state.defShow) { card.hidden = box.hidden = true; box.textContent = ''; return; }
   const defs = getDefs(state.defId), d = defs[sel.idx];
-  if (!d) { box.hidden = true; return; }
-  box.hidden = false; box.textContent = '';
+  if (!d) { card.hidden = box.hidden = true; return; }
+  card.hidden = box.hidden = false; box.textContent = '';
   const setAsg = a => { const e = editDefs(); e[sel.idx].asg = a; if (a === 'rush') e[sel.idx].y = Math.max(e[sel.idx].y, 7); changedDefense(); };
   const seg = h('div', { class: 'seg', role: 'group', 'aria-label': 'Assignment' });
   [['under', 'Short zone'], ['mid', 'Middle zone'], ['deep', 'Deep zone'], ['man', 'Man'], ['rush', 'Rush']].forEach(([a, n]) => seg.append(h('button', { 'aria-pressed': String(d.asg === a), onclick: () => setAsg(a) }, n)));
@@ -1327,35 +1357,11 @@ function addMotion(p) {
   movePlayer(p, snap(nx), p.y, curGoal()); p.mo = from; changedPlay();
   note(others.length ? `Only one player can be moving at the snap, so ${others.map(q => q.id).join(', ')} no longer goes in motion.` : 'Motion added. Drag the player to where he should be at the snap.');
 }
-function renderReads() {
-  const box = $('#cardReads'); box.textContent = '';
-  if (!state.defShow) { box.append(h('header', null, h('h3', { text: 'Reads' })), h('p', { class: 'note', text: 'The defense is hidden. Turn on Show defense to grade each route against ' + DEF_BY_ID[state.defId].name + '.' })); return; }
-  const sim = boardSim(), def = DEF_BY_ID[state.defId], vv = (varActive() && state.play.vars && state.play.vars[state.defId]) || {};
-  box.append(h('header', null, h('h3', { text: 'Reads vs ' + def.name + (varActive() ? ' · variation' : hasVar(state.play, state.defId) ? ' · base play' : '') })));
-  const b = sim.best, head = h('p', { class: 'headline' });
-  if (b) head.append('Best read: ', h('b', { text: describe(b, sim) }), `, ${pct(b.p)} for ${gainText(b)}, thrown at ${f1(b.t)}s.`);
-  if (sim.pressure != null) head.append(` The rusher gets home at ${f1(sim.pressure)}s.`);
-  box.append(head);
-  const list = h('div', { class: 'reads' });
-  Object.values(sim.reads).filter(r => r.best).sort((a, c) => c.best.score - a.best.score).forEach(r => {
-    const w = r.best, p = sim.players.find(q => q.id === w.rid), rt = rate(w.p);
-    const disc = h('span', { class: 'pdisc' + (sim.first === p.id ? ' star' : ''), text: p.id, title: sim.first === p.id ? 'First option' : '' }); disc.style.background = `var(--p-${p.id})`;
-    list.append(h('button', { class: 'read', title: 'Jump to this throw', onclick: () => { stop(); setTime(w.t); } },
-      disc,
-      h('span', { class: 'what' }, h('b', { text: routeName(p) }), vv[p.id] ? h('span', { class: 'vtag', text: 'VAR' }) : null, h('span', { text: ` · ${gainShort(w)} · throw at ${f1(w.t)}s` })),
-      h('span', { class: 'pill ' + rt }, RATE_WORD[rt] + ' ', h('b', { class: 'num', text: pct(w.p) })),
-      makeStrip(sim, w.rid)));
-  });
-  box.append(list);
-  const axis = h('div', { class: 'axis num' });
-  for (let i = 0; i <= 4; i++) axis.append(h('span', { text: f1(sim.dur * i / 4) + 's' }));
-  box.append(axis, h('div', { class: 'legend' }, h('span', { class: 'lo', text: 'Open' }), h('span', { class: 'lt', text: 'Contested' }), h('span', { class: 'ls', text: 'Covered' }), h('span', { text: 'Each bar is the whole play, left to right.' })));
-  updatePlayheads();
-}
 function renderSetup() {
   const box = $('#formChips'); box.textContent = '';
   for (const k in FORMS) box.append(h('button', { class: 'chip', onclick: () => applyFormation(k) }, FORMS[k].name));
   $('#selLevel').value = state.level; $('#selWidth').value = String(state.fieldW); $('#chkCenter').checked = state.cElig;
+  showSetupSum();
 }
 function formInto(play, key, d = null) {
   const k = halfW() / 15, f = FORMS[key].pos;
@@ -1372,9 +1378,66 @@ function drawMain() {
   if (state.view3d && V3.renderer) { build3D(sim); set3DTime(state.t); }
   const sel = state.sel;
   $('#boardHint').textContent = state.view3d ? 'Drag sideways to spin the camera. Switch to 2D to move players and draw routes.'
-    : (vd ? `Editing the variation against ${DEF_BY_ID[vd].name}. ` : '') + (sel && sel.kind === 'off' ? 'Tap the field to add to ' + sel.id + '\'s route.' : 'Tap a player to draw a route. Drag anyone, defenders included, to move them.');
+    : (vd ? `Editing the variation against ${DEF_BY_ID[vd].name}. ` : '') + (sel && sel.kind === 'off' ? 'Tap the field to add to ' + sel.id + '\'s route.' : sel && sel.kind === 'lbl' ? 'Drag the note anywhere on the play. Change the words and the size under the board.' : 'Tap a player to draw a route. Drag anyone, defenders included, to move them.');
 }
-function renderDesign() { renderDefChips(); renderNotes(); renderVarBar(); drawMain(); renderDefEditor(); renderPlayerCard(); renderReads(); }
+function renderDesign() { tidyLabels(); showSetupSum(); renderDefChips(); renderNotes(); renderVarBar(); drawMain(); renderLabelBar(); renderDefEditor(); renderPlayerCard(); }
+
+/* ---------- text notes on the play ---------- */
+/* The list being edited: the base play's, or the variation's own copy. Only call this to change something. */
+function editLabels() {
+  const play = state.play, d = varActive();
+  if (d) { play.vars = play.vars || {}; play.vars[d] = play.vars[d] || {}; fillVar(play, d); return play.vlabels[d]; }
+  return play.labels || (play.labels = []);
+}
+const selLabel = () => (state.sel && state.sel.kind === 'lbl' ? boardSim().labels[state.sel.idx] || null : null);
+/* A note left with no words is thrown away as soon as it is no longer the one being typed. */
+function tidyLabels() {
+  const play = state.play, cur = boardSim().labels, keep = state.sel && state.sel.kind === 'lbl' ? cur[state.sel.idx] : null;
+  if (state.sel && state.sel.kind === 'lbl' && !keep) state.sel = null;
+  let cut = false;
+  const tidy = a => { for (let i = a.length - 1; i >= 0; i--) if (a[i] !== keep && !lblText(a[i].t).trim()) { a.splice(i, 1); cut = true; } };
+  labelLists(play).forEach(tidy);
+  if (keep) state.sel.idx = cur.indexOf(keep);
+  if (cut) invalidate();
+}
+function renderLabelBar() {
+  const l = selLabel(), bar = $('#lblBar'), ta = $('#lblText');
+  bar.hidden = !l || state.view3d;
+  if (bar.hidden) return;
+  if (ta.value !== l.t) ta.value = l.t;
+  ta.rows = clamp(l.t.split('\n').length, 1, 4);
+  $('#lblSmaller').disabled = l.s <= LBL_SMALL + 0.001; $('#lblBigger').disabled = l.s >= LBL_BIG - 0.001;
+}
+async function addLabel() {
+  if (state.view3d) await setView3D(false);
+  if (state.playing || state.t > 0) { stop(); setTime(0); stop(); }
+  if (boardSim().labels.length >= LBL_MAX) { note(`A play holds up to ${LBL_MAX} notes. Delete one to add another.`); return; }
+  const list = editLabels(), top = topY(), n = list.length;
+  list.push({ t: '', x: 0, y: r1(clamp(Math.min(13, top - 4) - (n % 5) * 2.2, YMIN + 0.5, top - 0.5)), s: 1 });
+  invalidate(); state.sel = { kind: 'lbl', idx: list.length - 1 };
+  renderDesign(); $('#lblText').focus();
+  note('Type your note, then drag it where you want it.');
+}
+$('#btnLabel').addEventListener('click', addLabel);
+$('#lblText').addEventListener('input', e => {
+  if (!selLabel()) return;
+  const l = editLabels()[state.sel.idx]; if (!l) return;
+  const t = lblText(e.target.value); if (t !== e.target.value) e.target.value = t;
+  l.t = t; e.target.rows = clamp(t.split('\n').length, 1, 4);
+  invalidate(); drawMain();
+  clearTimeout(workTimer); workTimer = setTimeout(() => lsSet(LS_WORK, workState()), 300);   // saved as you type; Undo takes the note back in one step, not letter by letter
+});
+$('#lblText').addEventListener('change', () => { pruneVars(state.play); saveWork(); });
+$('#lblText').addEventListener('keydown', e => { if (e.key === 'Escape') { e.preventDefault(); $('#lblDone').click(); } });
+function sizeLabel(k) {
+  if (!selLabel()) return;
+  const l = editLabels()[state.sel.idx]; if (!l) return;
+  l.s = clamp(Math.round(l.s * k * 100) / 100, LBL_SMALL, LBL_BIG); changedPlay();
+}
+$('#lblSmaller').addEventListener('click', () => sizeLabel(1 / LBL_STEP));
+$('#lblBigger').addEventListener('click', () => sizeLabel(LBL_STEP));
+$('#lblDelete').addEventListener('click', () => { if (!selLabel()) return; editLabels().splice(state.sel.idx, 1); state.sel = null; changedPlay(); note('Note deleted.'); });
+$('#lblDone').addEventListener('click', () => { state.sel = null; changedPlay(); });
 function changedPlay() { pruneVars(state.play); invalidate(); setTime(0, true); renderDesign(); saveWork(); }
 
 /* ---------- playback ---------- */
@@ -1385,7 +1448,6 @@ function setTime(t, quiet) {
   sc.max = T.toFixed(2); sc.value = Math.min(t, T);
   $('#clock').textContent = f1(Math.min(t, T)) + 's';
   if (!quiet && state.tab === 'design') { if (mainScene) setSceneTime(mainScene, t); if (state.view3d && V3.parts) set3DTime(t); }
-  updatePlayheads();
 }
 let rafId = 0, lastTs = 0;
 function tick(ts) {
@@ -1438,6 +1500,11 @@ mainSvg.addEventListener('pointerdown', e => {
   const showSel = () => { if (e.pointerType === 'touch') setTimeout(renderDesign, 0); else renderDesign(); };
   if ((drag.kind === 'off' || drag.kind === 'snap') && !(state.sel && state.sel.kind === 'off' && state.sel.id === drag.id)) { state.sel = { kind: 'off', id: drag.id }; showSel(); }
   if (drag.kind === 'def' && !(state.sel && state.sel.kind === 'def' && state.sel.idx === drag.idx)) { state.sel = { kind: 'def', idx: drag.idx }; showSel(); }
+  if (drag.kind === 'lbl') {
+    const l = boardSim().labels[drag.idx];
+    if (l) { drag.ox = l.x - pt.x; drag.oy = l.y - pt.y; }   // keep hold of the note where it was grabbed
+    if (!(state.sel && state.sel.kind === 'lbl' && state.sel.idx === drag.idx)) { state.sel = { kind: 'lbl', idx: drag.idx }; showSel(); }
+  }
 });
 mainSvg.addEventListener('pointermove', e => {
   if (!drag || !drag.kind || e.pointerId !== drag.pid) return;
@@ -1463,11 +1530,16 @@ mainSvg.addEventListener('pointermove', e => {
     const p = hp(state.play.players.find(q => q.id === state.sel.id)), q = clampPt(pt), r = p.route;
     if (!r[drag.idx] || (r[drag.idx].x === q.x && r[drag.idx].y === q.y)) return;
     const nr = r.slice(); nr[drag.idx] = q; p.route = nr; p.rn = 'Custom';
+  } else if (drag.kind === 'lbl') {
+    const l = editLabels()[drag.idx]; if (!l) return;
+    const nx = r1(clamp(pt.x + (drag.ox || 0), -halfW() + 0.5, halfW() - 0.5)), ny = r1(clamp(pt.y + (drag.oy || 0), YMIN + 0.5, topY() - 0.5));
+    if (l.x === nx && l.y === ny) return;
+    l.x = nx; l.y = ny;
   } else if (drag.kind === 'def') {
     const ed = editDefs(), d = ed[drag.idx];
     d.x = snap(clampX(pt.x, 0.5)); d.y = snap(clamp(pt.y, 0.5, maxPtY())); d.moved = true; defTouched = true;
   }
-  invalidate(); drawMain(); queueSide();
+  invalidate(); drawMain();
 });
 function endDrag(e, cancelled) {
   if (!drag || (e && e.pointerId !== drag.pid)) return;
@@ -1486,8 +1558,6 @@ mainSvg.addEventListener('touchstart', e => { if (e.touches.length === 1 && e.ca
 const holdPage = e => { if (drag && e.cancelable) e.preventDefault(); };
 mainSvg.addEventListener('touchmove', holdPage, { passive: false });
 document.addEventListener('touchmove', holdPage, { passive: false });
-let sideQueued = false;
-function queueSide() { if (sideQueued) return; sideQueued = true; requestAnimationFrame(() => { sideQueued = false; renderReads(); }); }
 
 /* ---------- controls ---------- */
 $('#btnDefToggle').addEventListener('click', () => {
@@ -1496,6 +1566,12 @@ $('#btnDefToggle').addEventListener('click', () => {
   stop(); setTime(0, true); renderDesign(); stop(); saveWork();
 });
 $('#playName').addEventListener('input', e => { state.play.name = e.target.value.slice(0, 60); saveWork(); });
+$('#btnDefDone').addEventListener('click', () => { state.sel = null; renderDesign(); });
+/* Setup folds away. It remembers whether you left it open, and says what is set while it is shut. */
+const LS_SETUP = 'ffpl.setup';
+function showSetupSum() { $('#setupSum').textContent = `${state.fieldW} yd field · ${$('#selLevel').selectedOptions[0] ? $('#selLevel').selectedOptions[0].textContent : ''}`; }
+$('#cardSetup').addEventListener('toggle', e => { try { localStorage.setItem(LS_SETUP, e.target.open ? '1' : '0'); } catch (_) {} });
+try { $('#cardSetup').open = localStorage.getItem(LS_SETUP) === '1'; } catch (_) {}
 $('#btnResetDef').addEventListener('click', () => { delete state.defEdits[defKey(state.defId)]; state.sel = null; changedDefense(); });
 $('#selLevel').addEventListener('change', e => { state.level = e.target.value; changedPlay(); });
 $('#selWidth').addEventListener('change', e => {
@@ -1513,6 +1589,7 @@ function setGoal(g) {
     hd.route = ps ? routePts(m, hd.rn, ps, g) : hd.route.map(q => clampPt(q, g));
   }
   for (const b of ballsOf(pl)) b.y = clampPt(b, g).y;
+  for (const list of labelLists(pl)) for (const l of list) l.y = r1(clamp(l.y, YMIN + 0.5, topY(g) - 0.5));
   pl.goal = g; state.sel = null; changedPlay();
   note(g ? `Ball on the ${g}. The end zone is 10 yards deep, and preset routes were shortened to fit.` : 'Back to the open field.');
 }
@@ -1522,6 +1599,7 @@ $('#btnBall').addEventListener('click', toggleBall);
 $('#btnMirror').addEventListener('click', () => {   // flips every version of the play
   for (const p of state.play.players) for (const hd of [p, ...ovsOf(state.play, p.id)]) { if (hd.x !== undefined) hd.x = -hd.x || 0; hd.route = hd.route.map(q => ({ x: -q.x || 0, y: q.y })); if (hd.mo) hd.mo.x = -hd.mo.x || 0; }
   for (const b of ballsOf(state.play)) b.x = -b.x || 0;
+  for (const list of labelLists(state.play)) for (const l of list) l.x = -l.x || 0;
   changedPlay();
 });
 $('#btnClearRoutes').addEventListener('click', () => {   // clears the version on the board only
@@ -1550,7 +1628,7 @@ function saveWork() { commit(); clearTimeout(workTimer); workTimer = setTimeout(
 /* Undo: every saved change to the play or the defense leaves the earlier version on a stack. Typing the name does not. */
 const hist = [];
 let lastSnap = null;
-const snapNow = () => { const pl = state.play; return { key: JSON.stringify([pl.id, pl.players, goalOf(pl), state.fieldW, state.defEdits, pl.vars || {}, pl.first || '', pl.vfirst || {}, pl.ball || null, pl.vball || {}]), play: clone(pl), defEdits: clone(state.defEdits), fieldW: state.fieldW }; };
+const snapNow = () => { const pl = state.play; return { key: JSON.stringify([pl.id, pl.players, goalOf(pl), state.fieldW, state.defEdits, pl.vars || {}, pl.first || '', pl.vfirst || {}, pl.ball || null, pl.vball || {}, pl.labels || [], pl.vlabels || {}, pl.off || []]), play: clone(pl), defEdits: clone(state.defEdits), fieldW: state.fieldW }; };
 function histSync() { lastSnap = snapNow(); }
 function commit() {
   if (!state.play) return;
@@ -1614,7 +1692,7 @@ const localPlays = () => (lsGet(LS_PLAYS) || []).map(cleanPlay).filter(Boolean);
 function saveLocal(p) { const all = localPlays().filter(q => q.id !== p.id); all.push(p); return lsSet(LS_PLAYS, all); }
 const chains = {};
 function chain(key, fn) { const p = (chains[key] || Promise.resolve()).catch(() => {}).then(fn); chains[key] = p; return p; }
-const docBody = (p, fw = state.fieldW, updated = Date.now()) => ({ name: p.name, tags: cleanTags(p.tags), dnotes: cleanDNotes(p.dnotes), players: clone(p.players), vars: clone(p.vars || {}), first: p.first || null, vfirst: clone(p.vfirst || {}), ball: p.ball || null, vball: clone(p.vball || {}), fieldW: fw, goal: goalOf(p), updated });
+const docBody = (p, fw = state.fieldW, updated = Date.now()) => ({ name: p.name, tags: cleanTags(p.tags), dnotes: cleanDNotes(p.dnotes), players: clone(p.players), vars: clone(p.vars || {}), first: p.first || null, vfirst: clone(p.vfirst || {}), ball: p.ball || null, vball: clone(p.vball || {}), labels: clone((p.labels || []).filter(l => lblText(l.t).trim())), vlabels: clone(Object.fromEntries(Object.entries(p.vlabels || {}).map(([d, a]) => [d, (a || []).filter(l => lblText(l.t).trim())]))), off: cleanOff(p.off), fieldW: fw, goal: goalOf(p), updated });
 async function savePlay() {
   const p = clone(state.play); p.updated = Date.now(); p.fieldW = state.fieldW;
   const vs = DEFENSES.filter(d => hasVar(p, d.id)).map(d => `vs ${d.name} (${varSummary(p, d.id)})`), tail = vs.length ? ` Variation${vs.length > 1 ? 's' : ''}: ${vs.join('; ')}.` : '';
@@ -1649,9 +1727,10 @@ function allSaved() {
   return [...map.values()].sort((a, b) => (b.updated || 0) - (a.updated || 0));
 }
 /* Renames a saved play or changes its tags without opening it. */
-async function saveMeta(p, name, tags) {
+async function saveMeta(p, name, tags, off) {
   const q = { ...cleanPlay(p), name: (name.trim() || 'Untitled play').slice(0, 60), tags: cleanTags(tags), updated: p.updated || Date.now() };
-  if (state.play.id === p.id) { state.play.name = q.name; state.play.tags = q.tags.slice(); $('#playName').value = q.name; renderTags(); saveWork(); }
+  if (off) { q.off = cleanOff(off); q.updated = Date.now(); }
+  if (state.play.id === p.id) { state.play.name = q.name; state.play.tags = q.tags.slice(); state.play.off = cleanOff(q.off); $('#playName').value = q.name; renderTags(); saveWork(); }
   bookEdit = null;
   if (p.where === 'cloud' && db) {
     try { await chain('plays/' + p.id, () => db.doc('plays/' + p.id).set(docBody(q, q.fieldW, q.updated))); }
@@ -1692,6 +1771,11 @@ function thumb(play, o = {}) {
     if (big) s += `<text x="${X(at.x)}" y="${(+Y(at.y) + (play.first === p.id ? (call ? 0.6 : 1) : 0)).toFixed(1)}" text-anchor="middle" dominant-baseline="central" font-size="${call ? 6.6 : 11}" font-weight="700" fill="${p.fake ? `var(--p-${p.id})` : '#12221B'}">${p.id === 'QB' ? 'Q' : p.id}</text>`;
   }
   if (play.ball) s += ballMark(X(play.ball.x), Y(play.ball.y), call ? 0.5 : big ? 0.62 : 0.55, big);
+  if (big) for (const l of (play.labels || [])) {   // notes written on the play
+    if (!l.t.trim()) continue;
+    const lines = l.t.split('\n'), fs = tr * 0.73 * l.s, lh = fs * 1.22;
+    s += `<text font-size="${fs.toFixed(1)}" font-weight="600" text-anchor="middle" dominant-baseline="central" fill="#F3F1E7" stroke="#142B23" stroke-width="${(fs * 0.22).toFixed(1)}" stroke-linejoin="round" paint-order="stroke">${lines.map((x, j) => `<tspan x="${X(l.x)}" y="${(+Y(l.y) + (j - (lines.length - 1) / 2) * lh).toFixed(1)}">${esc(x) || ' '}</tspan>`).join('')}</text>`;
+  }
   const box = h('span', { class: 'thumb' });
   box.innerHTML = `<svg viewBox="0 0 ${W} ${H}" role="img">${s}</svg>`;
   box.firstChild.setAttribute('aria-label', 'Diagram of ' + play.name);
@@ -1730,20 +1814,27 @@ function renderBook() {
     const li = h('li'), vs = DEFENSES.filter(d => hasVar(p, d.id)).map(d => d.name);
     if (bookEdit && bookEdit.id === p.id) {
       const nm = h('input', { class: 'nm', type: 'text', maxlength: '60', value: bookEdit.name, 'aria-label': 'Play name', autocomplete: 'off', oninput: e => { bookEdit.name = e.target.value; },
-        onkeydown: e => { if (e.key === 'Enter') { e.preventDefault(); saveMeta(p, bookEdit.name, bookEdit.tags); } } });
-      li.append(thumb(p), h('div', { class: 'edit' }, nm, tagEditor(() => bookEdit.tags, v => { bookEdit.tags = v; })),
-        h('button', { class: 'btn small primary', onclick: () => saveMeta(p, bookEdit.name, bookEdit.tags) }, 'Save'),
+        onkeydown: e => { if (e.key === 'Enter') { e.preventDefault(); saveMeta(p, bookEdit.name, bookEdit.tags, bookEdit.off); } } });
+      const useRow = h('div', { class: 'row usevs', role: 'group', 'aria-label': 'Defenses this play is used against' });
+      const drawUse = () => {
+        const chips = h('div', { class: 'chips' });
+        useRow.textContent = ''; useRow.append(h('span', { class: 'lab', text: 'Use vs' }), chips);
+        DEFENSES.forEach(d => chips.append(h('button', { class: 'chip', 'aria-pressed': String(!bookEdit.off.includes(d.id)), onclick: () => { bookEdit.off = bookEdit.off.includes(d.id) ? bookEdit.off.filter(x => x !== d.id) : [...bookEdit.off, d.id]; drawUse(); } }, d.name)));
+      };
+      drawUse();
+      li.append(thumb(p), h('div', { class: 'edit' }, nm, tagEditor(() => bookEdit.tags, v => { bookEdit.tags = v; }), useRow),
+        h('button', { class: 'btn small primary', onclick: () => saveMeta(p, bookEdit.name, bookEdit.tags, bookEdit.off) }, 'Save'),
         h('button', { class: 'btn small', onclick: () => { bookEdit = null; renderBook(); } }, 'Cancel'));
       mine.append(li);
       return;
     }
     const del = h('button', { class: 'btn small', onclick: () => { if (del.dataset.sure) removePlay(p); else { del.dataset.sure = '1'; del.textContent = 'Really delete?'; setTimeout(() => { delete del.dataset.sure; del.textContent = 'Delete'; }, 3000); } } }, 'Delete');
     li.append(thumb(p),
-      h('span', { class: 'pn' }, p.name, h('small', { text: [p.updated ? new Date(p.updated).toLocaleDateString() : '', goalOf(p) ? 'ball on the ' + goalOf(p) : '', vs.length ? `variation${vs.length > 1 ? 's' : ''} vs ${vs.join(', ')}` : '', p.where === 'device' && cloudState === 'ready' ? 'this device only' : ''].filter(Boolean).join(' · ') }),
+      h('span', { class: 'pn' }, p.name, h('small', { text: [p.updated ? new Date(p.updated).toLocaleDateString() : '', goalOf(p) ? 'ball on the ' + goalOf(p) : '', vs.length ? `variation${vs.length > 1 ? 's' : ''} vs ${vs.join(', ')}` : '', cleanOff(p.off).length ? 'not used vs ' + DEFENSES.filter(d => isOff(p, d.id)).map(d => d.name).join(', ') : '', p.where === 'device' && cloudState === 'ready' ? 'this device only' : ''].filter(Boolean).join(' · ') }),
         (p.tags || []).length ? h('div', { class: 'tags' }, ...p.tags.map(t => h('span', { class: 'tag', text: t }))) : null),
       h('button', { class: 'btn small primary', onclick: () => { loadPlay(cleanPlay(p)); } }, 'Open'),
       h('button', { class: 'btn small', onclick: () => { const c = cleanPlay(p); c.id = newId(); c.name = (c.name + ' copy').slice(0, 60); loadPlay(c); note('Opened a copy. Press Save to keep it.'); } }, 'Copy'),
-      h('button', { class: 'btn small', onclick: () => { bookEdit = { id: p.id, name: p.name, tags: (p.tags || []).slice() }; renderBook(); const f = $('#bookMine input.nm'); if (f) { f.focus(); f.select(); } } }, 'Edit'),
+      h('button', { class: 'btn small', onclick: () => { bookEdit = { id: p.id, name: p.name, tags: (p.tags || []).slice(), off: cleanOff(p.off) }; renderBook(); const f = $('#bookMine input.nm'); if (f) { f.focus(); f.select(); } } }, 'Edit'),
       varButton(li, () => cleanPlay(p)),
       h('button', { class: 'btn small', onclick: () => addToSeq(p) }, 'Add to sequence'), del);
     mine.append(li);
@@ -1897,7 +1988,7 @@ function outlook(p, defId) {
   const c = cleanPlay(p), play = rewiden(c, c.fieldW, state.fieldW), sim = simulate(play, defId);
   const two = Object.values(sim.reads).map(r => r.best).filter(Boolean).sort((a, b) => b.p - a.p).slice(0, 2);
   const w = (sim.first && sim.reads[sim.first] && sim.reads[sim.first].best) || sim.best || null;
-  const o = { play, sim, two, w, view: { ...play, fieldW: state.fieldW, players: sim.players, first: sim.first, ball: sim.ball } };
+  const o = { play, sim, two, w, view: { ...play, fieldW: state.fieldW, players: sim.players, first: sim.first, ball: sim.ball, labels: sim.labels } };
   outCache.set(key, o); return o;
 }
 const dayOf = t => { const d = new Date(t); return d.getFullYear() * 10000 + (d.getMonth() + 1) * 100 + d.getDate(); };
@@ -1934,7 +2025,10 @@ function renderLive() {
   if (!ui.def) { say('Choose the defense you are calling against.'); return; }
   const seq = ui.best ? null : seqs.find(q => q.id === ui.src), byId = new Map(saved.map(p => [p.id, p]));
   let items = seq ? seq.plays.map((id, i) => ({ p: byId.get(id), n: i + 1 })).filter(x => x.p) : saved.map(p => ({ p }));
+  const offN = items.filter(x => isOff(x.p, ui.def)).length, offSay = () => { if (offN) grid.append(h('p', { class: 'note', id: 'liveOffNote', text: `${offN} ${offN > 1 ? 'plays are' : 'play is'} left out: turned off against ${DEF_BY_ID[ui.def].name}.` })); };
+  items = items.filter(x => !isOff(x.p, ui.def));
   if (ui.tags.length) items = items.filter(x => ui.tags.every(t => (x.p.tags || []).includes(t)));
+  if (!items.length && offN && !ui.tags.length) { say(`Every ${seq ? 'play in this sequence' : 'saved play'} is turned off against ${DEF_BY_ID[ui.def].name}.`); return; }
   if (!items.length) { say(ui.tags.length ? `No ${seq ? 'play in this sequence' : 'saved play'} is tagged ${ui.tags.join(' and ')}.` : 'This sequence is empty. Add plays to it on the Playbook tab.'); return; }
   if (ui.best) {   // today's graded calls decide the order
     const score = p => { const r = todays.filter(c => c.playId === p.id && GRADE_PTS[c.grade] !== undefined); return r.length ? { n: r.length, avg: r.reduce((a, c) => a + GRADE_PTS[c.grade], 0) / r.length } : null; };
@@ -1964,6 +2058,7 @@ function renderLive() {
       mine.length ? h('span', { class: 'rec', text: `Today: ${tallyText(mine)}` }) : null);
     grid.append(card);
   });
+  offSay();
 }
 /* The called play, large, with the four grades under it. */
 function openCall(p) {
@@ -2041,6 +2136,11 @@ function pdfField(doc, play, defId, B, o = {}) {
   const pw = state.fieldW, hw = pw / 2, G = goalOf(play), PB = -8, PT = G ? G + EZ + 1 : (o.top || 24), span = PT - PB, lim = G || PT;
   const fw = Math.min(B.w, B.h * pw / span), fh = fw * span / pw, fx = B.x + (B.w - fw) / 2, top = B.y, u = clamp(fw / 250, 0.62, o.umax || 1);
   const X = v => fx + (v + hw) / pw * fw, Y = v => top + (PT - clamp(v, PB, PT)) / span * fh;
+  if (o.blank) {   // the play is not used against this defense: an empty box that says so
+    doc.setLineDashPattern([3, 3], 0); doc.setDrawColor('#B4B4B4'); doc.setLineWidth(0.7); doc.rect(fx, top, fw, fh, 'S'); doc.setLineDashPattern([], 0);
+    doc.setFont('helvetica', 'bold'); doc.setFontSize(8 * u); doc.setTextColor('#8A8A8A'); doc.text(o.blank, fx + fw / 2, top + fh / 2, { align: 'center', baseline: 'middle' });
+    return { fx, top, fw, fh };
+  }
   const players = defId === 'none' ? play.players : effPlayers(play, defId), first = defId === 'none' ? play.first || null : firstOf(play, defId);
   doc.setLineDashPattern([], 0);
   if (G) {
@@ -2103,6 +2203,17 @@ function pdfField(doc, play, defId, B, o = {}) {
     else doc.circle(X(at.x), Y(at.y), 7 * u, 'FD');
     doc.setTextColor(p.fake ? PRINT_COL[p.id] : '#FFFFFF'); doc.text(p.id === 'QB' ? 'Q' : p.id, X(at.x), Y(at.y), { align: 'center', baseline: 'middle' });
   }
+  // notes written on the play: dark words on a white patch, so they read over routes and lines
+  doc.setFont('helvetica', 'bold');
+  for (const l of (defId === 'none' ? play.labels || [] : labelsOf(play, defId))) {
+    if (!l.t.trim()) continue;
+    const lines = l.t.split('\n'), fs = 5.6 * u * l.s, lh = fs * 1.2, cx = X(l.x), cy = Y(l.y);
+    doc.setFontSize(fs);
+    const wd = Math.max(...lines.map(x => doc.getTextWidth(x))) + fs * 0.5, ht = lines.length * lh + fs * 0.25;
+    doc.setFillColor('#FFFFFF'); doc.rect(cx - wd / 2, cy - ht / 2, wd, ht, 'F');
+    doc.setTextColor('#111111');
+    lines.forEach((x, j) => doc.text(x || ' ', cx, cy + (j - (lines.length - 1) / 2) * lh, { align: 'center', baseline: 'middle' }));
+  }
   // numbered throws: 1 is the first look, 2 the second
   for (const m of (o.marks || [])) {
     doc.setDrawColor('#111111'); doc.setLineWidth(0.7 * u); doc.setLineDashPattern([2, 2], 0);
@@ -2163,12 +2274,12 @@ function pdfRow(doc, play, R, n, k, cols) {
   doc.setLineDashPattern([], 0);
   doc.setFont('helvetica', 'bold'); doc.setFontSize(11.5 * k); doc.setTextColor('#111111');
   doc.text(doc.splitTextToSize(`${n}. ${play.name}${G ? '  (goal line, ball on the ' + G + ')' : ''}`, R.w)[0], R.x, R.y + 9.5 * k);
-  const tops = PRINT_VS.map(([id, short]) => ({ id, short, two: topTwo(play, id) }));
+  const tops = PRINT_VS.map(([id, short]) => ({ id, short, off: isOff(play, id), two: isOff(play, id) ? [] : topTwo(play, id) }));
   const deep = Math.max(10, ...play.players.flatMap(p => [p, ...ovsOf(play, p.id)].flatMap(hd => hd.route.map(q => q.y)))), top = clamp(Math.ceil(deep + 3), 15, 24);
-  const split = tops.some(t => noteFor(play, t.id)), readsH = 21 * k, headH = 14 * k, labH = 11 * k;
+  const split = tops.some(t => !t.off && noteFor(play, t.id)), readsH = 21 * k, headH = 14 * k, labH = 11 * k;
   let noteSize = 7.2 * k, noteH = 0;
   if (split) {
-    const wrap = () => tops.forEach(t => { t.lines = (noteFor(play, t.id) || huddleFor(play, t.id, t.two)).split('\n').flatMap(x => doc.splitTextToSize(x, cw - 6 * k)); });
+    const wrap = () => tops.forEach(t => { t.lines = t.off ? [] : (noteFor(play, t.id) || huddleFor(play, t.id, t.two)).split('\n').flatMap(x => doc.splitTextToSize(x, cw - 6 * k)); });
     doc.setFont('helvetica', 'bold'); doc.setFontSize(noteSize); wrap();
     if (tops.some(t => t.lines.length > 4)) { noteSize = 6.4 * k; doc.setFontSize(noteSize); wrap(); }
     tops.forEach(t => { if (t.lines.length > 6) { t.lines = t.lines.slice(0, 6); t.lines[5] = t.lines[5].replace(/.{0,3}$/, '...'); } });
@@ -2178,9 +2289,9 @@ function pdfRow(doc, play, R, n, k, cols) {
   let bottom = R.y;
   tops.forEach((t, i) => {
     const cx = R.x + (i % cols) * (cw + gap), fy = R.y + headH + Math.floor(i / cols) * gh + labH;
-    const f = pdfField(doc, play, t.id, { x: cx, y: fy, w: box.w, h: box.h }, { top, umax: 1.5, marks: t.two.map((w, j) => ({ c: w.c, q: w.q, n: j + 1 })) });
-    doc.setFont('helvetica', 'bold'); doc.setFontSize(7.5 * k); doc.setTextColor('#555555');
-    doc.text(doc.splitTextToSize('VS ' + DEF_BY_ID[t.id].name.toUpperCase() + (hasVar(play, t.id) ? ':  ' + varSummary(play, t.id).toUpperCase() : ''), cw)[0], cx + cw / 2, fy - 3.5 * k, { align: 'center' });
+    const f = pdfField(doc, play, t.id, { x: cx, y: fy, w: box.w, h: box.h }, { top, umax: 1.5, blank: t.off ? 'NOT USED' : '', marks: t.two.map((w, j) => ({ c: w.c, q: w.q, n: j + 1 })) });
+    doc.setFont('helvetica', 'bold'); doc.setFontSize(7.5 * k); doc.setTextColor(t.off ? '#8A8A8A' : '#555555');
+    doc.text(doc.splitTextToSize('VS ' + DEF_BY_ID[t.id].name.toUpperCase() + (t.off ? ':  NOT USED' : hasVar(play, t.id) ? ':  ' + varSummary(play, t.id).toUpperCase() : ''), cw)[0], cx + cw / 2, fy - 3.5 * k, { align: 'center' });
     t.two.forEach((w, j) => {
       const y = f.top + f.fh + (8.5 + j * 9) * k;
       doc.setFont('helvetica', 'bold'); doc.setFontSize(8 * k); doc.setTextColor('#111111');
@@ -2188,7 +2299,7 @@ function pdfRow(doc, play, R, n, k, cols) {
       doc.setFont('helvetica', 'normal');
       doc.text(`${sayRead(w, play, t.id)}  ${pct(w.p)}${w.td ? '  TD' : ''}`, f.fx + 9 * k, y);
     });
-    if (split) {
+    if (split && !t.off) {
       // this defense's own note (the coach's where written, the automatic one otherwise), under its diagram
       doc.setFont('helvetica', 'bold'); doc.setFontSize(noteSize); doc.setTextColor(noteFor(play, t.id) ? '#111111' : '#555555');
       doc.text(t.lines, f.fx, f.top + f.fh + readsH + 6 * k);
@@ -2197,7 +2308,7 @@ function pdfRow(doc, play, R, n, k, cols) {
   });
   if (split) return;
   doc.setFont('helvetica', 'bold'); doc.setFontSize(8.8 * k); doc.setTextColor('#111111');
-  doc.text(doc.splitTextToSize('HUDDLE: ' + huddleLine(play, tops), R.w).slice(0, 2), R.x, bottom + readsH + 8 * k);
+  doc.text(doc.splitTextToSize('HUDDLE: ' + (tops.every(t => t.off) ? 'This play is turned off against every defense.' : huddleLine(play, tops.filter(t => !t.off))), R.w).slice(0, 2), R.x, bottom + readsH + 8 * k);
 }
 /* How a set of plays is laid out on paper. Wide fields go on a sideways page in the one-diagram layout. */
 function sheetFor(defId, size) {
@@ -2246,6 +2357,7 @@ function canvasDoc(ctx) {
       }
       lines.push(cur); return lines;
     },
+    getTextWidth(t) { font(); return ctx.measureText(String(t)).width; },
     text(t, x, y, o) {
       font(); ctx.fillStyle = ink; ctx.textAlign = (o && o.align) || 'left'; ctx.textBaseline = o && o.baseline === 'middle' ? 'middle' : 'alphabetic';
       (Array.isArray(t) ? t : [t]).forEach((ln, i) => ctx.fillText(ln, x, y + i * size * 1.15));
@@ -2433,6 +2545,16 @@ function build3D(sim) {
     fb.scale.set(1.6, 0.9, 0.9); fb.position.set(sim.ball.x, 0.45, -sim.ball.y); fb.rotation.y = 0.6; root.add(fb);
     const ring = new THREE.Mesh(new THREE.RingGeometry(1.15, 1.35, 32), new THREE.MeshBasicMaterial({ color: 0xF2C230, side: THREE.DoubleSide }));
     ring.rotation.x = -Math.PI / 2; ring.position.set(sim.ball.x, 0.04, -sim.ball.y); root.add(ring);
+  }
+  for (const l of (sim.labels || [])) {   // notes written on the play, painted on the grass
+    if (!l.t.trim()) continue;
+    const lines = l.t.split('\n'), px = 56, c = document.createElement('canvas'), g = c.getContext('2d'), fnt = `600 ${px}px Barlow, Arial, sans-serif`;
+    g.font = fnt; c.width = Math.ceil(Math.max(...lines.map(x => g.measureText(x).width)) + 24); c.height = Math.ceil(lines.length * px * 1.22 + 16);
+    g.font = fnt; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round'; g.lineWidth = 10; g.strokeStyle = '#142B23'; g.fillStyle = '#F3F1E7';
+    lines.forEach((x, j) => { const y = c.height / 2 + (j - (lines.length - 1) / 2) * px * 1.22; g.strokeText(x, c.width / 2, y); g.fillText(x, c.width / 2, y); });
+    const yd = 1.2 * tokScale() * l.s / px;   // yards per canvas pixel: the same size as on the 2D board
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(c.width * yd, c.height * yd), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c), transparent: true, depthWrite: false }));
+    m.rotation.x = -Math.PI / 2; m.position.set(l.x, 0.05, -l.y); root.add(m);
   }
   for (const p of (sim.players || state.play.players)) {
     if (!p.mo) continue;
